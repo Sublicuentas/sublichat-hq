@@ -333,8 +333,23 @@
           </div></div>
         <div class="az-card"><h2>Costo de las cuentas <small>lo pone Sublicuentas</small></h2>
           ${n.costos.length ? n.costos.map((c) => `<div class="az-fila"><span>${esc(c.plataforma)}</span><b>${esc(c.costo)}</b></div>`).join('') : '<div class="az-vacio">Sublicuentas aún no ha puesto costos.</div>'}
+          <h2 style="margin-top:18px">Telegram</h2><div id="azTg" class="az-nota" style="margin:0">Cargando…</div>
           <h2 style="margin-top:18px">Medios de cobro</h2><p class="az-nota" style="margin:0">Se activan cuando Diana autorice mostrar las cuentas. Por seguridad no se guardan números de identidad.</p></div>
       </div>`;
+      const pintarTg = async () => {
+        const t = await api('telegram_estado').catch(() => null); const box = $('azTg'); if (!box || !t) return;
+        box.innerHTML = t.vinculos.length ? `${t.vinculos.map((v) => `<div class="az-fila"><span>✅ Conectado${v.nombre ? ' · ' + esc(v.nombre) : ''} desde ${fecha(v.desde)}</span><button class="az-btn az-btn-chico" type="button" data-desv="${esc(v.id)}">Desconectar</button></div>`).join('')}<p class="az-nota">Le llegan avisos de pedidos, vencimientos y del día de cierre.</p>`
+          : `<p class="az-nota" style="margin:0 0 8px">Reciba avisos de pedidos, vencimientos y del cierre de su corte, y haga pedidos desde Telegram.</p><button class="az-btn az-btn-main az-btn-chico" type="button" id="azTgCon">Conectar Telegram</button>`;
+        const con = $('azTgCon');
+        if (con) con.addEventListener('click', (e) => enviar(e.currentTarget, async () => {
+          const r = await api('telegram_token');
+          box.innerHTML = r.enlace ? `<p class="az-nota" style="margin:0 0 8px">Abra este enlace en el celular donde usa Telegram y toque <b>Iniciar</b>. Vence en ${r.venceEnMin} minutos y sirve una sola vez.</p><a class="az-btn az-btn-main az-btn-chico" href="${esc(r.enlace)}" target="_blank" rel="noopener">Abrir Telegram</a> <button class="az-btn az-btn-chico" type="button" id="azTgListo">Ya lo conecté</button>`
+            : `<p class="az-nota" style="margin:0">En Telegram, abra el bot de Sublicuentas y envíe:<br><b style="user-select:all">/start ${esc(r.start)}</b><br>Vence en ${r.venceEnMin} minutos.</p><button class="az-btn az-btn-chico" type="button" id="azTgListo">Ya lo conecté</button>`;
+          $('azTgListo').addEventListener('click', pintarTg);
+        }));
+        box.querySelectorAll('[data-desv]').forEach((b) => b.addEventListener('click', () => enviar(b, async () => { await api('desvincular_telegram', { id: b.dataset.desv }); toast('Telegram desconectado.'); pintarTg(); })));
+      };
+      pintarTg();
       $('azGuardarNeg').addEventListener('click', (e) => enviar(e.currentTarget, async () => { await api('guardar_negocio', { perfil: { lema: $('azLema').value, contacto: $('azContacto').value, correo: $('azCorreo').value, horario: $('azHorario').value } }); toast('Guardado.'); }));
     },
   };

@@ -29,7 +29,7 @@
     else if (sub === 'pedidos') p = api('listar_pedidos');
     else if (sub === 'ventas') p = Promise.all([api('listar_clientes'), api('listar_combos'), api('listar_cobros', { pendientes: true })]).then(function (r) { return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), combos: r[1].combos, pend: r[2].cobros }; });
     else if (sub === 'clientes') p = api('listar_clientes');
-    else p = api('listar_sesiones');
+    else p = Promise.all([api('listar_sesiones'), api('telegram_estado')]).then(function (r) { return { sesiones: r[0].sesiones, tg: r[1].vinculos }; });
     p.then(function (r) { datos = r; }).catch(function (e) { error = e.message; }).then(pintar);
   }
 
@@ -103,7 +103,8 @@
     }
     return '<div class="fz-card"><h3>Accesos abiertos de la alianza</h3>' + (datos.sesiones.length ? datos.sesiones.map(function (s) {
       return '<div class="pw-row al-fila"><span><b>' + esc(s.usuario) + '</b> · entró ' + fecha(s.creadaAt) + ' · vence ' + esc(new Date(s.venceAt).toLocaleString('es-HN', { timeZone: 'America/Tegucigalpa', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })) + '</span><button type="button" class="fz-btn sec" data-al-cerrar="' + esc(s.sid) + '">Cerrar acceso</button></div>';
-    }).join('') : '<p class="fz-sub">Nadie de la alianza tiene sesión abierta.</p>') + '<p class="fz-sub">Para quitar el acceso para siempre, retire al usuario en Permisos.</p></div>';
+    }).join('') : '<p class="fz-sub">Nadie de la alianza tiene sesión abierta.</p>') + '<p class="fz-sub">Para quitar el acceso para siempre, retire al usuario en Permisos.</p></div>' +
+      '<div class="fz-card"><h3>Telegram de la alianza</h3>' + (datos.tg.length ? datos.tg.map(function (v) { return '<div class="pw-row al-fila"><span><b>' + esc(v.usuario) + '</b>' + (v.nombre ? ' · ' + esc(v.nombre) : '') + ' · desde ' + fecha(v.desde) + '</span><button type="button" class="fz-btn sec" data-al-tgx="' + esc(v.id) + '">Desconectar</button></div>'; }).join('') : '<p class="fz-sub">Diana aún no conecta Telegram.</p>') + '<p class="fz-sub">En el bot, Sublicuentas usa /alianza para atender pedidos y ver lo pendiente de pago.</p></div>';
   }
   function kpi(t, v, s) { return '<div class="fz-card al-kpi"><small>' + esc(t) + '</small><strong>' + esc(v) + '</strong><span>' + esc(s) + '</span></div>'; }
 
@@ -146,6 +147,7 @@
     }
     if (b.dataset.alPerdida) { var n = host.querySelector('[data-al-nota]').value; accion(b, function () { return api('revisar_perdida', { periodoId: b.dataset.alPerdida, nota: n }); }); return; }
     if (b.dataset.alLibro) { accion(b, function () { return api('reintentar_libro', { periodoId: b.dataset.alLibro }); }); return; }
+    if (b.dataset.alTgx) { if (!confirm('¿Desconectar este Telegram de la alianza?')) return; accion(b, function () { return api('desvincular_telegram', { id: b.dataset.alTgx }); }); return; }
     if (b.dataset.alCerrar) { if (!confirm('¿Cerrar este acceso? Tendrá que entrar de nuevo.')) return; accion(b, function () { return api('revocar_sesion', { sid: b.dataset.alCerrar }); }); }
   }
 
