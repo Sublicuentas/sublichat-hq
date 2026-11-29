@@ -338,6 +338,8 @@ async function resolvePublicClient(db, token) {
   const pointer = await db.collection("enlaces").doc(safeToken).get();
   if (!pointer.exists || (pointer.data() || {}).activo === false) throw Object.assign(new Error("Este enlace ya no está disponible."), { status: 404 });
   const enlace = pointer.data() || {};
+  // R220 · Una ficha de alianza nunca ve sorteos de Sublicuentas (los de Publinexthn van en la Etapa H).
+  if (enlace.coleccion === "alianza_clientes") throw Object.assign(new Error("Sin sorteos activos."), { status: 404 });
   const clientId = sorteoSafeId(enlace.clienteId);
   const clientSnap = clientId ? await db.collection("clientes").doc(clientId).get() : null;
   if (!clientSnap || !clientSnap.exists) throw Object.assign(new Error("No se encontró el cliente."), { status: 404 });

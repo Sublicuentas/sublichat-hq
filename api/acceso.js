@@ -668,6 +668,9 @@ export default async function handler(req, res) {
     const enlace = puntero.data() || {};
     const { clienteId, servicioIndex, compraId } = enlace;
 
+    // R220 · Ficha de un cliente de una ALIANZA (Publinexthn): mismo motor (servicioPublico), datos de su colección y su marca.
+    if (enlace.coleccion === "alianza_clientes") { const [st, cuerpo] = await fichaAlianza(db, enlace); return res.status(st).json(cuerpo); }
+
     const clienteDoc = await db.collection("clientes").doc(clienteId).get();
     if (!clienteDoc.exists) return res.status(404).json({ ok: false, error: "No se encontró la cuenta." });
     const cliente = clienteDoc.data() || {};
@@ -738,4 +741,22 @@ export default async function handler(req, res) {
     return res.status(500).json({ ok: false, error: "Error del servidor. Intente de nuevo." });
   }
 }
+async function fichaAlianza(db, enlace) {
+  const MARCAS = { publinexthn: { nombre: "Publinexthn", lema: "Tu pantalla, tu mundo", logo: "/assets/alianza/publinexthn-logo.jpg", personaje: "/assets/alianza/publinexthn-personaje.jpg", color: "#d10000" } };
+  const base = MARCAS[String(enlace.allianceId || "")];
+  if (!base) return [404, { ok: false, error: "Este enlace ya no está disponible." }];
+  const [cs, as] = await Promise.all([db.collection("alianza_clientes").doc(String(enlace.clienteId || "")).get(), db.collection("alianzas").doc(enlace.allianceId).get()]);
+  const cliente = cs.exists ? cs.data() || {} : null;
+  if (!cliente || cliente.allianceId !== enlace.allianceId) return [404, { ok: false, error: "No se encontró la cuenta." }];
+  const perfil = ((as.exists && as.data()) || {}).perfil || {};
+  const contacto = String(perfil.contacto || "").trim();
+  const marca = { id: enlace.allianceId, nombre: base.nombre, lema: perfil.lema || base.lema, logo: base.logo, personaje: base.personaje, color: base.color, contacto, horario: String(perfil.horario || "") };
+  const servicios = (Array.isArray(cliente.servicios) ? cliente.servicios : []).map((s) => ({ ...s, vendedor: "", vendedorTelefono: "" }));
+  if (!servicios.length) return [404, { ok: false, error: "Esta ficha todavía no tiene servicios. Contacte a Publinexthn." }];
+  const publicos = servicios.map((s) => ({ ...servicioPublico({ nombre: cliente.nombre }, s), plataformaLabel: s.plataformaNombre || platLabel(s.plataforma), vendedor: base.nombre, vendedorTelefono: contacto })).sort(ordenarServiciosPublicos);
+  const activos = publicos.filter((x) => !x.vencido).length;
+  return [200, { ok: true, multi: true, marca, titular: cliente.nombre || "Cliente", comprador: cliente.nombre || "Cliente", servicios: publicos, totalServicios: publicos.length, totalActivos: activos, totalVencidos: publicos.length - activos,
+    vendedores: [{ vendedor: base.nombre, vendedorTelefono: contacto }], clienteCompartido: false, vendedor: base.nombre, vendedorTelefono: contacto, fidelidad: null }];
+}
+export const __r220 = { fichaAlianza };
 export const __r188 = { servicioPublico }; // pruebas R188
