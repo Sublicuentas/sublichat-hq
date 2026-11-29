@@ -112,3 +112,6 @@ button,input,select,textarea{font:inherit;color:inherit}
   .az-tabla{font-size:11px}
 }
 .az-tabla td b{white-space:nowrap}
+.az-solo-movil{display:none}
+@media (max-width:820px){.az-solo-movil{display:inline-flex}.az-quien{display:none}.az-top{align-items:center}}
+@media (max-width:820px){.az-tabla{font-size:13px}.az-tabla td,.az-tabla th{padding:8px 6px}.az-cod{white-space:nowrap}}

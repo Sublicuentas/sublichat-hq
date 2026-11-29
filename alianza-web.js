@@ -3,6 +3,10 @@
 (function () {
   'use strict';
   const KEY = 'publinexthn_sesion';
+  // R219 · La APK carga ESTE MISMO archivo (copia fiel en su public/) y pasa AlianzaConfig: base de la API, abrir enlaces,
+  // guardar archivos con Android y volver a su propio login. En la Web no existe y todo queda igual.
+  const CFG = window.AlianzaConfig || {};
+  const BASE = String(CFG.apiBase || '').replace(/\/$/, '');
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const opId = () => (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)));
@@ -18,7 +22,7 @@
   async function api(accion, datos = {}) {
     const s = leerSesion();
     if (!s) { salir(true); throw new Error('Sesión vencida.'); }
-    const r = await fetch('/api/alianza', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.token }, body: JSON.stringify({ accion, ...datos }) });
+    const r = await fetch(BASE + '/api/alianza', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.token }, body: JSON.stringify({ accion, ...datos }) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 401 || r.status === 403 && /baja/.test(j.error || '')) { salir(true); throw new Error(j.error || 'Sesión cerrada.'); }
     if (!r.ok || j.ok === false) { const e = new Error(j.error || 'No se pudo completar.'); e.datos = j; throw e; }
@@ -269,7 +273,7 @@
           <label class="az-field"><span>Hasta</span><input id="rHasta" type="date" value="${hoy}"></label>
           <label class="az-field"><span>Servicio</span><input id="rPlat" placeholder="Todos"></label>
           <label class="az-field"><span>Cliente</span><select id="rCli"><option value="">Todos</option>${cl.map((c) => `<option value="${esc(c.id)}">${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}</select></label></div>
-        <div class="az-acciones"><button class="az-btn" id="rPdf" type="button">PDF</button><button class="az-btn" id="rXlsx" type="button">Descargar Excel</button><button class="az-btn az-btn-main" id="rVer" type="button">Ver reporte</button></div></div>
+        <div class="az-acciones">${CFG.apk ? '' : '<button class="az-btn" id="rPdf" type="button">PDF</button>'}<button class="az-btn" id="rXlsx" type="button">Descargar Excel</button><button class="az-btn az-btn-main" id="rVer" type="button">Ver reporte</button></div></div>
         <div id="rOut" style="margin-top:12px"></div>`;
       let ult = null;
       const COLS = {
@@ -290,14 +294,16 @@
           ${r.filas.length ? `<table class="az-tabla"><thead><tr>${ult.cols.map((c) => `<th${c[2] === 'L' ? ' class="num"' : ''}>${c[1]}</th>`).join('')}</tr></thead><tbody>${r.filas.map((f) => `<tr>${ult.cols.map((c) => `<td${c[2] === 'L' ? ' class="num"' : ''}>${celda(f, c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${tot}` : '<div class="az-vacio">No hay datos con esos filtros.</div>'}</div>`;
       };
       $('rVer').addEventListener('click', (e) => enviar(e.currentTarget, cargar));
-      $('rPdf').addEventListener('click', (e) => enviar(e.currentTarget, async () => { if (!ult) await cargar(); window.print(); }));
+      if ($('rPdf')) $('rPdf').addEventListener('click', (e) => enviar(e.currentTarget, async () => { if (!ult) await cargar(); window.print(); }));
       $('rXlsx').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
         if (!ult) await cargar();
         await cargarXlsx();
         const filas = ult.r.filas.map((f) => Object.fromEntries(ult.cols.map((c) => [c[1], c[2] === 'L' ? (f[c[0]] == null ? 'Sin costo' : f[c[0]]) : c[2] === 'f' ? (f[c[0]] ? fecha(f[c[0]]) : '') : texto(f, c)])));
         const ws = window.XLSX.utils.json_to_sheet(filas); ws['!cols'] = ult.cols.map((c) => ({ wch: Math.max(12, c[1].length + 4) }));
         const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, ult.tipo.slice(0, 28));
-        window.XLSX.writeFile(wb, `Publinexthn_${ult.tipo}_${$('rDesde').value}_${$('rHasta').value}.xlsx`);
+        const nombre = `Publinexthn_${ult.tipo}_${$('rDesde').value}_${$('rHasta').value}.xlsx`;
+        if (CFG.guardarArchivo) { await CFG.guardarArchivo(nombre, new Uint8Array(window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' })), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); toast('Excel listo.'); }
+        else window.XLSX.writeFile(wb, nombre);
       }));
       await cargar();
     },
@@ -343,9 +349,10 @@
         const con = $('azTgCon');
         if (con) con.addEventListener('click', (e) => enviar(e.currentTarget, async () => {
           const r = await api('telegram_token');
-          box.innerHTML = r.enlace ? `<p class="az-nota" style="margin:0 0 8px">Abra este enlace en el celular donde usa Telegram y toque <b>Iniciar</b>. Vence en ${r.venceEnMin} minutos y sirve una sola vez.</p><a class="az-btn az-btn-main az-btn-chico" href="${esc(r.enlace)}" target="_blank" rel="noopener">Abrir Telegram</a> <button class="az-btn az-btn-chico" type="button" id="azTgListo">Ya lo conecté</button>`
+          box.innerHTML = r.enlace ? `<p class="az-nota" style="margin:0 0 8px">Abra este enlace en el celular donde usa Telegram y toque <b>Iniciar</b>. Vence en ${r.venceEnMin} minutos y sirve una sola vez.</p>${CFG.abrir ? `<button class="az-btn az-btn-main az-btn-chico" type="button" id="azTgAbrir">Abrir Telegram</button>` : `<a class="az-btn az-btn-main az-btn-chico" href="${esc(r.enlace)}" target="_blank" rel="noopener">Abrir Telegram</a>`} <button class="az-btn az-btn-chico" type="button" id="azTgListo">Ya lo conecté</button>`
             : `<p class="az-nota" style="margin:0">En Telegram, abra el bot de Sublicuentas y envíe:<br><b style="user-select:all">/start ${esc(r.start)}</b><br>Vence en ${r.venceEnMin} minutos.</p><button class="az-btn az-btn-chico" type="button" id="azTgListo">Ya lo conecté</button>`;
           $('azTgListo').addEventListener('click', pintarTg);
+          if ($('azTgAbrir')) $('azTgAbrir').addEventListener('click', () => CFG.abrir(r.enlace));
         }));
         box.querySelectorAll('[data-desv]').forEach((b) => b.addEventListener('click', () => enviar(b, async () => { await api('desvincular_telegram', { id: b.dataset.desv }); toast('Telegram desconectado.'); pintarTg(); })));
       };
@@ -509,8 +516,9 @@
   // ------------------------------------------------------------------ sesión
   async function salir(silencioso) {
     const s = leerSesion();
-    if (s && !silencioso) { try { await fetch('/api/alianza', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.token }, body: JSON.stringify({ accion: 'salir' }) }); } catch (_) {} }
+    if (s && !silencioso) { try { await fetch(BASE + '/api/alianza', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.token }, body: JSON.stringify({ accion: 'salir' }) }); } catch (_) {} }
     borrarSesion(); cacheClientes = null;
+    if (CFG.salir) { CFG.salir(); return; } // APK: vuelve a su propio login
     $('azApp').hidden = true; $('azLogin').hidden = false; $('azPass').value = '';
     cargarTurnstile();
   }
@@ -519,7 +527,7 @@
   function cargarTurnstile() {
     if (TS.listo) return TS.listo;
     TS.listo = (async () => {
-      try { const r = await fetch('/api/login', { method: 'GET', cache: 'no-store' }); const c = await r.json(); TS.activo = !!(c && c.activo && c.siteKey); TS.siteKey = TS.activo ? String(c.siteKey) : ''; } catch (_) { TS.activo = false; }
+      try { const r = await fetch(BASE + '/api/login', { method: 'GET', cache: 'no-store' }); const c = await r.json(); TS.activo = !!(c && c.activo && c.siteKey); TS.siteKey = TS.activo ? String(c.siteKey) : ''; } catch (_) { TS.activo = false; }
       if (!TS.activo) return;
       await new Promise((ok, mal) => { if (window.turnstile) return ok(); const sc = document.createElement('script'); sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; sc.async = true; sc.onload = ok; sc.onerror = () => mal(new Error('turnstile')); document.head.appendChild(sc); });
       const box = $('azTs'); box.hidden = false;
@@ -534,7 +542,7 @@
     if (TS.activo && !TS.token) { $('azErr').textContent = 'Confirme la verificación de seguridad.'; return; }
     const btn = $('azEntrar'); btn.disabled = true; btn.textContent = 'Validando…'; $('azErr').textContent = '';
     try {
-      const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(TS.token ? { usuario, clave, turnstileToken: TS.token } : { usuario, clave }) });
+      const r = await fetch(BASE + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(TS.token ? { usuario, clave, turnstileToken: TS.token } : { usuario, clave }) });
       const j = await r.json().catch(() => ({}));
       if (j.token && !j.alianzaToken) { $('azErr').textContent = 'Este acceso es solo para la alianza. Entre por Sublichat.'; return; }
       if (!r.ok || !j.alianzaToken) { $('azErr').textContent = (r.status === 429 || r.status === 503 || r.status === 403) && j.error ? j.error : 'Usuario o clave incorrectos.'; return; }
@@ -546,6 +554,7 @@
 
   function iniciar() {
     const s = leerSesion();
+    if (!s && CFG.salir) { CFG.salir(); return; }
     if (!s) { $('azLogin').hidden = false; $('azApp').hidden = true; cargarTurnstile(); return; }
     $('azLogin').hidden = true; $('azApp').hidden = false;
     $('azQuien').textContent = 'Publinexthn';
@@ -557,5 +566,6 @@
   $('azPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar(); });
   $('azUser').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('azPass').focus(); });
   $('azSalir').addEventListener('click', () => salir(false));
+  if ($('azSalirMovil')) $('azSalirMovil').addEventListener('click', () => salir(false)); // en el celular no hay barra lateral
   iniciar();
 })();
