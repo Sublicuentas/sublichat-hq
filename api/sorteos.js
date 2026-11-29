@@ -7,6 +7,7 @@ import {
 } from "./_sorteos-lib.js";
 import { registrarEventoSorteosSeguro } from "./_sorteos-eventos.js";
 import * as juego from "./_juego-premios.js"; // Oct-2026 · "Atrapa tu Premio" (minijuego separado del sorteo mensual)
+import alianzaMotor from "./_alianza-motor.js"; // R221 · boletos de sorteos de la alianza (misma regla que api/alianza.js)
 
 const PREMIOS_COLLECTION = "premios_digitales";
 const SORTEOS_COLLECTION = "sorteos";
@@ -338,7 +339,7 @@ async function resolvePublicClient(db, token) {
   const pointer = await db.collection("enlaces").doc(safeToken).get();
   if (!pointer.exists || (pointer.data() || {}).activo === false) throw Object.assign(new Error("Este enlace ya no está disponible."), { status: 404 });
   const enlace = pointer.data() || {};
-  // R220 · Una ficha de alianza nunca ve sorteos de Sublicuentas (los de Publinexthn van en la Etapa H).
+  // R220 · Una ficha de alianza nunca ve sorteos de Sublicuentas (los suyos los arma publicLoadAlianza).
   if (enlace.coleccion === "alianza_clientes") throw Object.assign(new Error("Sin sorteos activos."), { status: 404 });
   const clientId = sorteoSafeId(enlace.clienteId);
   const clientSnap = clientId ? await db.collection("clientes").doc(clientId).get() : null;
@@ -936,7 +937,33 @@ function maskedWinner(winner = {}) {
   return { nombre: first, telefono: phone ? `****${phone.slice(-4)}` : "", codigo: sorteoClean(winner.codigo, 80) };
 }
 
+// R221 · Sorteos de Publinexthn en la ficha de SUS clientes: solo los publicados de esa alianza; boletos con la misma regla
+// del motor (api/_alianza-motor.js · boletosSorteo). El premio lo entrega la alianza: no hay «elegir premio».
+async function publicLoadAlianza(db, enlace) {
+  const allianceId = sorteoClean(enlace.allianceId, 60), clientId = sorteoSafeId(enlace.clienteId);
+  const cs = await db.collection("alianza_clientes").doc(clientId).get();
+  if (!cs.exists || (cs.data() || {}).allianceId !== allianceId) throw Object.assign(new Error("No se encontró el cliente."), { status: 404 });
+  const [sor, cob] = await Promise.all([db.collection("alianza_sorteos").where("allianceId", "==", allianceId).get(), db.collection("alianza_cobros").where("allianceId", "==", allianceId).get()]);
+  const cobros = cob.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId);
+  const hoy = hondurasDateKey();
+  const sorteos = sor.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId && ["activo", "sorteado"].includes(x.estado) && x.fechaInicio <= hoy)
+    .map((x) => {
+      const propios = alianzaMotor.boletosSorteo(x, cobros).filter((t) => t.clienteId === clientId);
+      const gano = !!x.ganador && x.ganador.clienteId === clientId;
+      return { id: x.id, titulo: sorteoClean(x.titulo, 140), descripcion: sorteoClean(`${x.descripcion || ""}${x.descripcion ? "\n\n" : ""}Condiciones: ${x.condiciones || ""}`, 2400), categoria: "publinexthn", estado: x.estado === "sorteado" ? "finalizado" : "activo",
+        fechaInicio: `${x.fechaInicio}T00:00:00-06:00`, fechaFin: `${x.fechaFin}T23:59:59-06:00`, color: "#d10000", totalBoletos: propios.length, boletos: propios.map((t) => ({ codigo: t.codigo, tipo: "compra", origen: t.origen })),
+        premios: [{ id: "premio", nombre: sorteoClean((x.premio || {}).nombre, 120), descripcion: sorteoClean((x.premio || {}).descripcion, 500), tipo: "", valor: 0, unidad: "", plataforma: "", color: "#d10000" }],
+        ganador: x.ganador ? { nombre: sorteoClean(x.ganador.clienteNombre, 100).split(" ")[0] || "Cliente", telefono: "", codigo: sorteoClean(x.ganador.codigo, 80) } : null,
+        ganadorActual: gano, eleccion: gano ? { premioId: "premio", premioNombre: sorteoClean((x.premio || {}).nombre, 120), estado: "pendiente", codigo: "", cupon: "", instrucciones: "Publinexthn le contactará para entregarle su premio." } : null };
+    }).sort((a, c) => String(c.fechaInicio).localeCompare(String(a.fechaInicio)));
+  return { ok: true, habilitado: sorteos.length > 0, cliente: { clientId, nivel: "inicial", nivelNombre: "Inicial", bono: 0, ciclos: 0 }, sorteos };
+}
+
 async function publicLoad(db, token) {
+  { // R221 · ¿es la ficha de un cliente de una alianza?
+    const safe = sorteoClean(token, 90);
+    if (/^[A-Za-z0-9_-]{8,80}$/.test(safe)) { const p = await db.collection("enlaces").doc(safe).get(); const e = p.exists ? p.data() || {} : {}; if (e.coleccion === "alianza_clientes" && e.activo !== false) return publicLoadAlianza(db, e); }
+  }
   const { clientId, cliente, enlace } = await resolvePublicClient(db, token);
   const { vendors, thirdParty } = publicRaffleAccess(cliente, enlace);
   if (!vendors.length) {
