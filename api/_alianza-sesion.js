@@ -72,6 +72,8 @@ async function verificarSesion(db, token, { env = process.env, ahora = Date.now(
   const snap = await db.collection(COL).doc(String(p.sid)).get();
   const s = snap.exists ? snap.data() : null;
   if (!s || s.revocada || s.allianceId !== p.allianceId || s.usuario !== p.usuario) return { ok: false, status: 401, error: 'Sesión cerrada. Entre de nuevo.' };
+  // R222 · Alianza pausada por Sublicuentas (lanzamiento por pasos o reversa rápida): nadie de la alianza entra.
+  try { const az = await db.collection('alianzas').doc(String(p.allianceId)).get(); if (az.exists && (az.data() || {}).pausada) return { ok: false, status: 403, error: 'El acceso de la alianza está en pausa. Consulte con Sublicuentas.' }; } catch (_) { /* sin dato: sigue */ }
   // Usuario dado de baja por Sublicuentas (Permisos → Retirar): pierde la sesión al instante.
   try {
     const cfg = await db.collection('config').doc('sublichat_permisos').get();

@@ -199,6 +199,7 @@ module.exports = async function handler(req, res){
     // solo acepta api/alianza.js; las demás APIs y las reglas de Firestore lo rechazan por construcción.
     if(ALIANZA.esRolAlianza(record.role)){
       if(!ALIANZA.secreto()) return res.status(503).json({ error:"El acceso de la alianza aún no está activo." });
+      { const az = await db.collection("alianzas").doc(String(ALIANZA.allianceDeRol(record.role))).get().catch(()=>null); if(az && az.exists && (az.data()||{}).pausada) return res.status(403).json({ error:"El acceso de la alianza está en pausa. Consulte con Sublicuentas." }); } // R222
       const s = await ALIANZA.crearSesion(db, { usuario:key, rol:record.role });
       return res.status(200).json({ alianzaToken:s.token, venceAt:s.venceAt, usuario:key, role:String(record.role).toLowerCase(), allianceId:s.allianceId });
     }
