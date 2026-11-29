@@ -17,14 +17,14 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.error || 'No se pudo completar.'); return j; }); });
   }
 
-  var host = null, sub = 'resumen', datos = null, error = '';
+  var host = null, sub = 'resumen', datos = null, error = '', entregando = '';
   var SUBS = [['resumen', 'Resumen'], ['ventas', 'Ventas para Diana'], ['pedidos', 'Pedidos'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sesiones', 'Accesos']];
 
   function cargar() {
     datos = null; error = ''; pintar();
     var p;
     if (sub === 'resumen') p = Promise.all([api('tablero'), api('ver_corte')]).then(function (r) { return { t: r[0], c: r[1] }; });
-    else if (sub === 'costos') p = Promise.all([api('mi_negocio'), api('listar_cobros')]).then(function (r) { return { n: r[0], cobros: r[1].cobros.filter(function (x) { return !x.corteId; }) }; });
+    else if (sub === 'costos') p = Promise.all([api('mi_negocio'), api('listar_cobros'), api('listar_cargos')]).then(function (r) { return { n: r[0], cobros: r[1].cobros.filter(function (x) { return !x.corteId; }), cg: r[2] }; });
     else if (sub === 'cortes') p = Promise.all([api('listar_cortes'), api('ver_corte', { periodoId: corteAnterior() }), api('ver_corte')]).then(function (r) { return { l: r[0], ant: r[1], act: r[2] }; });
     else if (sub === 'pedidos') p = api('listar_pedidos');
     else if (sub === 'ventas') p = Promise.all([api('listar_clientes'), api('listar_combos'), api('listar_cobros', { pendientes: true })]).then(function (r) { return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), combos: r[1].combos, pend: r[2].cobros }; });
@@ -34,7 +34,7 @@
   }
 
   function fila(a, b) { return '<div class="pw-row al-fila"><span>' + a + '</span><b>' + b + '</b></div>'; }
-  function resumenCorte(r) { return fila('Cobrado (' + r.incluidos + ')', esc(r.ingresos)) + fila('Costo de cuentas', esc(r.costos)) + fila('Ganancia', esc(r.utilidad)) + fila('50 % Diana', esc(r.parteDiana)) + fila('50 % Sublicuentas', esc(r.parteSublicuentas)) + fila('<b>Diana paga</b>', '<span class="al-rojo">' + esc(r.aPagar) + '</span>'); }
+  function resumenCorte(r) { return fila('Cobrado (' + r.incluidos + ')', esc(r.ingresos)) + fila('Costo de cuentas', esc(r.costos)) + fila('Ganancia', esc(r.utilidad)) + fila('50 % Diana', esc(r.parteDiana)) + fila('50 % Sublicuentas', esc(r.parteSublicuentas)) + (r.cargos || []).map(function (c) { return fila(esc(c.descripcion) + (c.reparto === '50/50' ? ' (50/50)' : ''), esc(c.costo)); }).join('') + fila('<b>Diana paga</b>', '<span class="al-rojo">' + esc(r.aPagar) + '</span>'); }
 
   function vista() {
     if (error) return '<div class="fz-card fz-err">' + esc(error) + ' <button type="button" class="fz-btn sec" data-al-re>Reintentar</button></div>';
@@ -53,6 +53,12 @@
       return '<div class="fz-card"><h3>Costo por plataforma</h3><p class="fz-sub">Se aplica a los cobros nuevos de Diana. Cada cambio queda en la bitácora.</p>' +
         (datos.n.costos.length ? datos.n.costos.map(function (k) { return fila(esc(k.plataforma), esc(k.costo)); }).join('') : '<p class="fz-sub">Todavía no hay costos.</p>') +
         '<div class="fz-form in" style="margin-top:10px"><label>Plataforma<input data-al-plat placeholder="Netflix"></label><label>Costo por cupo<input data-al-cos inputmode="decimal" placeholder="75"></label><button type="button" class="fz-btn" data-al-fijar>Guardar costo</button></div></div>' +
+        '<div class="fz-card"><h3>Costos fijos de Diana</h3><p class="fz-sub">Los paga completos en cada corte, venda o no venda (por ejemplo Netflix VIP). No se reparten.</p>' +
+        (datos.cg.fijos.length ? datos.cg.fijos.map(function (f) { return '<div class="pw-row al-fila"><span>' + esc(f.plataforma) + (f.cuentaRef ? ' · ' + esc(f.cuentaRef) : '') + ' · desde ' + fecha(f.desde) + '</span><span><b>' + esc(f.costo) + '</b> por corte <button type="button" class="fz-btn sec sm" data-al-qfijo="' + esc(f.id) + '">Quitar</button></span></div>'; }).join('') : '<p class="fz-sub">Sin costos fijos.</p>') +
+        '<div class="fz-form in" style="margin-top:10px"><label>Plataforma<input data-al-fplat placeholder="Netflix VIP"></label><label>Cuenta<input data-al-fcta placeholder="VIP #3"></label><label>Costo por corte<input data-al-fcos inputmode="decimal" placeholder="300"></label><button type="button" class="fz-btn" data-al-fijo>Agregar costo fijo</button></div></div>' +
+        '<div class="fz-card"><h3>Cupos vacíos · corte ' + esc(datos.cg.periodoId) + '</h3><p class="fz-sub">Cupos sin vender de cuentas compartidas con clientes de Diana: su costo se reparte 50/50 en este corte.</p>' +
+        (datos.cg.cuposVacios.length ? datos.cg.cuposVacios.map(function (c) { return '<div class="pw-row al-fila"><span>' + esc(c.descripcion) + '</span><span><b>' + esc(c.costo) + '</b> <button type="button" class="fz-btn sec sm" data-al-qcargo="' + esc(c.id) + '">Quitar</button></span></div>'; }).join('') : '<p class="fz-sub">Sin cupos vacíos registrados.</p>') +
+        '<div class="fz-form in" style="margin-top:10px"><label>Plataforma<input data-al-cplat placeholder="Disney+"></label><label>Cuenta<input data-al-ccta placeholder="Disney #7"></label><label>Cupos vacíos<input data-al-ccup inputmode="numeric" placeholder="2"></label><label>Costo del cupo<input data-al-ccos inputmode="decimal" placeholder="45"></label><button type="button" class="fz-btn" data-al-cupos>Agregar</button></div></div>' +
         '<div class="fz-card"><h3>Cobros de Diana sin cerrar</h3>' + (datos.cobros.length ? '<table class="pw-t"><thead><tr><th>Cliente</th><th>Servicio</th><th class="n">Precio</th><th class="n">Costo</th><th></th></tr></thead><tbody>' + datos.cobros.map(function (x) {
           return '<tr><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '<small> ' + (x.cobrado ? fecha(x.fechaCobro) : 'pendiente de cobro') + '</small></td><td>' + esc(x.plataforma) + '</td><td class="n">' + esc(x.precio) + '</td><td class="n">' + (x.costoVerificado ? esc(x.costo) : '<span class="fz-pill">sin costo</span>') + '</td><td class="n"><button type="button" class="fz-btn sec" data-al-edit="' + esc(x.id) + '" data-al-costo="' + esc(x.costo ? String(x.costo).replace(/[L,]/g, '') : '') + '">Editar costo</button></td></tr>';
         }).join('') + '</tbody></table>' : '<p class="fz-sub">No hay cobros abiertos.</p>') + (sin.length ? '<p class="fz-sub">' + sin.length + ' sin costo: bloquean el cierre del corte.</p>' : '') + '</div>';
@@ -87,11 +93,14 @@
     }
     if (sub === 'pedidos') {
       var EST = { SOLICITADO: 'Solicitado', EN_PROCESO: 'En proceso', ENTREGADO: 'Entregado', INCIDENCIA: 'Incidencia', RESUELTO: 'Resuelto', RECHAZADO: 'Rechazado' };
-      var BOT = { SOLICITADO: [['EN_PROCESO', 'En proceso'], ['ENTREGADO', 'Entregar'], ['RECHAZADO', 'Rechazar']], EN_PROCESO: [['ENTREGADO', 'Entregar'], ['RECHAZADO', 'Rechazar']], INCIDENCIA: [['EN_PROCESO', 'Atender'], ['RESUELTO', 'Resuelto']] };
+      var BOT = { SOLICITADO: [['EN_PROCESO', 'En proceso'], ['FORM', 'Entregar'], ['RECHAZADO', 'Rechazar']], EN_PROCESO: [['FORM', 'Entregar'], ['RECHAZADO', 'Rechazar']], INCIDENCIA: [['EN_PROCESO', 'Atender'], ['RESUELTO', 'Resuelto']] };
+      var formEntrega = function (x) { var v = new Date(); v.setDate(v.getDate() + 30); var vy = v.toISOString().slice(0, 10);
+        return '<tr><td colspan="6"><div class="fz-form al-entrega" data-al-form="' + esc(x.id) + '"><label>Correo<input data-e="correo" autocomplete="off"></label><label>Clave<input data-e="clave" autocomplete="off"></label><label>Perfil<input data-e="perfil" placeholder="' + esc(x.clienteNombre) + '"></label><label>PIN (opcional)<input data-e="pin" inputmode="numeric"></label><label>Dispositivo<select data-e="disp"><option value="">—</option><option value="tv">TV</option><option value="cel">Celular</option></select></label><label>Vence<input data-e="vence" type="date" value="' + vy + '"></label><label>Cuenta (referencia)<input data-e="cta" placeholder="' + esc(x.plataforma) + ' #12"></label><label>Precio al cliente (opcional)<input data-e="precio" inputmode="decimal" placeholder="Registra la venta pendiente de pago Diana"></label>' +
+          '<div class="w2"><button type="button" class="fz-btn" data-al-entregar="' + esc(x.id) + '">Entregar y crear ficha</button> <button type="button" class="fz-btn sec" data-al-ped="' + esc(x.id) + '" data-al-est="ENTREGADO">Entregar sin acceso</button> <button type="button" class="fz-btn sec" data-al-cancelar>Cancelar</button></div><p class="fz-sub w2">El correo y la clave van solo a la ficha segura del cliente (con la marca Publinexthn). No salen en avisos, Telegram ni bitácora.</p></div></td></tr>'; };
       var abiertos = datos.pedidos.filter(function (x) { return BOT[x.estado]; }), resto = datos.pedidos.filter(function (x) { return !BOT[x.estado]; });
       var tabla = function (xs, acc) { return xs.length ? '<table class="pw-t"><thead><tr><th>Pedido</th><th>Cliente</th><th>Servicio</th><th>Estado</th><th>Detalle</th>' + (acc ? '<th></th>' : '') + '</tr></thead><tbody>' + xs.map(function (x) {
         return '<tr><td><b>' + esc(x.codigo) + '</b><small> ' + fecha(x.creadoAt) + '</small></td><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '</td><td>' + esc(x.plataforma) + '<small> ' + (x.tipo === 'renovacion' ? 'renovación' : 'nueva') + '</small></td><td><span class="fz-pill' + (x.estado === 'ENTREGADO' || x.estado === 'RESUELTO' ? ' ok' : '') + '">' + EST[x.estado] + '</span></td><td>' + esc(x.incidencia || x.nota || x.cuentaRef || x.respuesta || '—') + '</td>' +
-          (acc ? '<td class="n">' + (BOT[x.estado] || []).map(function (bt) { return '<button type="button" class="fz-btn sec sm" data-al-ped="' + esc(x.id) + '" data-al-est="' + bt[0] + '">' + bt[1] + '</button>'; }).join(' ') + '</td>' : '') + '</tr>';
+          (acc ? '<td class="n">' + (BOT[x.estado] || []).map(function (bt) { return bt[0] === 'FORM' ? '<button type="button" class="fz-btn sm" data-al-abrir="' + esc(x.id) + '">' + bt[1] + '</button>' : '<button type="button" class="fz-btn sec sm" data-al-ped="' + esc(x.id) + '" data-al-est="' + bt[0] + '">' + bt[1] + '</button>'; }).join(' ') + '</td>' : '') + '</tr>' + (acc && entregando === x.id ? formEntrega(x) : '');
       }).join('') + '</tbody></table>' : '<p class="fz-sub">Nada aquí.</p>'; };
       return '<div class="fz-card"><h3>Pedidos por atender <small>' + abiertos.length + '</small></h3>' + tabla(abiertos, true) + '<p class="fz-sub">Al entregar escriba solo la referencia de la cuenta (nunca claves). La ficha con la marca de Publinexthn las entrega aparte.</p></div>' +
         '<div class="fz-card"><h3>Historial</h3>' + tabla(resto.slice(0, 30), false) + '</div>';
@@ -137,6 +146,23 @@
     }
     if (b.dataset.alPagado) { var f = prompt('Fecha en que Diana pagó (AAAA-MM-DD):', hoyHN()); if (!f) return; accion(b, function () { return api('confirmar_cobros', { ids: [b.dataset.alPagado], fechaCobro: f }); }); return; }
     if (b.dataset.alAnular) { var mo2 = prompt('Motivo para anular esta venta:', ''); if (!mo2) return; accion(b, function () { return api('anular_cobro', { cobroId: b.dataset.alAnular, motivo: mo2 }); }); return; }
+    if (b.dataset.alAbrir) { entregando = b.dataset.alAbrir; pintar(); return; }
+    if (b.hasAttribute('data-al-cancelar')) { entregando = ''; pintar(); return; }
+    if (b.dataset.alEntregar) {
+      var fm = host.querySelector('[data-al-form="' + b.dataset.alEntregar + '"]'), g = function (k) { return fm.querySelector('[data-e="' + k + '"]').value; };
+      var pedE = (datos.pedidos || []).filter(function (x) { return x.id === b.dataset.alEntregar; })[0] || {};
+      var precio = String(g('precio')).replace(/[L,\s]/gi, '');
+      accion(b, function () {
+        return api('entregar_servicio', { pedidoId: pedE.id, correo: g('correo'), clave: g('clave'), perfil: g('perfil'), pin: g('pin'), dispositivo: g('disp'), vence: g('vence'), cuentaRef: g('cta') }).then(function () {
+          entregando = '';
+          if (precio) return api('registrar_cobro', { clienteId: pedE.clienteId, pedidoId: pedE.id, plataforma: pedE.plataforma, tipo: pedE.tipo, precio: precio, vence: g('vence'), cuentaRef: g('cta'), operationId: 'alp-' + pedE.id });
+        });
+      }); return;
+    }
+    if (b.hasAttribute('data-al-fijo')) { accion(b, function () { return api('guardar_fijo', { plataforma: host.querySelector('[data-al-fplat]').value, cuentaRef: host.querySelector('[data-al-fcta]').value, costo: host.querySelector('[data-al-fcos]').value.replace(/[L,\s]/gi, '') }); }); return; }
+    if (b.dataset.alQfijo) { if (!confirm('¿Quitar este costo fijo? Deja de cobrarse desde hoy; los cortes pasados no cambian.')) return; accion(b, function () { return api('quitar_fijo', { id: b.dataset.alQfijo }); }); return; }
+    if (b.hasAttribute('data-al-cupos')) { accion(b, function () { return api('agregar_cupos_vacios', { periodoId: datos.cg.periodoId, plataforma: host.querySelector('[data-al-cplat]').value, cuentaRef: host.querySelector('[data-al-ccta]').value, cupos: host.querySelector('[data-al-ccup]').value, costoCupo: host.querySelector('[data-al-ccos]').value.replace(/[L,\s]/gi, '') }); }); return; }
+    if (b.dataset.alQcargo) { accion(b, function () { return api('quitar_cargo', { id: b.dataset.alQcargo, periodoId: datos.cg.periodoId }); }); return; }
     if (b.dataset.alPed) {
       var est = b.dataset.alEst, extra = {}, venta = null;
       if (est === 'ENTREGADO') { var ref = prompt('Referencia de la cuenta entregada (sin claves):', ''); if (!ref) return; extra.cuentaRef = ref;

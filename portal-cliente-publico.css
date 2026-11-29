@@ -436,3 +436,10 @@ body.portal-ready .portal-account-panel .terms li{font-size:12.5px!important}
 /* Ficha: candado de Clave / PIN proporcional a los demás íconos */
 .portal-account-panel .field-icon.has-portal-image.is-lock{width:20px;height:20px;flex:0 0 20px}
 @media (max-width:420px){.portal-account-panel .field-icon.has-portal-image.is-lock{width:18px;height:18px;flex:0 0 18px}}
+/* R220 · Ficha de alianza (Publinexthn): cabecera blanca y limpia con su logo y personaje (sin degradados). */
+.portal-brand.marca-alianza{background:#fff;border-bottom:4px solid #d10000;align-items:center;min-height:150px}
+.portal-brand.marca-alianza:after{display:none}
+.portal-brand.marca-alianza .portal-logo{filter:none;width:min(300px,58%);margin-top:0}
+.portal-brand.marca-alianza .portal-mascot-wrap{bottom:4px;right:10px;width:140px;height:140px}
+.portal-brand.marca-alianza .portal-mascot{filter:none}
+@media (max-width:420px){.portal-brand.marca-alianza{min-height:128px}.portal-brand.marca-alianza .portal-mascot-wrap{width:112px;height:112px}}

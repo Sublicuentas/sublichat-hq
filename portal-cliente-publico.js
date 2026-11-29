@@ -103,7 +103,7 @@
     if(raffleButton)raffleButton.hidden=!raffleVisible;
     if(rafflePanel&&!raffleVisible)rafflePanel.hidden=true;
     if(nav){
-      const count=2+Number(paymentVisible)+Number(raffleVisible);
+      const count=(state.marca?1:2)+Number(paymentVisible)+Number(raffleVisible);
       nav.classList.toggle('two-categories',count===2);
       nav.classList.toggle('four-categories',count===4);
     }
@@ -686,24 +686,26 @@
     const introNodes=['.live-row','.h1','.hello','.sub'].map(selector=>stage.querySelector(`:scope > ${selector}`)).filter(Boolean);
     const count=serviceCount(accessList);
     const directAccess=directFeaturesVisible(stage.dataset.portalVendedor);
-    state.paymentAllowed=state.data?.secciones?state.data.secciones.pagos===true:directAccess;
+    // R220 · Ficha de una alianza (Publinexthn): su logo y personaje; solo «Mis cuentas» y sus métodos de pago autorizados.
+    state.marca=stage.dataset.marca?{logo:stage.dataset.marcaLogo,personaje:stage.dataset.marcaPersonaje,nombre:stage.dataset.marcaNombre||''}:null;
+    state.paymentAllowed=state.marca?true:(state.data?.secciones?state.data.secciones.pagos===true:directAccess);
     state.rafflesAllowed=state.data?.secciones?state.data.secciones.sorteos===true:directAccess;
     stage.dataset.portalEnhanced='1';stage.classList.add('portal-enhanced');document.body.classList.add('portal-ready');
 
-    const brand=element('header','portal-brand');
-    const logo=element('img','portal-logo');logo.src='/assets/sublicuentas-logo.png';logo.alt='Sublicuentas';
+    const brand=element('header','portal-brand');if(state.marca)brand.classList.add('marca-alianza');
+    const logo=element('img','portal-logo');logo.src=state.marca?state.marca.logo:'/assets/sublicuentas-logo.png';logo.alt=state.marca?state.marca.nombre:'Sublicuentas';
     const mascotWrap=element('div','portal-mascot-wrap');
     const mascot=element('img','portal-mascot');mascot.alt='Mascota Sublicuentas';mascot.loading='eager';mascot.decoding='async';
-    loadMascot(mascot);
+    if(state.marca){mascot.src=state.marca.personaje;mascot.alt=state.marca.nombre;}else loadMascot(mascot);
     mascotWrap.append(mascot);brand.append(logo,mascotWrap);
 
     const intro=element('section','portal-existing-intro');intro.append(...introNodes);
     const nav=element('nav','portal-categories');nav.role='tablist';nav.setAttribute('aria-label','Categorías de su portal');
-    nav.append(
-      categoryButton('cuentas',PORTAL_ICONS.cuentas,'Mis cuentas','Administre sus accesos aquí'),
-      categoryButton('promociones',PORTAL_ICONS.promociones,'Promociones','Descubra nuestras ofertas exclusivas')
-    );
-    nav.append(categoryButton('sorteos',PORTAL_ICONS.sorteos,'Sorteos y premios','Consulte sus boletos y premios')); // se oculta en syncCategoryVisibility si no aplica
+    nav.append(categoryButton('cuentas',PORTAL_ICONS.cuentas,'Mis cuentas','Administre sus accesos aquí'));
+    if(!state.marca){
+      nav.append(categoryButton('promociones',PORTAL_ICONS.promociones,'Promociones','Descubra nuestras ofertas exclusivas'));
+      nav.append(categoryButton('sorteos',PORTAL_ICONS.sorteos,'Sorteos y premios','Consulte sus boletos y premios')); // se oculta en syncCategoryVisibility si no aplica
+    }
     if(state.paymentAllowed){
       nav.append(categoryButton('pagos',PORTAL_ICONS.pagos,'Métodos de pago','Copie la forma de pago que prefiera'));
     }
@@ -720,8 +722,8 @@
     raffles.append(panelTitle(PORTAL_ICONS.sorteos,'Sorteos y premios'),element('p','portal-panel-sub','Cada compra o renovación puede darle nuevas oportunidades de ganar.'),juegoSlot);
     const payments=element('section','portal-panel');payments.id='portal-panel-pagos';payments.dataset.panel='pagos';payments.role='tabpanel';payments.hidden=true;
     payments.append(panelTitle(PORTAL_ICONS.pagos,'Métodos de pago'),element('p','portal-panel-sub','Toque el botón de copiar para usar el número exacto.'));
-    panels.append(accounts,promos);
-    panels.append(raffles);
+    panels.append(accounts);
+    if(!state.marca){panels.append(promos);panels.append(raffles);}
     if(state.paymentAllowed)panels.append(payments);
 
     stage.replaceChildren(brand,intro,nav,panels);

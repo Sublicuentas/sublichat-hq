@@ -9,7 +9,7 @@
 <meta name="sublicuentas-access-ui-version" content="20260914-tvdigital-v1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/portal-cliente-publico.css?v=20261002-ficha-r5">
+<link rel="stylesheet" href="/portal-cliente-publico.css?v=20261129-r220">
 <link rel="stylesheet" href="/juego-premio.css?v=20261025-3">
 <style>
   :root{
@@ -638,11 +638,12 @@
     });
   }
 
+  let MARCA=null; // R220 · marca de alianza de esta ficha
   function bloqueSoporte(d){
     const support=supportData(d);
     if(!d.vendedor && !support.phone) return "";
     return `<div class="support-footer">
-      <div class="vendor-row"><span class="vendor-name">${d.vendedor?`Vendedor ${esc(d.vendedor)}`:"Soporte Sublicuentas"}</span>${support.phone?`<span class="vendor-phone">${esc(d.vendedorTelefono)}</span>`:""}</div>
+      <div class="vendor-row"><span class="vendor-name">${MARCA?esc(MARCA.nombre):d.vendedor?`Vendedor ${esc(d.vendedor)}`:"Soporte Sublicuentas"}</span>${support.phone?`<span class="vendor-phone">${esc(d.vendedorTelefono)}</span>`:""}</div>
       ${support.phone?`<a href="${support.href}" target="_blank" rel="noopener" class="cta">💬 Contactar soporte</a>
       <div class="renew-support-note"><b>🔄 Renovaciones y soporte</b><span>Para renovaciones y soporte, favor comunicarse directamente con este número, que fue el que le entregó su acceso.</span>
       <div class="renew-support-note" style="margin-top:6px"><b>🚫 Prohibido usar VPN.</b><span>⚠ Garantía válida al cumplir las reglas. De lo contrario, el servicio se suspende.</span></div></div>`:""}
@@ -650,6 +651,7 @@
   }
 
   function render(d){
+    MARCA=d.marca||null;
     const servicios=Array.isArray(d.servicios)&&d.servicios.length?d.servicios:[d];
     const activos=servicios.filter(s=>estadoServicio(s).kind!=="expired").length;
     const primero=servicios.find(s=>!s.vencido)||servicios[0]||{};
@@ -664,14 +666,15 @@
     const primerAbierto=-1;
     const contenido=`<div class="multi-list${multiple?"":" single-access-list"}">${servicios.map((s,i)=>filaServicioMultiple({...s,_mostrarSoporte:soportePorServicio},i,servicios.length,false)).join("")}</div>${soporte}`;
     const fid=d.fidelidad||{},nivel=String(fid.nivel||'inicial'),nivelTexto=esc(fid.nivelNombre||'Inicial');
-    const fidelidad=`<div class="fidelity-card level-${esc(nivel)}"><i>★</i><div><small>NIVEL DE FIDELIDAD</small><b>${nivelTexto}</b><span>${fid.siguiente?`${Number(fid.ciclos)||0} ciclos · faltan ${Number(fid.siguiente.faltan)||0} para ${esc(fid.siguiente.nombre)}`:'Nivel máximo alcanzado'}</span></div></div>`;
+    const fidelidad=d.marca?'':`<div class="fidelity-card level-${esc(nivel)}"><i>★</i><div><small>NIVEL DE FIDELIDAD</small><b>${nivelTexto}</b><span>${fid.siguiente?`${Number(fid.ciclos)||0} ciclos · faltan ${Number(fid.siguiente.faltan)||0} para ${esc(fid.siguiente.nombre)}`:'Nivel máximo alcanzado'}</span></div></div>`;
     const stageEl=document.getElementById('stage');
+    if(d.marca){ /* R220 · ficha de alianza (Publinexthn) */ stageEl.dataset.marca=d.marca.id; stageEl.dataset.marcaLogo=d.marca.logo; stageEl.dataset.marcaPersonaje=d.marca.personaje; stageEl.dataset.marcaNombre=d.marca.nombre; document.title=`Su acceso — ${d.marca.nombre}`; }
     stageEl.dataset.portalVendedor=String(d.vendedor||(vendedores.length===1?servicios[0]?.vendedor:"")||"");
     stageEl.innerHTML=`
       <div class="live-row"><span class="live-dot"></span><span class="live-label">${activos?"Acceso disponible":"Renovación pendiente"}</span>${etiquetaConteo?`<span class="multi-count">${etiquetaConteo}</span>`:""}</div>
       <h1 class="h1">¡Todo <span>listo!</span></h1>
       <div class="hello">Hola, ${esc(d.titular||"Cliente")}</div>
-      <div class="sub">Su acceso ya está disponible. Guarde este enlace para consultar sus cuentas, promociones y premios cuando lo necesite.</div>
+      <div class="sub">${d.marca?"Su acceso ya está disponible. Guarde este enlace para consultar sus cuentas y la fecha de renovación.":"Su acceso ya está disponible. Guarde este enlace para consultar sus cuentas, promociones y premios cuando lo necesite."}</div>
       ${fidelidad}
       <div class="access-list">${contenido}</div>
     `;
@@ -712,7 +715,7 @@
     }
   })();
 </script>
-<script src="/portal-cliente-publico.js?v=20261025-juego"></script>
+<script src="/portal-cliente-publico.js?v=20261129-r220"></script>
 <script src="/juego-premio.js?v=20261030-1" defer></script>
 
 </body>

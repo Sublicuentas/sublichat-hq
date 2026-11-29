@@ -195,10 +195,11 @@
       for (const id of ids) if (!cerrados.has(id)) { const v = await api('ver_corte', { periodoId: id }); if (v.estado === 'ABIERTO' && v.resumen.incluidos + v.resumen.porVerificarCosto > 0) porCerrar.push([id, v]); }
       const bloque = (id, v, actualCorte) => { const r = v.resumen; return `<div class="az-card"><h2>${esc(corteNombre(id))} <small>${actualCorte ? 'en curso' : 'listo para cerrar'}</small></h2>
         <div class="az-fila"><span>Cobrado (${r.incluidos} cobros)</span><b>${esc(r.ingresos)}</b></div>
-        <div class="az-fila"><span>Costo de cuentas</span><b>${esc(r.costos)}</b></div>
+        <div class="az-fila"><span>Costo de cuentas${(r.cargos || []).some((c) => c.reparto === '50/50') ? ` (incluye cupos vacíos ${esc(r.cuposVacios)})` : ''}</span><b>${esc(r.costos)}</b></div>
         <div class="az-fila"><span>Ganancia</span><b>${esc(r.utilidad)}</b></div>
         <div class="az-fila"><span>Mi 50 %</span><b>${esc(r.parteDiana)}</b></div>
         <div class="az-fila"><span>50 % Sublicuentas</span><b>${esc(r.parteSublicuentas)}</b></div>
+        ${(r.cargos || []).filter((c) => c.reparto === 'diana').map((c) => `<div class="az-fila"><span>${esc(c.descripcion)}</span><b>${esc(c.costo)}</b></div>`).join('')}
         <div class="az-fila az-total"><span>A pagar a Sublicuentas</span><b>${esc(r.aPagar)}</b></div>
         ${r.porVerificarCosto ? `<p class="az-aviso" style="margin:10px 0 0">${r.porVerificarCosto} cobro(s) sin costo: Sublicuentas debe ponerlo antes del cierre.</p>` : ''}
         ${r.conPerdida ? '<p class="az-aviso" style="margin:10px 0 0">El corte sale con pérdida: Sublicuentas debe revisarlo antes del cierre.</p>' : ''}
@@ -340,8 +341,21 @@
         <div class="az-card"><h2>Costo de las cuentas <small>lo pone Sublicuentas</small></h2>
           ${n.costos.length ? n.costos.map((c) => `<div class="az-fila"><span>${esc(c.plataforma)}</span><b>${esc(c.costo)}</b></div>`).join('') : '<div class="az-vacio">Sublicuentas aún no ha puesto costos.</div>'}
           <h2 style="margin-top:18px">Telegram</h2><div id="azTg" class="az-nota" style="margin:0">Cargando…</div>
-          <h2 style="margin-top:18px">Medios de cobro</h2><p class="az-nota" style="margin:0">Se activan cuando Diana autorice mostrar las cuentas. Por seguridad no se guardan números de identidad.</p></div>
+          <h2 style="margin-top:18px">Métodos de pago en sus fichas</h2><div id="azMedios"></div></div>
       </div>`;
+      const medios = (n.mediosPago && n.mediosPago.lista) || [];
+      const filaMedio = (m = {}) => `<div class="az-form-2 az-medio" style="grid-template-columns:1fr 1fr;margin-bottom:8px"><input class="az-buscar" data-m="nombre" placeholder="Banco o billetera (ej. Tigo Money)" value="${esc(m.nombre || '')}"><input class="az-buscar" data-m="cuenta" inputmode="numeric" placeholder="Número de cuenta" value="${esc(m.cuenta || '')}"><input class="az-buscar" data-m="titular" placeholder="A nombre de" value="${esc(m.titular || '')}"><label class="az-check"><input type="checkbox" data-m="terceros"${m.terceros ? ' checked' : ''}> A nombre de otra persona</label></div>`;
+      $('azMedios').innerHTML = `<div id="azMediosLista">${(medios.length ? medios : [{}]).map(filaMedio).join('')}</div>
+        <button class="az-btn az-btn-chico" type="button" id="azMedioMas">+ Agregar otro</button>
+        <label class="az-check" style="margin-top:10px"><input type="checkbox" id="azAutorizo"${n.mediosPago && n.mediosPago.autorizado ? ' checked' : ''}> Autorizo mostrar estas cuentas a mis clientes en sus fichas, incluidas las que están a nombre de otra persona.</label>
+        <p class="az-nota">No escriba números de identidad: no se guardan.</p>
+        <div class="az-acciones"><button class="az-btn az-btn-main az-btn-chico" type="button" id="azMediosOk">Guardar métodos de pago</button></div>`;
+      $('azMedioMas').addEventListener('click', () => $('azMediosLista').insertAdjacentHTML('beforeend', filaMedio()));
+      $('azMediosOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
+        const lista = [...document.querySelectorAll('.az-medio')].map((f) => ({ nombre: f.querySelector('[data-m="nombre"]').value, cuenta: f.querySelector('[data-m="cuenta"]').value, titular: f.querySelector('[data-m="titular"]').value, terceros: f.querySelector('[data-m="terceros"]').checked }));
+        const r = await api('guardar_medios_pago', { medios: lista, autorizo: $('azAutorizo').checked });
+        toast(r.autorizado ? 'Guardado. Sus clientes ya ven estos métodos en su ficha.' : 'Guardado. Sin métodos publicados.');
+      }));
       const pintarTg = async () => {
         const t = await api('telegram_estado').catch(() => null); const box = $('azTg'); if (!box || !t) return;
         box.innerHTML = t.vinculos.length ? `${t.vinculos.map((v) => `<div class="az-fila"><span>✅ Conectado${v.nombre ? ' · ' + esc(v.nombre) : ''} desde ${fecha(v.desde)}</span><button class="az-btn az-btn-chico" type="button" data-desv="${esc(v.id)}">Desconectar</button></div>`).join('')}<p class="az-nota">Le llegan avisos de pedidos, vencimientos y del día de cierre.</p>`
@@ -378,18 +392,33 @@
     });
   }
 
+  const urlFicha = (token) => `${BASE || location.origin}/c/${token}`;
+  const abrirUrl = (u) => (CFG.abrir ? CFG.abrir(u) : window.open(u, '_blank', 'noopener'));
   async function fichaCliente(id) {
-    const [c, h] = await Promise.all([api('ver_cliente', { id }), api('listar_cobros', { clienteId: id })]).catch((e) => { toast(e.message); return []; });
+    const [c, h, f] = await Promise.all([api('ver_cliente', { id }), api('listar_cobros', { clienteId: id }), api('ficha_cliente', { id })]).catch((e) => { toast(e.message); return []; });
     if (!c) return;
     const x = c.cliente;
+    const fichaHtml = f && f.token ? `<h3 style="margin-top:16px;font-size:15px">Ficha con su marca</h3>
+      ${f.servicios.map((s) => `<div class="az-fila"><span>${esc(s.plataforma)}${s.conAcceso ? '' : ' <span class="az-chip">sin acceso</span>'}</span><b>vence ${esc(s.vence || '—')}</b></div>`).join('')}
+      <div class="az-acciones" style="justify-content:flex-start;flex-wrap:wrap"><button class="az-btn az-btn-main az-btn-chico" type="button" id="fWa">Enviar por WhatsApp</button><button class="az-btn az-btn-chico" type="button" id="fCopiar">Copiar enlace</button><button class="az-btn az-btn-chico" type="button" id="fRevocar">Cambiar enlace</button></div>
+      <p class="az-nota">El cliente ve sus accesos con el logo de Publinexthn. Las claves solo se ven en la ficha, nunca en mensajes.</p>`
+      : '<p class="az-nota" style="margin-top:14px">La ficha con su marca aparece cuando Sublicuentas entregue el primer pedido de este cliente con su acceso.</p>';
     modal(`<h3><span class="az-cod">${esc(x.codigo)}</span> ${esc(x.nombre)}</h3>
       <div class="az-fila"><span>WhatsApp</span><b>${esc(x.telefono || '—')}</b></div>
       <div class="az-fila"><span>Estado</span><b>${x.estado === 'activo' ? 'Activo' : 'Inactivo'}</b></div>
       ${x.notas ? `<p class="az-nota">${esc(x.notas)}</p>` : ''}
       <h3 style="margin-top:16px;font-size:15px">Servicios y cobros</h3>
       ${h.cobros.length ? `<table class="az-tabla"><tbody>${h.cobros.map((k) => `<tr><td>${esc(k.plataforma)}<div class="az-kpi-s">${k.cobrado ? 'Cobrado ' + fecha(k.fechaCobro) : 'Pendiente de cobro'}${k.vence ? ' · vence ' + fecha(k.vence) : ''}</div></td><td class="num">${esc(k.precio)}</td></tr>`).join('')}</tbody></table>` : '<div class="az-vacio">Sin cobros todavía.</div>'}
+      ${fichaHtml}
       <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cerrar</button><button class="az-btn" id="fEdit" type="button">Editar</button><button class="az-btn az-btn-main" id="fCobro" type="button">Registrar cobro</button></div>`, (m) => {
       m.querySelector('#fEdit').addEventListener('click', () => formCliente(x));
+      if (f && f.token) {
+        const tel = String(x.telefono || '').replace(/\D/g, '');
+        const texto = `Hola ${x.nombre}, aquí está su acceso de Publinexthn: ${urlFicha(f.token)}\nGuarde este enlace: ahí verá sus cuentas y la fecha de renovación.`;
+        m.querySelector('#fWa').addEventListener('click', () => abrirUrl(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`));
+        m.querySelector('#fCopiar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(urlFicha(f.token)); toast('Enlace copiado.'); } catch (_) { toast(urlFicha(f.token)); } });
+        m.querySelector('#fRevocar').addEventListener('click', (e) => enviar(e.currentTarget, async () => { if (!confirm('¿Cambiar el enlace? El anterior deja de abrir.')) return; await api('revocar_ficha', { id: x.id }); toast('Enlace cambiado. Envíe el nuevo al cliente.'); fichaCliente(x.id); }));
+      }
       m.querySelector('#fCobro').addEventListener('click', () => formCobro(x.id));
     });
   }
