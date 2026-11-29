@@ -204,7 +204,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   const claveP = (p) => txt(p, 60).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const centavos = (v, campo) => { try { const c = M.aCentavos(v); if (c < 0) throw new Error(); return c; } catch (_) { const e = new Error(`${campo} no válido.`); e.publico = e.message; throw e; } };
   const fechaOk = (f) => { const s = txt(f, 10) || hoy; try { M.periodoCorte(s); } catch (_) { return null; } return s > hoy ? null : s; };
-  const vistaCobro = (id, d) => ({ id, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo || '', clienteNombre: d.clienteNombre || '', plataforma: d.plataforma, cuentaRef: d.cuentaRef || '',
+  const vistaCobro = (id, d) => ({ id, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo || '', clienteNombre: d.clienteNombre || '', plataforma: d.plataforma, tipo: d.tipo || 'nueva', vence: d.vence || null, cuentaRef: d.cuentaRef || '',
     precio: L(d.ingresoCentavos), costo: L(d.costoCentavos), costoVerificado: !!d.costoVerificado, cobrado: !!d.cobroConfirmado, fechaCobro: d.fechaCobro || null, periodoId: d.periodoId || null, corteId: d.corteId || null });
   const leerCobros = async (allianceId) => (await db.collection(C.COB).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId);
   const calcular = async (allianceId, periodoId) => {
@@ -241,6 +241,9 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     let precio; try { precio = centavos(b.precio, 'Precio'); } catch (e) { return no(400, e.publico); }
     if (!(precio > 0)) return no(400, 'Escriba el precio.');
     const cobrado = b.cobrado !== false;
+    const tipo = b.tipo === 'renovacion' ? 'renovacion' : 'nueva';
+    const vence = b.vence ? txt(b.vence, 10) : null;
+    if (vence) { try { M.periodoCorte(vence); } catch (_) { return no(400, 'Fecha de vencimiento no válida.'); } }
     const fecha = cobrado ? fechaOk(b.fechaCobro) : null;
     if (cobrado && !fecha) return no(400, 'Fecha de cobro no válida (no puede ser futura).');
     const opRef = db.collection(C.OPS).doc(`${actor.allianceId}_${operationId}`);
@@ -249,7 +252,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       const op = await tx.get(opRef); if (op.exists) return { duplicado: true, ...(op.data() || {}) };
       const alz = await tx.get(alzRef); const cst = ((((alz.exists && alz.data()) || {}).costos) || {})[claveP(plataforma)];
       const ref = db.collection(C.COB).doc();
-      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
+      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
         costoCentavos: cst ? cst.costoCentavos : null, costoVerificado: !!cst, costoOrigen: cst ? 'tabla' : 'pendiente', cobroConfirmado: cobrado, fechaCobro: fecha, periodoId: fecha ? M.periodoCorte(fecha).id : null,
         corteId: null, creadoAt: ahora, creadoPor: actor.usuario };
       tx.set(ref, datos); tx.set(opRef, { cobroId: ref.id, accion: 'registrar_cobro', at: ahora });
@@ -296,6 +299,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     let cobros = await leerCobros(allianceId);
     if (b.periodoId) cobros = cobros.filter((x) => x.periodoId === txt(b.periodoId, 12));
     if (b.pendientes === true) cobros = cobros.filter((x) => !x.cobroConfirmado);
+    if (b.clienteId) cobros = cobros.filter((x) => x.clienteId === idSeguro(b.clienteId));
     return ok({ cobros: cobros.map((x) => vistaCobro(x.id, x)).sort((a, c) => String(c.fechaCobro || '9').localeCompare(String(a.fechaCobro || '9'))) });
   }
 
@@ -377,6 +381,79 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const cortes = snap.docs.map((d) => { const x = d.data() || {}; return { id: d.id, periodoId: x.periodoId, estado: x.estado, cerradoAt: x.cerradoAt, aPagar: L(x.aPagarCentavos), reportado: L((x.pagosReportados || []).reduce((a, p) => a + p.montoCentavos, 0)), libro: (x.libro || {}).estado || null }; })
       .filter((x) => x.id.startsWith(allianceId + '_')).sort((a, c) => String(c.periodoId).localeCompare(String(a.periodoId)));
     return ok({ cortes });
+  }
+
+
+  // ================================================================ R215 · ETAPA D — tablero y Mi negocio
+  // Todas las cuentas salen del servidor (la Web y la APK solo pintan). Ganancia de Diana = 50 % de (precio − costo)
+  // de cada cobro confirmado con costo; «Cuota de liquidación» = costo + parte de Sublicuentas (lo que paga en el corte).
+  if (accion === 'tablero') {
+    const allianceId = alianzaDe(); if (!allianceId) return no(400, 'Falta alianza.');
+    const todos = (await leerCobros(allianceId)).filter((x) => !x.anulado);
+    const cli = (await db.collection(C.CLI).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((c) => c.allianceId === allianceId);
+    const cobrados = todos.filter((x) => x.cobroConfirmado && x.fechaCobro);
+    const sumarDias = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    const diaSemana = new Date(hoy + 'T12:00:00Z').getUTCDay(); // lunes = inicio de semana
+    const quincena = M.periodoCorte(hoy);
+    const rangos = { hoy: [hoy, hoy], semana: [sumarDias(hoy, -((diaSemana + 6) % 7)), hoy], quincena: [quincena.inicio, quincena.fin], mes: [hoy.slice(0, 7) + '-01', hoy], anio: [hoy.slice(0, 4) + '-01-01', hoy] };
+    const partes = (x) => { if (x.costoCentavos == null || !x.costoVerificado) return null; const u = x.ingresoCentavos - x.costoCentavos; const r = M.repartir(u); return { u, d: r.dianaCentavos, s: r.sublicuentasCentavos, c: x.costoCentavos }; };
+    const kpi = ([a, z]) => {
+      const xs = cobrados.filter((x) => x.fechaCobro >= a && x.fechaCobro <= z);
+      let cobrado = 0, ganancia = 0, cuota = 0, sinCosto = 0;
+      for (const x of xs) { cobrado += x.ingresoCentavos; const p = partes(x); if (!p) { sinCosto++; continue; } ganancia += p.d; cuota += p.c + p.s; }
+      return { ventas: xs.filter((x) => x.tipo !== 'renovacion').length, renovaciones: xs.filter((x) => x.tipo === 'renovacion').length, cobrado: L(cobrado), ganancia: L(ganancia), cuota: L(cuota), sinCosto, ticket: xs.length ? L(Math.round(cobrado / xs.length)) : L(0) };
+    };
+    const periodos = {}; for (const k of Object.keys(rangos)) periodos[k] = { desde: rangos[k][0], hasta: rangos[k][1], ...kpi(rangos[k]) };
+    // Por cliente (ranking y riesgo) y por plataforma (Mis ganancias)
+    const porCli = new Map(), porPlat = new Map();
+    for (const x of cobrados) {
+      const p = partes(x);
+      const c = porCli.get(x.clienteId) || { clienteId: x.clienteId, codigo: x.clienteCodigo, nombre: x.clienteNombre, ingreso: 0, ganancia: 0, compras: 0, primera: x.fechaCobro, ultima: x.fechaCobro };
+      c.ingreso += x.ingresoCentavos; c.ganancia += p ? p.d : 0; c.compras++; if (x.fechaCobro < c.primera) c.primera = x.fechaCobro; if (x.fechaCobro > c.ultima) c.ultima = x.fechaCobro; porCli.set(x.clienteId, c);
+      const k = claveP(x.plataforma);
+      const q = porPlat.get(k) || { plataforma: x.plataforma, cobros: 0, ingreso: 0, costo: 0, utilidad: 0, diana: 0, sublicuentas: 0, sinCosto: 0 };
+      q.cobros++; q.ingreso += x.ingresoCentavos; if (p) { q.costo += p.c; q.utilidad += p.u; q.diana += p.d; q.sublicuentas += p.s; } else q.sinCosto++; porPlat.set(k, q);
+    }
+    const vigente = new Set(todos.filter((x) => x.vence && x.vence >= hoy).map((x) => x.clienteId));
+    const limite = sumarDias(hoy, 7);
+    // Último servicio por cliente+plataforma: vence pronto, o venció y no se renovó (en riesgo).
+    const ultimo = new Map();
+    for (const x of todos) { if (!x.vence) continue; const k = `${x.clienteId}|${claveP(x.plataforma)}`; const u = ultimo.get(k); if (!u || x.vence > u.vence) ultimo.set(k, x); }
+    const venc = [...ultimo.values()].map((x) => ({ cobroId: x.id, clienteId: x.clienteId, codigo: x.clienteCodigo, nombre: x.clienteNombre, plataforma: x.plataforma, vence: x.vence, precio: L(x.ingresoCentavos) }));
+    const ranking = [...porCli.values()].map((c) => ({ ...c, ingreso: L(c.ingreso), ganancia: L(c.ganancia), _i: c.ingreso, _g: c.ganancia }));
+    const top = (k) => ranking.slice().sort((a, b2) => (b2[k] - a[k]) || String(a.codigo).localeCompare(String(b2.codigo))).slice(0, 10).map(({ _i, _g, ...r }) => r);
+    const pend = todos.filter((x) => !x.cobroConfirmado);
+    return ok({
+      hoy, periodos,
+      clientes: { total: cli.length, activos: cli.filter((c) => (c.estado || 'activo') === 'activo').length, conServicioVigente: vigente.size },
+      pendientesCobro: { cantidad: pend.length, monto: L(pend.reduce((a, x) => a + x.ingresoCentavos, 0)) },
+      vencenPronto: venc.filter((v) => v.vence >= hoy && v.vence <= limite).sort((a, b2) => a.vence.localeCompare(b2.vence)),
+      enRiesgo: venc.filter((v) => v.vence < hoy && v.vence >= sumarDias(hoy, -30)).sort((a, b2) => b2.vence.localeCompare(a.vence)),
+      mejores: { porIngreso: top('_i'), porGanancia: top('_g'), porFrecuencia: top('compras'), masAntiguos: ranking.slice().sort((a, b2) => String(a.primera).localeCompare(String(b2.primera))).slice(0, 10).map(({ _i, _g, ...r }) => r) },
+      porPlataforma: [...porPlat.values()].sort((a, b2) => b2.ingreso - a.ingreso).map((q) => ({ ...q, ingreso: L(q.ingreso), costo: L(q.costo), utilidad: L(q.utilidad), diana: L(q.diana), sublicuentas: L(q.sublicuentas) })),
+    });
+  }
+
+  if (accion === 'mi_negocio') {
+    const allianceId = alianzaDe(); if (!ALZ.MARCAS[allianceId]) return no(400, 'Falta alianza.');
+    const sn = await db.collection(C.ALZ).doc(allianceId).get(); const d = (sn.exists && sn.data()) || {};
+    const costos = Object.values(d.costos || {}).map((c) => ({ plataforma: c.plataforma, costo: L(c.costoCentavos) })).sort((a, b2) => String(a.plataforma).localeCompare(String(b2.plataforma)));
+    return ok({ marca: ALZ.MARCAS[allianceId].nombre, perfil: { lema: 'Tu pantalla, tu mundo', contacto: '', horario: '', correo: '', ...(d.perfil || {}) }, costos });
+  }
+
+  if (accion === 'guardar_negocio') { // Diana: contacto, horario, correo y lema de su marca (los medios de cobro esperan autorización)
+    const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
+    const p = b.perfil || {};
+    const tel = telefono(p.contacto); if (tel === null) return no(400, 'WhatsApp no válido.');
+    const correo = txt(p.correo, 120); if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return no(400, 'Correo no válido.');
+    const perfil = { lema: txt(p.lema, 80) || 'Tu pantalla, tu mundo', contacto: tel, horario: txt(p.horario, 120), correo };
+    const ref = db.collection(C.ALZ).doc(actor.allianceId);
+    await db.runTransaction(async (tx) => {
+      const sn = await tx.get(ref); const antes = ((sn.exists && sn.data()) || {}).perfil || null;
+      tx.set(ref, { perfil, actualizadoAt: ahora }, { merge: true });
+      auditar(tx, db, actor, { accion: 'guardar_negocio', objetivo: `${C.ALZ}/${actor.allianceId}`, antes, despues: perfil }, ahora);
+    });
+    return ok({ perfil });
   }
 
   return no(400, 'Acción desconocida.');
