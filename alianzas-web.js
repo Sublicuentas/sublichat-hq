@@ -18,7 +18,7 @@
   }
 
   var host = null, sub = 'resumen', datos = null, error = '';
-  var SUBS = [['resumen', 'Resumen'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sesiones', 'Accesos']];
+  var SUBS = [['resumen', 'Resumen'], ['pedidos', 'Pedidos'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sesiones', 'Accesos']];
 
   function cargar() {
     datos = null; error = ''; pintar();
@@ -26,6 +26,7 @@
     if (sub === 'resumen') p = Promise.all([api('tablero'), api('ver_corte')]).then(function (r) { return { t: r[0], c: r[1] }; });
     else if (sub === 'costos') p = Promise.all([api('mi_negocio'), api('listar_cobros')]).then(function (r) { return { n: r[0], cobros: r[1].cobros.filter(function (x) { return !x.corteId; }) }; });
     else if (sub === 'cortes') p = Promise.all([api('listar_cortes'), api('ver_corte', { periodoId: corteAnterior() }), api('ver_corte')]).then(function (r) { return { l: r[0], ant: r[1], act: r[2] }; });
+    else if (sub === 'pedidos') p = api('listar_pedidos');
     else if (sub === 'clientes') p = api('listar_clientes');
     else p = api('listar_sesiones');
     p.then(function (r) { datos = r; }).catch(function (e) { error = e.message; }).then(pintar);
@@ -65,6 +66,17 @@
           return '<tr><td>' + esc(corteNombre(x.periodoId)) + '</td><td>' + fecha(x.cerradoAt) + '</td><td class="n"><b>' + esc(x.aPagar) + '</b></td><td class="n">' + esc(x.reportado) + '</td><td>' + lib + '</td></tr>';
         }).join('') + '</tbody></table><p class="fz-sub">Cuando el dinero entre al banco, regístrelo en Pendientes (cliente «Publinexthn»), con la fecha real.</p><button type="button" class="fz-btn sec" data-fz-tab="pendientes">Ir a Pendientes</button>' : '<p class="fz-sub">Diana aún no ha cerrado cortes.</p>') + '</div>';
     }
+    if (sub === 'pedidos') {
+      var EST = { SOLICITADO: 'Solicitado', EN_PROCESO: 'En proceso', ENTREGADO: 'Entregado', INCIDENCIA: 'Incidencia', RESUELTO: 'Resuelto', RECHAZADO: 'Rechazado' };
+      var BOT = { SOLICITADO: [['EN_PROCESO', 'En proceso'], ['ENTREGADO', 'Entregar'], ['RECHAZADO', 'Rechazar']], EN_PROCESO: [['ENTREGADO', 'Entregar'], ['RECHAZADO', 'Rechazar']], INCIDENCIA: [['EN_PROCESO', 'Atender'], ['RESUELTO', 'Resuelto']] };
+      var abiertos = datos.pedidos.filter(function (x) { return BOT[x.estado]; }), resto = datos.pedidos.filter(function (x) { return !BOT[x.estado]; });
+      var tabla = function (xs, acc) { return xs.length ? '<table class="pw-t"><thead><tr><th>Pedido</th><th>Cliente</th><th>Servicio</th><th>Estado</th><th>Detalle</th>' + (acc ? '<th></th>' : '') + '</tr></thead><tbody>' + xs.map(function (x) {
+        return '<tr><td><b>' + esc(x.codigo) + '</b><small> ' + fecha(x.creadoAt) + '</small></td><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '</td><td>' + esc(x.plataforma) + '<small> ' + (x.tipo === 'renovacion' ? 'renovación' : 'nueva') + '</small></td><td><span class="fz-pill' + (x.estado === 'ENTREGADO' || x.estado === 'RESUELTO' ? ' ok' : '') + '">' + EST[x.estado] + '</span></td><td>' + esc(x.incidencia || x.nota || x.cuentaRef || x.respuesta || '—') + '</td>' +
+          (acc ? '<td class="n">' + (BOT[x.estado] || []).map(function (bt) { return '<button type="button" class="fz-btn sec sm" data-al-ped="' + esc(x.id) + '" data-al-est="' + bt[0] + '">' + bt[1] + '</button>'; }).join(' ') + '</td>' : '') + '</tr>';
+      }).join('') + '</tbody></table>' : '<p class="fz-sub">Nada aquí.</p>'; };
+      return '<div class="fz-card"><h3>Pedidos por atender <small>' + abiertos.length + '</small></h3>' + tabla(abiertos, true) + '<p class="fz-sub">Al entregar escriba solo la referencia de la cuenta (nunca claves). La ficha con la marca de Publinexthn las entrega aparte.</p></div>' +
+        '<div class="fz-card"><h3>Historial</h3>' + tabla(resto.slice(0, 30), false) + '</div>';
+    }
     if (sub === 'clientes') {
       return '<div class="fz-card"><h3>Clientes de Publinexthn <small>' + datos.total + '</small></h3>' + (datos.clientes.length ? '<table class="pw-t"><thead><tr><th>Código</th><th>Nombre</th><th>WhatsApp</th><th>Estado</th></tr></thead><tbody>' + datos.clientes.map(function (c) {
         return '<tr><td><b>' + esc(c.codigo) + '</b></td><td>' + esc(c.nombre) + '</td><td>' + esc(c.telefono || '—') + '</td><td>' + (c.estado === 'activo' ? '<span class="fz-pill ok">Activo</span>' : '<span class="fz-pill">Inactivo</span>') + '</td></tr>';
@@ -92,6 +104,12 @@
       var c = prompt('Costo de este cobro (lempiras):', b.dataset.alCosto || ''); if (c == null) return;
       var mo = prompt('Motivo del cambio:', ''); if (!mo) return;
       accion(b, function () { return api('editar_costo', { cobroId: b.dataset.alEdit, costo: c.replace(/[L,\s]/gi, ''), motivo: mo }); }); return;
+    }
+    if (b.dataset.alPed) {
+      var est = b.dataset.alEst, extra = {};
+      if (est === 'ENTREGADO') { var ref = prompt('Referencia de la cuenta entregada (sin claves):', ''); if (!ref) return; extra.cuentaRef = ref; }
+      if (est === 'RECHAZADO' || est === 'RESUELTO') { var resp = prompt(est === 'RECHAZADO' ? 'Motivo del rechazo:' : '¿Qué se hizo?', ''); if (!resp) return; extra.respuesta = resp; }
+      accion(b, function () { return api('actualizar_pedido', Object.assign({ id: b.dataset.alPed, estado: est }, extra)); }); return;
     }
     if (b.dataset.alPerdida) { var n = host.querySelector('[data-al-nota]').value; accion(b, function () { return api('revisar_perdida', { periodoId: b.dataset.alPerdida, nota: n }); }); return; }
     if (b.dataset.alLibro) { accion(b, function () { return api('reintentar_libro', { periodoId: b.dataset.alLibro }); }); return; }

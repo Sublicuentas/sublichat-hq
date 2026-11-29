@@ -1,4 +1,4 @@
-// alianza-web.js · R215 — ETAPA D Publinexthn: portal de Diana. Solo pinta: todas las cuentas salen de /api/alianza.
+// alianza-web.js · R215/R216 — ETAPA D Publinexthn (12 módulos): portal de Diana. Solo pinta: todas las cuentas salen de /api/alianza.
 // Sesión propia de alianza (token «alz1.…»); sin Firebase. Si la sesión vence o la cierran, vuelve al login.
 (function () {
   'use strict';
@@ -34,9 +34,14 @@
     mejores: I('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>'),
     ganancias: I('<path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l3.5-4 3 2.5L19 8"/>'),
     cortes: I('<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+    pedidos: I('<path d="M5 7h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 7a3 3 0 0 1 6 0"/>'),
+    combos: I('<rect x="3.5" y="9" width="17" height="11" rx="2"/><path d="M12 9v11M3.5 13h17"/><path d="M12 9c-1.5-3.5-5.5-4-5.5-1.5S10 9 12 9zm0 0c1.5-3.5 5.5-4 5.5-1.5S14 9 12 9z"/>'),
+    analitica: I('<path d="M5 20V11M10 20V5M15 20v-6M20 20V8"/>'),
+    reportes: I('<path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20z"/><path d="M14 3.5V8h4"/><path d="M9 13l2 2.5 4-5"/>'),
+    entregas: I('<path d="M3.5 7.5 12 3.5l8.5 4v9l-8.5 4-8.5-4z"/><path d="M3.5 7.5 12 11.5l8.5-4M12 11.5v9"/>'),
     negocio: I('<path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5 11.5V20h14v-8.5"/><path d="M10 20v-5h4v5"/>'),
   };
-  const SECCIONES = [['inicio', 'Inicio'], ['clientes', 'Mis clientes'], ['renovaciones', 'Renovaciones'], ['mejores', 'Mejores clientes'], ['ganancias', 'Mis ganancias'], ['cortes', 'Cortes'], ['negocio', 'Mi negocio']];
+  const SECCIONES = [['inicio', 'Inicio'], ['clientes', 'Mis clientes'], ['pedidos', 'Ventas y pedidos'], ['renovaciones', 'Renovaciones'], ['combos', 'Combos'], ['analitica', 'Analítica'], ['mejores', 'Mejores clientes'], ['ganancias', 'Mis ganancias'], ['cortes', 'Cortes'], ['reportes', 'Excel y reportes'], ['entregas', 'Entregas'], ['negocio', 'Mi negocio']];
   let actual = 'inicio';
   let cacheClientes = null;
 
@@ -201,6 +206,116 @@
       $('azVista').querySelectorAll('[data-pagar]').forEach((b) => b.addEventListener('click', () => formPago(b.dataset.pagar, b.dataset.monto)));
     },
 
+
+    async pedidos() {
+      cargando();
+      const [t, l, cb] = await Promise.all([api('tablero'), api('listar_pedidos'), api('listar_cobros')]);
+      const nuevas = cb.cobros.filter((x) => x.tipo === 'nueva' && x.cobrado).slice(0, 8);
+      const m = t.periodos.mes;
+      $('azVista').innerHTML = `<div class="az-barra"><button class="az-btn az-btn-main" id="azNuevoPed" type="button">Pedir a Sublicuentas</button><button class="az-btn" id="azNuevaVenta" type="button">Registrar venta</button></div>
+        <div class="az-grid az-g4">${kpi('Ventas nuevas del mes', String(m.ventas), `Cobrado ${m.cobrado}`)}${kpi('Pedidos por atender', String((l.conteo.SOLICITADO || 0) + (l.conteo.EN_PROCESO || 0)), 'Sublicuentas los entrega')}${kpi('Entregados', String((l.conteo.ENTREGADO || 0) + (l.conteo.RESUELTO || 0)), '')}${kpi('Incidencias abiertas', String(l.conteo.INCIDENCIA || 0), '', !!l.conteo.INCIDENCIA)}</div>
+        <div class="az-grid az-g2" style="margin-top:12px">
+          <div class="az-card az-scroll"><h2>Pedidos recientes</h2>${tablaPedidos(l.pedidos.slice(0, 10), false)}</div>
+          <div class="az-card az-scroll"><h2>Ventas nuevas recientes</h2>${nuevas.length ? `<table class="az-tabla"><tbody>${nuevas.map((x) => `<tr><td><span class="az-cod">${esc(x.clienteCodigo)}</span> ${esc(x.clienteNombre)}<div class="az-kpi-s">${esc(x.plataforma)} · ${fecha(x.fechaCobro)}</div></td><td class="num">${esc(x.precio)}</td></tr>`).join('')}</tbody></table>` : '<div class="az-vacio">Sin ventas nuevas todavía.</div>'}</div>
+        </div>`;
+      $('azNuevoPed').addEventListener('click', () => formPedido());
+      $('azNuevaVenta').addEventListener('click', () => formCobro(null, 'nueva'));
+    },
+
+    async combos() {
+      cargando();
+      const r = await api('listar_combos');
+      $('azVista').innerHTML = `<div class="az-barra"><button class="az-btn az-btn-main" id="azNuevoCombo" type="button">Nuevo combo</button></div>
+        ${r.combos.length ? `<div class="az-grid az-g3">${r.combos.map((c) => `<div class="az-card"><h2>${esc(c.nombre)} ${c.campana ? `<span class="az-chip az-chip-rojo">${esc(c.campana)}</span>` : ''}</h2>
+          <div class="az-kpi-s" style="margin-bottom:8px">${c.items.map((i) => esc(i.plataforma)).join(' + ')}${c.hasta ? ` · hasta ${fecha(c.hasta)}` : ''}</div>
+          <div class="az-fila"><span>Precio de venta</span><b>${esc(c.precio)}</b></div>
+          <div class="az-fila"><span>Costo agregado</span><b>${c.costoValidado ? esc(c.costo) : '<span class="az-chip az-chip-av">Falta costo</span>'}</b></div>
+          <div class="az-fila"><span>Ganancia</span><b>${c.costoValidado ? esc(c.ganancia) : '—'}</b></div>
+          <div class="az-fila az-total"><span>Mi 50 %</span><b>${c.costoValidado ? esc(c.parteDiana) : '—'}</b></div>
+          <div class="az-acciones"><button class="az-btn az-btn-chico" type="button" data-arch="${esc(c.id)}">Archivar</button><button class="az-btn az-btn-chico" type="button" data-edit="${esc(c.id)}">Editar</button><button class="az-btn az-btn-chico az-btn-main" type="button" data-vender="${esc(c.id)}">Vender</button></div></div>`).join('')}</div>` : '<div class="az-card az-vacio">Aún no tiene combos. Arme uno con 2 o más servicios.</div>'}
+        <p class="az-nota">El costo agregado es la suma del costo de cada servicio que pone Sublicuentas. Si falta alguno, el combo se puede vender pero su ganancia espera a ese costo.</p>`;
+      $('azNuevoCombo').addEventListener('click', () => formCombo());
+      $('azVista').querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => formCombo(r.combos.find((c) => c.id === b.dataset.edit))));
+      $('azVista').querySelectorAll('[data-vender]').forEach((b) => b.addEventListener('click', () => formCobro(null, 'nueva', b.dataset.vender)));
+      $('azVista').querySelectorAll('[data-arch]').forEach((b) => b.addEventListener('click', () => enviar(b, async () => { await api('archivar_combo', { id: b.dataset.arch }); toast('Combo archivado.'); VISTAS.combos(); })));
+    },
+
+    async analitica() {
+      cargando();
+      const a = await api('analitica'); const c = a.comparacion;
+      const vr = (v) => (v == null ? 'sin base anterior' : `${v > 0 ? '+' : ''}${v} % contra el mes pasado`);
+      const max = Math.max(1, ...a.porMes.map((m) => m.cobradoNum));
+      const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+      const W = 640, H = 220, bw = 34, paso = W / a.porMes.length;
+      const barras = a.porMes.map((m, i) => { const x = i * paso + paso / 2; const h1 = (m.cobradoNum / max) * (H - 40), h2 = (m.gananciaNum / max) * (H - 40);
+        return `<rect x="${x - bw - 2}" y="${H - 20 - h1}" width="${bw}" height="${h1}" rx="4" fill="#111"><title>Cobrado ${m.cobrado}</title></rect><rect x="${x + 2}" y="${H - 20 - h2}" width="${bw}" height="${h2}" rx="4" fill="#d10000"><title>Mi ganancia ${m.ganancia}</title></rect><text x="${x}" y="${H - 4}" text-anchor="middle" font-size="12" fill="#5c5f66">${MES[+m.mes.slice(5) - 1]}</text>`; }).join('');
+      $('azVista').innerHTML = `<div class="az-grid az-g4">${kpi(`Cobrado del mes (al día ${c.hastaDia})`, c.actual.cobrado, vr(c.variacionCobrado))}${kpi('Mi ganancia del mes', c.actual.ganancia, vr(c.variacionGanancia), true)}${kpi('Ticket medio', c.actual.ticket, `mes pasado ${c.anterior.ticket}`)}${kpi('Nuevas / renovaciones', `${c.actual.nuevas} / ${c.actual.renovaciones}`, `mes pasado ${c.anterior.nuevas} / ${c.anterior.renovaciones}`)}</div>
+        <div class="az-grid az-g2" style="margin-top:12px">
+          <div class="az-card"><h2>Últimos 6 meses <small><span style="color:#111">■</span> cobrado · <span style="color:#d10000">■</span> mi ganancia</small></h2><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Cobrado y ganancia por mes">${barras}<line x1="0" x2="${W}" y1="${H - 20}" y2="${H - 20}" stroke="#e8e8ec"/></svg></div>
+          <div class="az-card az-scroll"><h2>Por mes</h2><table class="az-tabla"><thead><tr><th>Mes</th><th class="num">Cobrado</th><th class="num">Ganancia</th><th class="num">Nuevas</th><th class="num">Renov.</th><th class="num">Ticket</th></tr></thead><tbody>${a.porMes.slice().reverse().map((m) => `<tr><td>${MES[+m.mes.slice(5) - 1]} ${m.mes.slice(0, 4)}</td><td class="num">${esc(m.cobrado)}</td><td class="num">${esc(m.ganancia)}</td><td class="num">${m.nuevas}</td><td class="num">${m.renovaciones}</td><td class="num">${esc(m.ticket)}</td></tr>`).join('')}</tbody></table></div>
+        </div>
+        <div class="az-card az-scroll" style="margin-top:12px"><h2>Canales del mes</h2>${a.canales.length ? `<table class="az-tabla"><thead><tr><th>Canal</th><th class="num">Cobros</th><th class="num">Cobrado</th><th class="num">Mi ganancia</th><th class="num">Ticket</th></tr></thead><tbody>${a.canales.map((k) => `<tr><td>${esc(CANAL_TXT[k.canal] || k.canal)}</td><td class="num">${k.cobros}</td><td class="num">${esc(k.cobrado)}</td><td class="num">${esc(k.ganancia)}</td><td class="num">${esc(k.ticket)}</td></tr>`).join('')}</tbody></table>` : '<div class="az-vacio">Sin cobros este mes.</div>'}<p class="az-nota">El canal se elige al registrar cada cobro.</p></div>`;
+    },
+
+    async reportes() {
+      const hoy = hoyHN();
+      const cl = cacheClientes || (cacheClientes = (await api('listar_clientes')).clientes);
+      $('azVista').innerHTML = `<div class="az-card az-no-print"><div class="az-form-2" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+          <label class="az-field"><span>Reporte</span><select id="rTipo"><option value="cobros">Facturación (cobros)</option><option value="costos">Costos y reparto</option><option value="cortes">Cortes</option><option value="clientes">Clientes</option></select></label>
+          <label class="az-field"><span>Desde</span><input id="rDesde" type="date" value="${hoy.slice(0, 8)}01"></label>
+          <label class="az-field"><span>Hasta</span><input id="rHasta" type="date" value="${hoy}"></label>
+          <label class="az-field"><span>Servicio</span><input id="rPlat" placeholder="Todos"></label>
+          <label class="az-field"><span>Cliente</span><select id="rCli"><option value="">Todos</option>${cl.map((c) => `<option value="${esc(c.id)}">${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}</select></label></div>
+        <div class="az-acciones"><button class="az-btn" id="rPdf" type="button">PDF</button><button class="az-btn" id="rXlsx" type="button">Descargar Excel</button><button class="az-btn az-btn-main" id="rVer" type="button">Ver reporte</button></div></div>
+        <div id="rOut" style="margin-top:12px"></div>`;
+      let ult = null;
+      const COLS = {
+        cobros: [['fecha', 'Fecha', 'f'], ['cliente', 'Cliente'], ['servicio', 'Servicio'], ['tipo', 'Tipo'], ['canal', 'Canal', 'c'], ['precio', 'Precio', 'L'], ['corte', 'Corte', 'k'], ['cerrado', 'Cerrado']],
+        costos: [['fecha', 'Fecha', 'f'], ['cliente', 'Cliente'], ['servicio', 'Servicio'], ['precio', 'Precio', 'L'], ['costo', 'Costo', 'L'], ['ganancia', 'Ganancia', 'L'], ['diana', 'Mi 50 %', 'L'], ['sublicuentas', 'Sublicuentas 50 %', 'L']],
+        cortes: [['corte', 'Corte', 'k'], ['cerrado', 'Cerrado', 'f'], ['cobrado', 'Cobrado', 'L'], ['costo', 'Costo', 'L'], ['ganancia', 'Ganancia', 'L'], ['diana', 'Mi 50 %', 'L'], ['sublicuentas', 'Sublicuentas 50 %', 'L'], ['aPagar', 'A pagar', 'L'], ['avisado', 'Pago avisado', 'L'], ['huella', 'Huella']],
+        clientes: [['codigo', 'Código'], ['nombre', 'Nombre'], ['estado', 'Estado'], ['compras', 'Compras'], ['total', 'Total comprado', 'L'], ['ultimoCobro', 'Último cobro', 'f'], ['proximoVence', 'Próximo vencimiento', 'f']],
+      };
+      const Lf = (n) => (n == null ? 'Sin costo' : 'L' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+      const texto = (f, c) => (c[2] === 'c' ? (CANAL_TXT[f[c[0]]] || '') : c[2] === 'k' ? corteNombre(f[c[0]]) : f[c[0]] ?? '');
+      const celda = (f, c) => (c[2] === 'L' ? Lf(f[c[0]]) : c[2] === 'f' ? (f[c[0]] ? fecha(f[c[0]]) : '—') : esc(texto(f, c)));
+      const cargar = async () => {
+        const tipo = $('rTipo').value;
+        const r = await api('reporte', { tipo: tipo === 'costos' ? 'costos' : tipo, desde: $('rDesde').value, hasta: $('rHasta').value, plataforma: $('rPlat').value, clienteId: $('rCli').value });
+        ult = { tipo, r, cols: COLS[tipo] };
+        const tot = r.totales ? `<div class="az-fila az-total"><span>Totales · ${r.filas.length} filas${r.totales.sinCosto ? ` · ${r.totales.sinCosto} sin costo` : ''}</span><b>${tipo === 'cobros' ? Lf(r.totales.precio) : `${Lf(r.totales.precio)} · costo ${Lf(r.totales.costo)} · mi 50 % ${Lf(r.totales.diana)}`}</b></div>` : `<p class="az-nota">${r.filas.length} filas.</p>`;
+        $('rOut').innerHTML = `<div class="az-card az-scroll az-print"><div class="az-print-head"><img src="/assets/alianza/publinexthn-logo.jpg" alt="Publinexthn"><span>${esc($('rTipo').selectedOptions[0].text)} · ${fecha($('rDesde').value)} – ${fecha($('rHasta').value)}</span></div>
+          ${r.filas.length ? `<table class="az-tabla"><thead><tr>${ult.cols.map((c) => `<th${c[2] === 'L' ? ' class="num"' : ''}>${c[1]}</th>`).join('')}</tr></thead><tbody>${r.filas.map((f) => `<tr>${ult.cols.map((c) => `<td${c[2] === 'L' ? ' class="num"' : ''}>${celda(f, c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${tot}` : '<div class="az-vacio">No hay datos con esos filtros.</div>'}</div>`;
+      };
+      $('rVer').addEventListener('click', (e) => enviar(e.currentTarget, cargar));
+      $('rPdf').addEventListener('click', (e) => enviar(e.currentTarget, async () => { if (!ult) await cargar(); window.print(); }));
+      $('rXlsx').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
+        if (!ult) await cargar();
+        await cargarXlsx();
+        const filas = ult.r.filas.map((f) => Object.fromEntries(ult.cols.map((c) => [c[1], c[2] === 'L' ? (f[c[0]] == null ? 'Sin costo' : f[c[0]]) : c[2] === 'f' ? (f[c[0]] ? fecha(f[c[0]]) : '') : texto(f, c)])));
+        const ws = window.XLSX.utils.json_to_sheet(filas); ws['!cols'] = ult.cols.map((c) => ({ wch: Math.max(12, c[1].length + 4) }));
+        const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, ult.tipo.slice(0, 28));
+        window.XLSX.writeFile(wb, `Publinexthn_${ult.tipo}_${$('rDesde').value}_${$('rHasta').value}.xlsx`);
+      }));
+      await cargar();
+    },
+
+    async entregas() {
+      cargando();
+      const l = await api('listar_pedidos');
+      const GR = [['abiertos', 'Por atender', ['SOLICITADO', 'EN_PROCESO']], ['entregados', 'Entregados', ['ENTREGADO', 'RESUELTO']], ['incidencias', 'Incidencias', ['INCIDENCIA']], ['rechazados', 'Rechazados', ['RECHAZADO']]];
+      let g = entregasTab;
+      const pintar = () => {
+        const est = GR.find((x) => x[0] === g)[2];
+        $('azVista').innerHTML = `<div class="az-seg" role="group">${GR.map(([k, n, e]) => `<button type="button" data-g="${k}" aria-pressed="${k === g}">${n} (${e.reduce((a, s) => a + (l.conteo[s] || 0), 0)})</button>`).join('')}</div>
+          <div class="az-card az-scroll">${tablaPedidos(l.pedidos.filter((p) => est.includes(p.estado)), true)}</div>
+          <p class="az-nota">Las claves nunca van en el pedido: la ficha con la marca Publinexthn las entrega de forma segura.</p>`;
+        $('azVista').querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => { g = entregasTab = b.dataset.g; pintar(); }));
+        $('azVista').querySelectorAll('[data-inc]').forEach((b) => b.addEventListener('click', () => formIncidencia(b.dataset.inc)));
+        $('azVista').querySelectorAll('[data-ped]').forEach((tr) => tr.addEventListener('click', (e) => { if (!e.target.closest('button')) verPedido(l.pedidos.find((p) => p.id === tr.dataset.ped)); }));
+      };
+      pintar();
+    },
+
     async negocio() {
       cargando();
       const n = await api('mi_negocio'); const p = n.perfil;
@@ -254,16 +369,19 @@
     });
   }
 
-  async function formCobro(clienteId) {
+  async function formCobro(clienteId, tipoDef, comboDef) {
     if (!cacheClientes) cacheClientes = (await api('listar_clientes')).clientes;
+    const combos = (await api('listar_combos')).combos;
     const activos = cacheClientes.filter((c) => c.estado === 'activo');
     if (!activos.length) { toast('Primero agregue un cliente.'); return; }
     const hoy = hoyHN();
     modal(`<h3>Registrar cobro</h3><div class="az-form">
       <label class="az-field"><span>Cliente</span><select id="fCli">${activos.map((c) => `<option value="${esc(c.id)}"${c.id === clienteId ? ' selected' : ''}>${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}</select></label>
-      <div class="az-form-2"><label class="az-field"><span>Servicio</span><input id="fPlat" maxlength="60" placeholder="Netflix" list="fPlats"></label>
-        <label class="az-field"><span>Tipo</span><select id="fTipo"><option value="renovacion">Renovación</option><option value="nueva">Venta nueva</option></select></label></div>
-      <datalist id="fPlats">${['Netflix', 'Disney+', 'Max', 'Prime Video', 'Spotify', 'YouTube Premium', 'Crunchyroll', 'Paramount+', 'Vix', 'IPTV', 'Canva'].map((p) => `<option value="${p}">`).join('')}</datalist>
+      ${combos.length ? `<label class="az-field"><span>Combo <small>(opcional)</small></span><select id="fCombo"><option value="">— Servicio suelto —</option>${combos.map((c) => `<option value="${esc(c.id)}" data-precio="${esc(String(c.precio).replace(/[L,]/g, ''))}"${c.id === comboDef ? ' selected' : ''}>${esc(c.nombre)} · ${esc(c.precio)}</option>`).join('')}</select></label>` : ''}
+      <div class="az-form-2"><label class="az-field" id="fPlatBox"><span>Servicio</span><input id="fPlat" maxlength="60" placeholder="Netflix" list="fPlats"></label>
+        <label class="az-field"><span>Tipo</span><select id="fTipo"><option value="renovacion"${tipoDef === 'nueva' ? '' : ' selected'}>Renovación</option><option value="nueva"${tipoDef === 'nueva' ? ' selected' : ''}>Venta nueva</option></select></label></div>
+      ${datalistPlats()}
+      <label class="az-field"><span>Canal</span><select id="fCanal"><option value="">—</option>${Object.entries(CANAL_TXT).filter(([k]) => k !== 'sin dato').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
       <div class="az-form-2"><label class="az-field"><span>Precio al cliente</span><input id="fPre" inputmode="decimal" placeholder="150"></label>
         <label class="az-field"><span>Vence</span><input id="fVen" type="date"></label></div>
       <label class="az-check"><input type="checkbox" id="fCob" checked> Ya me pagó</label>
@@ -273,10 +391,13 @@
       <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="fOk" type="button">Guardar</button></div></div>`, (m, cerrar) => {
       const op = opId();
       m.querySelector('#fCob').addEventListener('change', (e) => { m.querySelector('#fFechaBox').hidden = !e.target.checked; });
+      const cmb = m.querySelector('#fCombo');
+      const syncCombo = () => { const o = cmb && cmb.selectedOptions[0]; const es = !!(o && o.value); m.querySelector('#fPlatBox').hidden = es; if (es && !m.querySelector('#fPre').value) m.querySelector('#fPre').value = o.dataset.precio; };
+      if (cmb) { cmb.addEventListener('change', syncCombo); syncCombo(); }
       m.querySelector('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
         const pre = m.querySelector('#fPre').value.replace(/[L,\s]/gi, '');
         if (!/^\d+(\.\d{1,2})?$/.test(pre)) throw new Error('Escriba el precio en lempiras, por ejemplo 150 o 150.50');
-        await api('registrar_cobro', { clienteId: m.querySelector('#fCli').value, plataforma: m.querySelector('#fPlat').value, tipo: m.querySelector('#fTipo').value, precio: pre, vence: m.querySelector('#fVen').value || null,
+        await api('registrar_cobro', { clienteId: m.querySelector('#fCli').value, comboId: (cmb && cmb.value) || undefined, canal: m.querySelector('#fCanal').value || undefined, plataforma: m.querySelector('#fPlat').value, tipo: m.querySelector('#fTipo').value, precio: pre, vence: m.querySelector('#fVen').value || null,
           cobrado: m.querySelector('#fCob').checked, fechaCobro: m.querySelector('#fFec').value, cuentaRef: m.querySelector('#fCta').value, operationId: op });
         toast('Cobro registrado.'); cerrar(); if (VISTAS[actual]) VISTAS[actual]();
       }));
@@ -299,6 +420,72 @@
       <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="fOk" type="button">Avisar</button></div></div>`, (m, cerrar) => {
       m.querySelector('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => { await api('reportar_pago', { periodoId, monto: m.querySelector('#fMon').value.replace(/[L,\s]/gi, ''), fecha: m.querySelector('#fFec').value, referencia: m.querySelector('#fRef').value }); toast('Pago avisado.'); cerrar(); VISTAS.cortes(); }));
     });
+  }
+
+
+  // ------------------------------------------------------------------ R216 · pedidos, combos, Excel
+  const ESTADO_TXT = { SOLICITADO: ['Solicitado', ''], EN_PROCESO: ['En proceso', 'az-chip-av'], ENTREGADO: ['Entregado', 'az-chip-ok'], INCIDENCIA: ['Incidencia', 'az-chip-rojo'], RESUELTO: ['Resuelto', 'az-chip-ok'], RECHAZADO: ['Rechazado', ''] };
+  const CANAL_TXT = { whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', referido: 'Referido', otro: 'Otro', 'sin dato': 'Sin dato' };
+  let entregasTab = 'abiertos';
+  const chipEstado = (e) => { const x = ESTADO_TXT[e] || [e, '']; return `<span class="az-chip ${x[1]}">${x[0]}</span>`; };
+  const tablaPedidos = (xs, acciones) => xs.length ? `<table class="az-tabla"><thead><tr><th>Pedido</th><th>Cliente</th><th>Servicio</th><th>Estado</th>${acciones ? '<th class="az-ocultar-movil">Entrega</th><th></th>' : ''}</tr></thead><tbody>${xs.map((p) => `<tr class="az-click" data-ped="${esc(p.id)}"><td><b>${esc(p.codigo)}</b><div class="az-kpi-s">${fecha(p.creadoAt)}</div></td><td><span class="az-cod">${esc(p.clienteCodigo)}</span> ${esc(p.clienteNombre)}</td><td>${esc(p.plataforma)}<div class="az-kpi-s">${p.tipo === 'renovacion' ? 'Renovación' : 'Nueva'}</div></td><td>${chipEstado(p.estado)}</td>${acciones ? `<td class="az-ocultar-movil">${esc(p.cuentaRef || p.respuesta || '—')}</td><td class="num">${['ENTREGADO', 'RESUELTO'].includes(p.estado) ? `<button class="az-btn az-btn-chico" type="button" data-inc="${esc(p.id)}">Reportar problema</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table>` : '<div class="az-vacio">No hay pedidos aquí.</div>';
+
+  function verPedido(p) {
+    if (!p) return;
+    modal(`<h3>${esc(p.codigo)} · ${esc(p.plataforma)}</h3>
+      <div class="az-fila"><span>Cliente</span><b>${esc(p.clienteCodigo)} ${esc(p.clienteNombre)}</b></div>
+      <div class="az-fila"><span>Estado</span><b>${chipEstado(p.estado)}</b></div>
+      ${p.cuentaRef ? `<div class="az-fila"><span>Cuenta entregada</span><b>${esc(p.cuentaRef)}</b></div>` : ''}
+      ${p.nota ? `<p class="az-nota">Nota: ${esc(p.nota)}</p>` : ''}${p.incidencia ? `<p class="az-nota">Problema reportado: ${esc(p.incidencia)}</p>` : ''}${p.respuesta ? `<p class="az-nota">Sublicuentas: ${esc(p.respuesta)}</p>` : ''}
+      <h3 style="margin-top:14px;font-size:15px">Historial</h3>${p.historial.map((h) => `<div class="az-fila"><span>${chipEstado(h.estado)}</span><b>${fecha(h.at)}</b></div>`).join('')}
+      <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cerrar</button></div>`);
+  }
+
+  async function formPedido() {
+    if (!cacheClientes) cacheClientes = (await api('listar_clientes')).clientes;
+    const activos = cacheClientes.filter((c) => c.estado === 'activo');
+    if (!activos.length) { toast('Primero agregue un cliente.'); return; }
+    modal(`<h3>Pedir a Sublicuentas</h3><div class="az-form">
+      <label class="az-field"><span>Cliente</span><select id="fCli">${activos.map((c) => `<option value="${esc(c.id)}">${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}</select></label>
+      <div class="az-form-2"><label class="az-field"><span>Servicio</span><input id="fPlat" maxlength="60" list="fPlats" placeholder="Netflix"></label><label class="az-field"><span>Tipo</span><select id="fTipo"><option value="nueva">Cuenta nueva</option><option value="renovacion">Renovación</option></select></label></div>
+      ${datalistPlats()}
+      <label class="az-field"><span>Nota para Sublicuentas</span><textarea id="fNot" rows="2" maxlength="300" placeholder="Ej.: 1 pantalla, perfil para niños"></textarea></label>
+      <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="fOk" type="button">Enviar pedido</button></div></div>`, (m, cerrar) => {
+      const op = opId();
+      m.querySelector('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => { const r = await api('crear_pedido', { clienteId: m.querySelector('#fCli').value, plataforma: m.querySelector('#fPlat').value, tipo: m.querySelector('#fTipo').value, nota: m.querySelector('#fNot').value, operationId: op }); toast(`Pedido ${r.codigo} enviado.`); cerrar(); if (VISTAS[actual]) VISTAS[actual](); }));
+    });
+  }
+
+  function formIncidencia(id) {
+    modal(`<h3>Reportar problema</h3><div class="az-form"><label class="az-field"><span>¿Qué pasó?</span><textarea id="fDet" rows="3" maxlength="300"></textarea></label>
+      <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-rojo" id="fOk" type="button">Reportar</button></div></div>`, (m, cerrar) => {
+      m.querySelector('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => { await api('reportar_incidencia', { id, detalle: m.querySelector('#fDet').value }); toast('Problema reportado a Sublicuentas.'); cerrar(); VISTAS.entregas(); }));
+    });
+  }
+
+  const PLATS = ['Netflix', 'Disney+', 'Max', 'Prime Video', 'Spotify', 'YouTube Premium', 'Crunchyroll', 'Paramount+', 'Vix', 'IPTV', 'Canva', 'Deezer', 'Viki Rakuten'];
+  const datalistPlats = () => `<datalist id="fPlats">${PLATS.map((p) => `<option value="${p}">`).join('')}</datalist>`;
+
+  function formCombo(c) {
+    const sel = new Set(c ? c.items.map((i) => i.plataforma) : []);
+    modal(`<h3>${c ? 'Editar combo' : 'Nuevo combo'}</h3><div class="az-form">
+      <label class="az-field"><span>Nombre</span><input id="fNom" maxlength="60" value="${esc(c ? c.nombre : '')}" placeholder="Combo Familia"></label>
+      <div class="az-field"><span>Servicios (2 o más)</span><div class="az-form-2" style="gap:6px">${PLATS.map((p) => `<label class="az-check"><input type="checkbox" value="${p}"${sel.has(p) ? ' checked' : ''}> ${p}</label>`).join('')}</div></div>
+      <div class="az-form-2"><label class="az-field"><span>Precio de venta</span><input id="fPre" inputmode="decimal" value="${esc(c ? String(c.precio).replace(/[L,]/g, '') : '')}"></label><label class="az-field"><span>Campaña <small>(opcional)</small></span><input id="fCam" maxlength="60" value="${esc(c ? c.campana : '')}" placeholder="Diciembre"></label></div>
+      <label class="az-field"><span>Válido hasta <small>(opcional)</small></span><input id="fHas" type="date" value="${esc(c && c.hasta ? c.hasta : '')}"></label>
+      <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="fOk" type="button">Guardar</button></div></div>`, (m, cerrar) => {
+      m.querySelector('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
+        const items = [...m.querySelectorAll('input[type=checkbox]:checked')].map((x) => x.value);
+        const r = await api('guardar_combo', { id: c ? c.id : undefined, nombre: m.querySelector('#fNom').value, items, precio: m.querySelector('#fPre').value.replace(/[L,\s]/gi, ''), campana: m.querySelector('#fCam').value, hasta: m.querySelector('#fHas').value || null });
+        toast(r.costoValidado ? `Guardado. Su ganancia por venta: ${r.parteDiana}` : 'Guardado. Falta el costo de algún servicio.'); cerrar(); VISTAS.combos();
+      }));
+    });
+  }
+
+  let xlsxListo = null;
+  function cargarXlsx() {
+    if (window.XLSX) return Promise.resolve();
+    return xlsxListo || (xlsxListo = new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => { xlsxListo = null; mal(new Error('No se pudo cargar Excel. Revise la conexión.')); }; document.head.appendChild(s); }));
   }
 
   // ------------------------------------------------------------------ sesión

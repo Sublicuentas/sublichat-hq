@@ -101,3 +101,14 @@ button,input,select,textarea{font:inherit;color:inherit}
   .az-nav-movil button[aria-current="page"]{color:var(--az-rojo)}
   .az-ocultar-movil{display:none}
 }
+/* R216 · reportes imprimibles (PDF) */
+.az-print-head{display:none}
+@media print{
+  .az-side,.az-nav-movil,.az-top,.az-no-print,.az-toast,.az-modal{display:none!important}
+  .az-app{display:block}.az-main{padding:0}
+  .az-print{border:0;padding:0}
+  .az-print-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-weight:700}
+  .az-print-head img{height:40px}
+  .az-tabla{font-size:11px}
+}
+.az-tabla td b{white-space:nowrap}
