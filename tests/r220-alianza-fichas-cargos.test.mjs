@@ -126,7 +126,7 @@ test("entregar con acceso: va a la ficha (no al pedido, avisos ni bitácora); fi
   const p = await get(portal, { token: e.token });
   assert.equal(p.secciones.pagos, true); assert.equal(p.secciones.promociones, false); assert.equal(p.secciones.sorteos, false);
   assert.deepEqual(p.metodosPago.map((x) => x.cuenta), ["9999-0000", "1234567890"]);
-  assert.equal((await get(sorteos, { token: e.token })).status, 404, "sin sorteos de Sublicuentas");
+  const so = await get(sorteos, { token: e.token }); assert.equal(so.habilitado, false); assert.deepEqual(so.sorteos, [], "nunca sorteos de Sublicuentas (R221: solo los publicados de su alianza)");
 });
 
 test("renovación con vence actualiza la misma ficha; cambiar enlace apaga el anterior; otra alianza no se ve", async () => {
