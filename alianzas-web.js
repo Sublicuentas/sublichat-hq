@@ -18,7 +18,7 @@
   }
 
   var host = null, sub = 'resumen', datos = null, error = '';
-  var SUBS = [['resumen', 'Resumen'], ['pedidos', 'Pedidos'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sesiones', 'Accesos']];
+  var SUBS = [['resumen', 'Resumen'], ['ventas', 'Ventas para Diana'], ['pedidos', 'Pedidos'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sesiones', 'Accesos']];
 
   function cargar() {
     datos = null; error = ''; pintar();
@@ -27,6 +27,7 @@
     else if (sub === 'costos') p = Promise.all([api('mi_negocio'), api('listar_cobros')]).then(function (r) { return { n: r[0], cobros: r[1].cobros.filter(function (x) { return !x.corteId; }) }; });
     else if (sub === 'cortes') p = Promise.all([api('listar_cortes'), api('ver_corte', { periodoId: corteAnterior() }), api('ver_corte')]).then(function (r) { return { l: r[0], ant: r[1], act: r[2] }; });
     else if (sub === 'pedidos') p = api('listar_pedidos');
+    else if (sub === 'ventas') p = Promise.all([api('listar_clientes'), api('listar_combos'), api('listar_cobros', { pendientes: true })]).then(function (r) { return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), combos: r[1].combos, pend: r[2].cobros }; });
     else if (sub === 'clientes') p = api('listar_clientes');
     else p = api('listar_sesiones');
     p.then(function (r) { datos = r; }).catch(function (e) { error = e.message; }).then(pintar);
@@ -66,6 +67,24 @@
           return '<tr><td>' + esc(corteNombre(x.periodoId)) + '</td><td>' + fecha(x.cerradoAt) + '</td><td class="n"><b>' + esc(x.aPagar) + '</b></td><td class="n">' + esc(x.reportado) + '</td><td>' + lib + '</td></tr>';
         }).join('') + '</tbody></table><p class="fz-sub">Cuando el dinero entre al banco, regístrelo en Pendientes (cliente «Publinexthn»), con la fecha real.</p><button type="button" class="fz-btn sec" data-fz-tab="pendientes">Ir a Pendientes</button>' : '<p class="fz-sub">Diana aún no ha cerrado cortes.</p>') + '</div>';
     }
+    if (sub === 'ventas') {
+      var hoy = hoyHN();
+      return '<div class="fz-card"><h3>Nueva venta para Diana</h3><p class="fz-sub">Queda «pendiente de pago Diana» hasta que ella pague o la confirme. Entra a su corte con la fecha de pago y se reparte 50/50 igual que sus ventas.</p>' +
+        '<div class="fz-form al-venta">' +
+        '<label>Cliente de Diana<select data-v="cli"><option value="">— Elegir —</option>' + datos.cl.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.codigo) + ' · ' + esc(c.nombre) + '</option>'; }).join('') + '<option value="__nuevo">+ Cliente nuevo…</option></select></label>' +
+        '<label data-v-nuevo hidden>Nombre del cliente nuevo<input data-v="nom" maxlength="80"></label>' +
+        (datos.combos.length ? '<label>Combo (opcional)<select data-v="combo"><option value="">— Servicio suelto —</option>' + datos.combos.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.nombre) + ' · ' + esc(c.precio) + '</option>'; }).join('') + '</select></label>' : '') +
+        '<label>Servicio<input data-v="plat" maxlength="60" placeholder="Netflix"></label>' +
+        '<label>Tipo<select data-v="tipo"><option value="nueva">Venta nueva</option><option value="renovacion">Renovación</option></select></label>' +
+        '<label>Precio al cliente<input data-v="pre" inputmode="decimal" placeholder="150"></label>' +
+        '<label>Vence<input data-v="ven" type="date"></label>' +
+        '<label>Cuenta entregada (sin claves)<input data-v="cta" maxlength="120" placeholder="Netflix #12 · perfil 3"></label>' +
+        '<label class="fz-check"><input type="checkbox" data-v="pag"> Diana ya pagó (fecha de hoy)</label>' +
+        '<div class="w2"><button type="button" class="fz-btn" data-al-vender>Registrar venta</button></div></div></div>' +
+        '<div class="fz-card"><h3>Pendiente de pago Diana <small>' + datos.pend.length + '</small></h3>' + (datos.pend.length ? '<table class="pw-t"><thead><tr><th>Cliente</th><th>Servicio</th><th class="n">Precio</th><th>Registró</th><th></th></tr></thead><tbody>' + datos.pend.map(function (x) {
+          return '<tr><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '</td><td>' + esc(x.plataforma) + '<small> ' + (x.vence ? 'vence ' + fecha(x.vence) : '') + '</small></td><td class="n">' + esc(x.precio) + '</td><td>' + (x.origen === 'sublicuentas' ? 'Sublicuentas' : 'Diana') + '</td><td class="n"><button type="button" class="fz-btn sec sm" data-al-pagado="' + esc(x.id) + '">Marcar pagado</button> <button type="button" class="fz-btn sec sm" data-al-anular="' + esc(x.id) + '">Anular</button></td></tr>';
+        }).join('') + '</tbody></table>' : '<p class="fz-sub">Nada pendiente.</p>') + '</div>';
+    }
     if (sub === 'pedidos') {
       var EST = { SOLICITADO: 'Solicitado', EN_PROCESO: 'En proceso', ENTREGADO: 'Entregado', INCIDENCIA: 'Incidencia', RESUELTO: 'Resuelto', RECHAZADO: 'Rechazado' };
       var BOT = { SOLICITADO: [['EN_PROCESO', 'En proceso'], ['ENTREGADO', 'Entregar'], ['RECHAZADO', 'Rechazar']], EN_PROCESO: [['ENTREGADO', 'Entregar'], ['RECHAZADO', 'Rechazar']], INCIDENCIA: [['EN_PROCESO', 'Atender'], ['RESUELTO', 'Resuelto']] };
@@ -95,6 +114,7 @@
 
   function accion(btn, fn) { btn.disabled = true; fn().then(cargar).catch(function (e) { alert(e.message); btn.disabled = false; }); }
 
+  function enCambio(e) { if (e.target.matches('[data-v="cli"]')) { var n = host.querySelector('[data-v-nuevo]'); if (n) n.hidden = e.target.value !== '__nuevo'; } }
   function enClick(e) {
     var b = e.target.closest('button'); if (!b || !host.contains(b)) return;
     if (b.dataset.alSub) { sub = b.dataset.alSub; cargar(); return; }
@@ -105,11 +125,24 @@
       var mo = prompt('Motivo del cambio:', ''); if (!mo) return;
       accion(b, function () { return api('editar_costo', { cobroId: b.dataset.alEdit, costo: c.replace(/[L,\s]/gi, ''), motivo: mo }); }); return;
     }
+    if (b.hasAttribute('data-al-vender')) {
+      var v = function (k) { var el = host.querySelector('[data-v="' + k + '"]'); return el ? (el.type === 'checkbox' ? el.checked : el.value) : ''; };
+      var op = 'alv-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), cli = v('cli');
+      if (!cli) { alert('Elija el cliente.'); return; }
+      accion(b, function () {
+        var paso = cli === '__nuevo' ? api('crear_cliente', { nombre: v('nom'), operationId: op + '-c' }).then(function (r) { return r.clienteId; }) : Promise.resolve(cli);
+        return paso.then(function (id) { return api('registrar_cobro', { clienteId: id, comboId: v('combo') || undefined, plataforma: v('plat'), tipo: v('tipo'), precio: String(v('pre')).replace(/[L,\s]/gi, ''), vence: v('ven') || null, cuentaRef: v('cta'), cobrado: v('pag') === true, fechaCobro: hoyHN(), operationId: op }); });
+      }); return;
+    }
+    if (b.dataset.alPagado) { var f = prompt('Fecha en que Diana pagó (AAAA-MM-DD):', hoyHN()); if (!f) return; accion(b, function () { return api('confirmar_cobros', { ids: [b.dataset.alPagado], fechaCobro: f }); }); return; }
+    if (b.dataset.alAnular) { var mo2 = prompt('Motivo para anular esta venta:', ''); if (!mo2) return; accion(b, function () { return api('anular_cobro', { cobroId: b.dataset.alAnular, motivo: mo2 }); }); return; }
     if (b.dataset.alPed) {
-      var est = b.dataset.alEst, extra = {};
-      if (est === 'ENTREGADO') { var ref = prompt('Referencia de la cuenta entregada (sin claves):', ''); if (!ref) return; extra.cuentaRef = ref; }
+      var est = b.dataset.alEst, extra = {}, venta = null;
+      if (est === 'ENTREGADO') { var ref = prompt('Referencia de la cuenta entregada (sin claves):', ''); if (!ref) return; extra.cuentaRef = ref;
+        var pr = prompt('¿Registrar también la venta (pendiente de pago Diana)? Escriba el precio al cliente, o deje vacío para no registrarla:', ''); if (pr) venta = String(pr).replace(/[L,\s]/gi, ''); }
       if (est === 'RECHAZADO' || est === 'RESUELTO') { var resp = prompt(est === 'RECHAZADO' ? 'Motivo del rechazo:' : '¿Qué se hizo?', ''); if (!resp) return; extra.respuesta = resp; }
-      accion(b, function () { return api('actualizar_pedido', Object.assign({ id: b.dataset.alPed, estado: est }, extra)); }); return;
+      var pedObj = (datos.pedidos || []).filter(function (x) { return x.id === b.dataset.alPed; })[0] || {};
+      accion(b, function () { return api('actualizar_pedido', Object.assign({ id: b.dataset.alPed, estado: est }, extra)).then(function () { if (venta) return api('registrar_cobro', { clienteId: pedObj.clienteId, pedidoId: b.dataset.alPed, plataforma: pedObj.plataforma, tipo: pedObj.tipo, precio: venta, cuentaRef: extra.cuentaRef, operationId: 'alp-' + b.dataset.alPed }); }); }); return;
     }
     if (b.dataset.alPerdida) { var n = host.querySelector('[data-al-nota]').value; accion(b, function () { return api('revisar_perdida', { periodoId: b.dataset.alPerdida, nota: n }); }); return; }
     if (b.dataset.alLibro) { accion(b, function () { return api('reintentar_libro', { periodoId: b.dataset.alLibro }); }); return; }
@@ -117,7 +150,7 @@
   }
 
   window.SublichatAlianzasWeb = {
-    montar: function (el) { if (host) host.removeEventListener('click', enClick); host = el; host.addEventListener('click', enClick); cargar(); },
+    montar: function (el) { if (host) { host.removeEventListener('click', enClick); host.removeEventListener('change', enCambio); } host = el; host.addEventListener('click', enClick); host.addEventListener('change', enCambio); cargar(); },
     visible: function () { try { return (localStorage.getItem('sublichat_user') || '') === 'naara' || (localStorage.getItem('sublichat_role') || '') === 'admin'; } catch (_) { return false; } },
   };
 })();

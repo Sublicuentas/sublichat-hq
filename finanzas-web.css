@@ -259,3 +259,4 @@ html.fz-tv .fz-dash.tv .fz-sub{font-size:13.5px}
 .al-fila:last-child{border-bottom:0}
 .al-rojo{color:#D10000}
 @media (max-width:900px){.al-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.al-venta label[hidden]{display:none}
