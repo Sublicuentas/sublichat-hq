@@ -18,7 +18,7 @@
   }
 
   var host = null, sub = 'resumen', datos = null, error = '', entregando = '';
-  var SUBS = [['resumen', 'Resumen'], ['ventas', 'Ventas para Diana'], ['pedidos', 'Pedidos'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sesiones', 'Accesos']];
+  var SUBS = [['resumen', 'Resumen'], ['ventas', 'Ventas para Diana'], ['pedidos', 'Pedidos'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sorteos', 'Sorteos'], ['sesiones', 'Accesos']];
 
   function cargar() {
     datos = null; error = ''; pintar();
@@ -28,6 +28,7 @@
     else if (sub === 'cortes') p = Promise.all([api('listar_cortes'), api('ver_corte', { periodoId: corteAnterior() }), api('ver_corte')]).then(function (r) { return { l: r[0], ant: r[1], act: r[2] }; });
     else if (sub === 'pedidos') p = api('listar_pedidos');
     else if (sub === 'ventas') p = Promise.all([api('listar_clientes'), api('listar_combos'), api('listar_cobros', { pendientes: true })]).then(function (r) { return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), combos: r[1].combos, pend: r[2].cobros }; });
+    else if (sub === 'sorteos') p = api('listar_sorteos');
     else if (sub === 'clientes') p = api('listar_clientes');
     else p = Promise.all([api('listar_sesiones'), api('telegram_estado')]).then(function (r) { return { sesiones: r[0].sesiones, tg: r[1].vinculos }; });
     p.then(function (r) { datos = r; }).catch(function (e) { error = e.message; }).then(pintar);
@@ -105,6 +106,16 @@
       return '<div class="fz-card"><h3>Pedidos por atender <small>' + abiertos.length + '</small></h3>' + tabla(abiertos, true) + '<p class="fz-sub">Al entregar escriba solo la referencia de la cuenta (nunca claves). La ficha con la marca de Publinexthn las entrega aparte.</p></div>' +
         '<div class="fz-card"><h3>Historial</h3>' + tabla(resto.slice(0, 30), false) + '</div>';
     }
+    if (sub === 'sorteos') {
+      var ES = { borrador: 'Por revisar', rechazado: 'Devuelto con cambios', aprobado: 'Aprobado (sin publicar)', activo: 'Publicado', sorteado: 'Realizado', anulado: 'Anulado' };
+      return datos.sorteos.length ? datos.sorteos.map(function (x) {
+        return '<div class="fz-card"><h3>' + esc(x.titulo) + ' <span class="fz-pill' + (x.estado === 'borrador' ? '' : ' ok') + '">' + ES[x.estado] + '</span></h3><p class="fz-sub">' + fecha(x.fechaInicio) + ' – ' + fecha(x.fechaFin) + ' · Premio: ' + esc(x.premio.nombre) + ' · ' + x.totalBoletos + ' boletos de ' + x.participantes + ' clientes</p>' +
+          '<div class="al-cond">' + esc(x.condiciones).replace(/\n/g, '<br>') + '</div>' +
+          (x.ganador ? '<p class="fz-sub"><b>Ganador:</b> ' + esc(x.ganador.clienteCodigo) + ' ' + esc(x.ganador.clienteNombre) + ' · boleto ' + esc(x.ganador.codigo) + ' · huella ' + esc(String((x.auditoria || {}).huellaLista || '').slice(0, 16)) + '…</p>' : '') +
+          (x.estado === 'borrador' ? '<div class="fz-form in"><label>Nota<input data-al-snota="' + esc(x.id) + '" placeholder="Obligatoria si pide cambios"></label><button type="button" class="fz-btn" data-al-saprobar="' + esc(x.id) + '">Aprobar condiciones</button><button type="button" class="fz-btn sec" data-al-scambios="' + esc(x.id) + '">Pedir cambios</button></div>' : '') +
+          (x.estado !== 'anulado' ? '<button type="button" class="fz-btn sec sm" data-al-sanular="' + esc(x.id) + '">Anular</button>' : '') + '</div>';
+      }).join('') : '<div class="fz-card fz-vacio">Diana aún no ha creado sorteos.</div>';
+    }
     if (sub === 'clientes') {
       return '<div class="fz-card"><h3>Clientes de Publinexthn <small>' + datos.total + '</small></h3>' + (datos.clientes.length ? '<table class="pw-t"><thead><tr><th>Código</th><th>Nombre</th><th>WhatsApp</th><th>Estado</th></tr></thead><tbody>' + datos.clientes.map(function (c) {
         return '<tr><td><b>' + esc(c.codigo) + '</b></td><td>' + esc(c.nombre) + '</td><td>' + esc(c.telefono || '—') + '</td><td>' + (c.estado === 'activo' ? '<span class="fz-pill ok">Activo</span>' : '<span class="fz-pill">Inactivo</span>') + '</td></tr>';
@@ -163,6 +174,12 @@
     if (b.dataset.alQfijo) { if (!confirm('¿Quitar este costo fijo? Deja de cobrarse desde hoy; los cortes pasados no cambian.')) return; accion(b, function () { return api('quitar_fijo', { id: b.dataset.alQfijo }); }); return; }
     if (b.hasAttribute('data-al-cupos')) { accion(b, function () { return api('agregar_cupos_vacios', { periodoId: datos.cg.periodoId, plataforma: host.querySelector('[data-al-cplat]').value, cuentaRef: host.querySelector('[data-al-ccta]').value, cupos: host.querySelector('[data-al-ccup]').value, costoCupo: host.querySelector('[data-al-ccos]').value.replace(/[L,\s]/gi, '') }); }); return; }
     if (b.dataset.alQcargo) { accion(b, function () { return api('quitar_cargo', { id: b.dataset.alQcargo, periodoId: datos.cg.periodoId }); }); return; }
+    if (b.dataset.alSaprobar || b.dataset.alScambios) {
+      var sid = b.dataset.alSaprobar || b.dataset.alScambios, nota = (host.querySelector('[data-al-snota="' + sid + '"]') || {}).value || '';
+      if (b.dataset.alScambios && !nota) { alert('Escriba qué debe corregir Diana.'); return; }
+      accion(b, function () { return api('revisar_sorteo', { id: sid, aprobar: !!b.dataset.alSaprobar, nota: nota }); }); return;
+    }
+    if (b.dataset.alSanular) { var mo3 = prompt('Motivo para anular el sorteo:', ''); if (!mo3) return; accion(b, function () { return api('anular_sorteo', { id: b.dataset.alSanular, motivo: mo3 }); }); return; }
     if (b.dataset.alPed) {
       var est = b.dataset.alEst, extra = {}, venta = null;
       if (est === 'ENTREGADO') { var ref = prompt('Referencia de la cuenta entregada (sin claves):', ''); if (!ref) return; extra.cuentaRef = ref;

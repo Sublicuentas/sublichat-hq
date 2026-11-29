@@ -451,7 +451,7 @@
     const nextBar=element('span','portal-raffle-summary-progress');
     const nextFill=element('i');nextFill.style.width=`${progress}%`;nextBar.append(nextFill);
     nextLevel.append(element('span','portal-level-medal','★'),nextCopy,nextBar);
-    summary.append(tickets,currentLevel,nextLevel);panel.append(summary);
+    if(state.marca)summary.append(tickets); /* R221 · los niveles de fidelidad son de Sublicuentas */ else summary.append(tickets,currentLevel,nextLevel);panel.append(summary);
   }
 
   function renderTicketCodes(draw,body){
@@ -702,10 +702,8 @@
     const intro=element('section','portal-existing-intro');intro.append(...introNodes);
     const nav=element('nav','portal-categories');nav.role='tablist';nav.setAttribute('aria-label','Categorías de su portal');
     nav.append(categoryButton('cuentas',PORTAL_ICONS.cuentas,'Mis cuentas','Administre sus accesos aquí'));
-    if(!state.marca){
-      nav.append(categoryButton('promociones',PORTAL_ICONS.promociones,'Promociones','Descubra nuestras ofertas exclusivas'));
-      nav.append(categoryButton('sorteos',PORTAL_ICONS.sorteos,'Sorteos y premios','Consulte sus boletos y premios')); // se oculta en syncCategoryVisibility si no aplica
-    }
+    if(!state.marca)nav.append(categoryButton('promociones',PORTAL_ICONS.promociones,'Promociones','Descubra nuestras ofertas exclusivas'));
+    nav.append(categoryButton('sorteos',PORTAL_ICONS.sorteos,'Sorteos y premios','Consulte sus boletos y premios')); // se oculta en syncCategoryVisibility si no aplica (R221 · también los de la alianza)
     if(state.paymentAllowed){
       nav.append(categoryButton('pagos',PORTAL_ICONS.pagos,'Métodos de pago','Copie la forma de pago que prefiera'));
     }
@@ -723,7 +721,8 @@
     const payments=element('section','portal-panel');payments.id='portal-panel-pagos';payments.dataset.panel='pagos';payments.role='tabpanel';payments.hidden=true;
     payments.append(panelTitle(PORTAL_ICONS.pagos,'Métodos de pago'),element('p','portal-panel-sub','Toque el botón de copiar para usar el número exacto.'));
     panels.append(accounts);
-    if(!state.marca){panels.append(promos);panels.append(raffles);}
+    if(!state.marca)panels.append(promos);
+    panels.append(raffles);
     if(state.paymentAllowed)panels.append(payments);
 
     stage.replaceChildren(brand,intro,nav,panels);

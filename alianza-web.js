@@ -43,9 +43,10 @@
     analitica: I('<path d="M5 20V11M10 20V5M15 20v-6M20 20V8"/>'),
     reportes: I('<path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20z"/><path d="M14 3.5V8h4"/><path d="M9 13l2 2.5 4-5"/>'),
     entregas: I('<path d="M3.5 7.5 12 3.5l8.5 4v9l-8.5 4-8.5-4z"/><path d="M3.5 7.5 12 11.5l8.5-4M12 11.5v9"/>'),
+    sorteos: I('<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M9 7v10" stroke-dasharray="2 2"/><path d="M13 10.5h4M13 13.5h3"/>'),
     negocio: I('<path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5 11.5V20h14v-8.5"/><path d="M10 20v-5h4v5"/>'),
   };
-  const SECCIONES = [['inicio', 'Inicio'], ['clientes', 'Mis clientes'], ['pedidos', 'Ventas y pedidos'], ['renovaciones', 'Renovaciones'], ['combos', 'Combos'], ['analitica', 'Analítica'], ['mejores', 'Mejores clientes'], ['ganancias', 'Mis ganancias'], ['cortes', 'Cortes'], ['reportes', 'Excel y reportes'], ['entregas', 'Entregas'], ['negocio', 'Mi negocio']];
+  const SECCIONES = [['inicio', 'Inicio'], ['clientes', 'Mis clientes'], ['pedidos', 'Ventas y pedidos'], ['renovaciones', 'Renovaciones'], ['combos', 'Combos'], ['analitica', 'Analítica'], ['mejores', 'Mejores clientes'], ['ganancias', 'Mis ganancias'], ['cortes', 'Cortes'], ['reportes', 'Excel y reportes'], ['entregas', 'Entregas'], ['sorteos', 'Sorteos'], ['negocio', 'Mi negocio']];
   let actual = 'inicio';
   let cacheClientes = null;
 
@@ -275,7 +276,8 @@
           <label class="az-field"><span>Servicio</span><input id="rPlat" placeholder="Todos"></label>
           <label class="az-field"><span>Cliente</span><select id="rCli"><option value="">Todos</option>${cl.map((c) => `<option value="${esc(c.id)}">${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}</select></label></div>
         <div class="az-acciones">${CFG.apk ? '' : '<button class="az-btn" id="rPdf" type="button">PDF</button>'}<button class="az-btn" id="rXlsx" type="button">Descargar Excel</button><button class="az-btn az-btn-main" id="rVer" type="button">Ver reporte</button></div></div>
-        <div id="rOut" style="margin-top:12px"></div>`;
+        <div id="rOut" style="margin-top:12px"></div><div id="rImp" class="az-no-print" style="margin-top:12px"></div>`;
+      bloqueImportar($('rImp')).catch((e) => { $('rImp').innerHTML = `<div class="az-card az-vacio">${esc(e.message)}</div>`; });
       let ult = null;
       const COLS = {
         cobros: [['fecha', 'Fecha', 'f'], ['cliente', 'Cliente'], ['servicio', 'Servicio'], ['tipo', 'Tipo'], ['canal', 'Canal', 'c'], ['precio', 'Precio', 'L'], ['corte', 'Corte', 'k'], ['cerrado', 'Cerrado']],
@@ -324,6 +326,32 @@
         $('azVista').querySelectorAll('[data-ped]').forEach((tr) => tr.addEventListener('click', (e) => { if (!e.target.closest('button')) verPedido(l.pedidos.find((p) => p.id === tr.dataset.ped)); }));
       };
       pintar();
+    },
+
+    async sorteos() {
+      cargando();
+      const r = await api('listar_sorteos');
+      const EST = { borrador: ['En revisión de Sublicuentas', 'az-chip-av'], rechazado: ['Necesita cambios', 'az-chip-rojo'], aprobado: ['Aprobado: listo para publicar', 'az-chip-ok'], activo: ['Publicado', 'az-chip-ok'], sorteado: ['Realizado', ''], anulado: ['Anulado', ''] };
+      const hoy = hoyHN();
+      $('azVista').innerHTML = `<div class="az-barra"><button class="az-btn az-btn-main" id="azNuevoSorteo" type="button">Nuevo sorteo</button></div>
+        ${r.sorteos.length ? `<div class="az-grid az-g2">${r.sorteos.map((s) => `<div class="az-card"><h2>${esc(s.titulo)} <span class="az-chip ${EST[s.estado][1]}">${EST[s.estado][0]}</span></h2>
+          <div class="az-kpi-s" style="margin-bottom:8px">${fecha(s.fechaInicio)} – ${fecha(s.fechaFin)} · Premio: <b>${esc(s.premio.nombre)}</b></div>
+          <div class="az-fila"><span>Boletos</span><b>${s.totalBoletos}</b></div><div class="az-fila"><span>Participantes</span><b>${s.participantes}</b></div>
+          <div class="az-fila"><span>Reglas</span><b>${[s.reglas.compra && 'compras', s.reglas.renovacion && 'renovaciones', s.reglas.combo && 'combos'].filter(Boolean).join(', ')} · ${s.reglas.boletosPorCobro} por cobro · máx. ${s.reglas.maxPorCliente} por cliente${s.reglas.montoMinimoCentavos ? ` · desde ${esc(s.reglas.montoMinimo)}` : ''}</b></div>
+          ${s.aprobacion && s.aprobacion.nota ? `<p class="az-nota">Sublicuentas: ${esc(s.aprobacion.nota)}</p>` : ''}
+          ${s.ganador ? `<div class="az-fila az-total"><span>Ganador</span><b>${esc(s.ganador.clienteCodigo)} ${esc(s.ganador.clienteNombre)} · ${esc(s.ganador.codigo)}</b></div><p class="az-nota">Huella de la lista: ${esc(String(s.auditoria && s.auditoria.huellaLista || '').slice(0, 16))}… · ${s.auditoria ? s.auditoria.totalBoletos : 0} boletos</p>` : ''}
+          <div class="az-acciones" style="flex-wrap:wrap">
+            ${['borrador', 'rechazado'].includes(s.estado) ? `<button class="az-btn az-btn-chico" type="button" data-sedit="${esc(s.id)}">Editar</button>` : ''}
+            ${s.estado === 'aprobado' ? `<button class="az-btn az-btn-main az-btn-chico" type="button" data-spub="${esc(s.id)}">Publicar</button>` : ''}
+            ${s.estado === 'activo' && hoy > s.fechaFin ? `<button class="az-btn az-btn-rojo az-btn-chico" type="button" data-ssort="${esc(s.id)}">Realizar sorteo</button>` : ''}
+            ${!['sorteado', 'anulado'].includes(s.estado) ? `<button class="az-btn az-btn-chico" type="button" data-sanu="${esc(s.id)}">Anular</button>` : ''}
+          </div></div>`).join('')}</div>` : '<div class="az-card az-vacio">Aún no tiene sorteos. Arme uno: Sublicuentas revisa las condiciones antes de publicarlo.</div>'}
+        <p class="az-nota">Los boletos salen solos de los cobros confirmados que cumplen las reglas; un cobro nunca da boletos dos veces. Sus clientes ven sus boletos en su ficha.</p>`;
+      $('azNuevoSorteo').addEventListener('click', () => formSorteo());
+      $('azVista').querySelectorAll('[data-sedit]').forEach((b) => b.addEventListener('click', () => formSorteo(r.sorteos.find((s) => s.id === b.dataset.sedit))));
+      $('azVista').querySelectorAll('[data-spub]').forEach((b) => b.addEventListener('click', () => enviar(b, async () => { await api('publicar_sorteo', { id: b.dataset.spub }); toast('Sorteo publicado: ya aparece en las fichas de sus clientes.'); VISTAS.sorteos(); })));
+      $('azVista').querySelectorAll('[data-ssort]').forEach((b) => b.addEventListener('click', () => enviar(b, async () => { if (!confirm('¿Realizar el sorteo ahora? Se elige un boleto al azar y no se puede repetir.')) return; const x = await api('realizar_sorteo', { id: b.dataset.ssort }); toast(`Ganó el boleto ${x.ganador.codigo} (${x.ganador.clienteCodigo}).`); VISTAS.sorteos(); })));
+      $('azVista').querySelectorAll('[data-sanu]').forEach((b) => b.addEventListener('click', () => enviar(b, async () => { const m = prompt('Motivo para anular el sorteo:'); if (!m) return; await api('anular_sorteo', { id: b.dataset.sanu, motivo: m }); toast('Sorteo anulado.'); VISTAS.sorteos(); })));
     },
 
     async negocio() {
@@ -540,6 +568,66 @@
   function cargarXlsx() {
     if (window.XLSX) return Promise.resolve();
     return xlsxListo || (xlsxListo = new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => { xlsxListo = null; mal(new Error('No se pudo cargar Excel. Revise la conexión.')); }; document.head.appendChild(s); }));
+  }
+
+  function formSorteo(s) {
+    const hoy = hoyHN(), r = (s && s.reglas) || { compra: true, renovacion: true, combo: true, boletosPorCobro: 1, maxPorCliente: 10 };
+    modal(`<h3>${s ? 'Editar sorteo' : 'Nuevo sorteo'}</h3><div class="az-form">
+      <label class="az-field"><span>Título</span><input id="sTit" maxlength="100" value="${esc(s ? s.titulo : '')}" placeholder="Sorteo de diciembre"></label>
+      <div class="az-form-2"><label class="az-field"><span>Premio</span><input id="sPre" maxlength="100" value="${esc(s ? s.premio.nombre : '')}" placeholder="1 mes de Netflix gratis"></label><label class="az-field"><span>Detalle del premio</span><input id="sPreD" maxlength="300" value="${esc(s ? s.premio.descripcion || '' : '')}"></label></div>
+      <div class="az-form-2"><label class="az-field"><span>Desde</span><input id="sIni" type="date" value="${esc(s ? s.fechaInicio : hoy)}"></label><label class="az-field"><span>Hasta</span><input id="sFin" type="date" value="${esc(s ? s.fechaFin : '')}"></label></div>
+      <div class="az-field"><span>Dan boletos</span><div style="display:flex;gap:14px;flex-wrap:wrap"><label class="az-check"><input type="checkbox" id="sCom"${r.compra ? ' checked' : ''}> Compras nuevas</label><label class="az-check"><input type="checkbox" id="sRen"${r.renovacion ? ' checked' : ''}> Renovaciones</label><label class="az-check"><input type="checkbox" id="sCmb"${r.combo ? ' checked' : ''}> Combos</label></div></div>
+      <div class="az-form-2" style="grid-template-columns:1fr 1fr 1fr"><label class="az-field"><span>Boletos por cobro</span><input id="sBpc" type="number" min="1" max="5" value="${r.boletosPorCobro}"></label><label class="az-field"><span>Máx. por cliente</span><input id="sMax" type="number" min="1" max="50" value="${r.maxPorCliente}"></label><label class="az-field"><span>Compra mínima</span><input id="sMin" inputmode="decimal" placeholder="0" value="${esc(r.montoMinimoCentavos ? String(r.montoMinimoCentavos / 100) : '')}"></label></div>
+      <label class="az-field"><span>Descripción para sus clientes</span><textarea id="sDes" rows="2" maxlength="600">${esc(s ? s.descripcion : '')}</textarea></label>
+      <label class="az-field"><span>Condiciones (las revisa Sublicuentas antes de publicar)</span><textarea id="sCon" rows="5" maxlength="2000" placeholder="Quién participa, cómo se ganan boletos, fechas, cómo se elige y entrega el premio, y qué pasa si el ganador no responde.">${esc(s ? s.condiciones : '')}</textarea></label>
+      <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="sOk" type="button">Enviar a revisión</button></div></div>`, (m, cerrar) => {
+      m.querySelector('#sOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
+        await api('guardar_sorteo', { id: s ? s.id : undefined, titulo: m.querySelector('#sTit').value, premio: { nombre: m.querySelector('#sPre').value, descripcion: m.querySelector('#sPreD').value }, fechaInicio: m.querySelector('#sIni').value, fechaFin: m.querySelector('#sFin').value,
+          reglas: { compra: m.querySelector('#sCom').checked, renovacion: m.querySelector('#sRen').checked, combo: m.querySelector('#sCmb').checked, boletosPorCobro: m.querySelector('#sBpc').value, maxPorCliente: m.querySelector('#sMax').value }, montoMinimo: m.querySelector('#sMin').value.replace(/[L,\s]/gi, '') || undefined,
+          descripcion: m.querySelector('#sDes').value, condiciones: m.querySelector('#sCon').value });
+        toast('Enviado: Sublicuentas revisa las condiciones.'); cerrar(); VISTAS.sorteos();
+      }));
+    });
+  }
+
+  // Importar el Excel de Diana: el navegador solo lee las celdas; la vista previa y la importación las calcula el servidor.
+  const PLANTILLA = ['Codigo cliente', 'Nombre cliente', 'Servicio', 'Precio venta HNL', 'Correo cuenta administrada', 'Perfil o cupo', 'Fecha inicio AAAA-MM-DD', 'Fecha vencimiento AAAA-MM-DD', 'Observaciones'];
+  async function leerExcel(archivo) {
+    await cargarXlsx();
+    const wb = window.XLSX.read(await archivo.arrayBuffer(), { type: 'array', cellDates: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    return window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '' }).map((f) => f.map((c) => String(c == null ? '' : c).slice(0, 300))).filter((f, i) => i === 0 || f.some((c) => String(c).trim()));
+  }
+  async function bloqueImportar(host) {
+    const l = await api('listar_lotes');
+    host.innerHTML = `<div class="az-card"><h2>Importar mi Excel de clientes <small>vista previa antes de guardar</small></h2>
+      <p class="az-nota" style="margin:0 0 10px">No se importan teléfonos, claves ni filas de ejemplo. Un mismo cliente con varios servicios queda como una sola persona. Lo importado no crea cobros ni entra a cortes.</p>
+      <div class="az-barra"><input type="file" id="iArch" accept=".xlsx,.xls,.csv"><button class="az-btn az-btn-chico" type="button" id="iPlant">Descargar plantilla</button></div>
+      <div id="iPrev"></div>
+      ${l.lotes.length ? `<h2 style="margin-top:14px">Importaciones</h2>${l.lotes.map((x) => `<div class="az-fila"><span>${fecha(x.creadoAt)} · ${x.resumen.clientesNuevos} nuevos, ${x.resumen.clientesExistentes} existentes, ${x.resumen.servicios} servicios${x.estado === 'revertido' ? ' · <span class="az-chip">Revertida</span>' : ''}</span>${x.estado === 'aplicado' ? `<button class="az-btn az-btn-chico" type="button" data-irev="${esc(x.loteId)}">Revertir</button>` : ''}</div>`).join('')}` : ''}</div>`;
+    let filas = null, previa = null;
+    host.querySelector('#iPlant').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
+      await cargarXlsx(); const ws = window.XLSX.utils.aoa_to_sheet([PLANTILLA]); ws['!cols'] = PLANTILLA.map((h) => ({ wch: h.length + 4 }));
+      const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'Clientes');
+      if (CFG.guardarArchivo) await CFG.guardarArchivo('Plantilla_Publinexthn.xlsx', new Uint8Array(window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' })), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      else window.XLSX.writeFile(wb, 'Plantilla_Publinexthn.xlsx');
+    }));
+    host.querySelector('#iArch').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const box = host.querySelector('#iPrev'); box.innerHTML = '<p class="az-nota">Leyendo el archivo…</p>';
+      try {
+        filas = await leerExcel(f); previa = await api('importar_previa', { filas });
+        const errores = previa.avisos.filter((a) => a.nivel === 'error'), avisos = previa.avisos.filter((a) => a.nivel !== 'error');
+        box.innerHTML = `<div class="az-grid az-g3" style="margin:10px 0">${kpi('Personas', String(previa.personas), '')}${kpi('Servicios', String(previa.servicios), previa.omitidas ? `${previa.omitidas} filas de ejemplo omitidas` : '')}${kpi('Errores', String(previa.errores), previa.errores ? 'Corríjalos en el Excel y vuelva a subirlo' : 'Listo para importar', !!previa.errores)}</div>
+          ${errores.length ? `<div class="az-aviso">${errores.slice(0, 15).map((a) => `Fila ${a.fila}: ${esc(a.texto)}`).join('<br>')}</div>` : ''}
+          ${avisos.length ? `<p class="az-nota">${avisos.slice(0, 10).map((a) => `Fila ${a.fila}: ${esc(a.texto)}`).join('<br>')}</p>` : ''}
+          ${previa.muestra.length ? `<div class="az-scroll"><table class="az-tabla"><thead><tr><th>Fila</th><th>Cliente</th><th>Servicio</th><th class="num">Precio</th><th>Vence</th></tr></thead><tbody>${previa.muestra.map((x) => `<tr><td>${x.fila}</td><td>${esc(x.cliente)}</td><td>${esc(x.servicio)}</td><td class="num">${esc(x.precio || '—')}</td><td>${x.vence ? fecha(x.vence) : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          <div class="az-acciones"><button class="az-btn az-btn-main" type="button" id="iOk"${previa.listo ? '' : ' disabled'}>Importar ${previa.servicios} servicio(s)</button></div>`;
+        const ok = box.querySelector('#iOk');
+        ok.addEventListener('click', () => enviar(ok, async () => { const r = await api('importar_confirmar', { filas, loteId: previa.loteId }); toast(r.duplicado ? 'Ese archivo ya estaba importado.' : `Importado: ${r.clientesNuevos} clientes nuevos y ${r.servicios} servicios.`); cacheClientes = null; bloqueImportar(host); }));
+      } catch (err) { box.innerHTML = `<div class="az-aviso">${esc(err.message)}</div>`; }
+    });
+    host.querySelectorAll('[data-irev]').forEach((b) => b.addEventListener('click', () => enviar(b, async () => { const m = prompt('Motivo para revertir la importación:'); if (!m) return; const r = await api('importar_revertir', { loteId: b.dataset.irev, motivo: m }); toast(`Revertida: ${r.serviciosQuitados} servicios quitados.`); cacheClientes = null; bloqueImportar(host); })));
   }
 
   // ------------------------------------------------------------------ sesión
