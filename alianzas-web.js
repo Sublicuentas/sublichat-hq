@@ -1,0 +1,105 @@
+/* alianzas-web.js · R215 — Sublichat Web › Finanzas › Alianzas (Centro de alianzas, solo Sublicuentas).
+   Lee y opera contra /api/alianza con la sesión normal de Sublichat (el interceptor pone el token).
+   Sublicuentas ve TODO de Publinexthn; aquí pone y corrige costos, revisa pérdidas, reintenta el libro y cierra
+   sesiones. El pago real de cada corte se registra en Finanzas › Pendientes (cuenta por cobrar «Publinexthn»). */
+(function () {
+  'use strict';
+  if (window.SublichatAlianzasWeb) return;
+  var ALZ = 'publinexthn';
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fecha(ymd) { if (!ymd) return '—'; var t = String(ymd); if (t.indexOf('T') > 0) t = new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Tegucigalpa' }); var x = t.slice(0, 10).split('-'); return x[2] + '/' + x[1] + '/' + x[0]; }
+  function corteNombre(id) { var m = /^(\d{4})-(\d{2})-([AB])$/.exec(id || ''); if (!m) return id || ''; return (m[3] === 'A' ? '1–15 ' : '16–fin ') + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][+m[2] - 1] + ' ' + m[1]; }
+  function hoyHN() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Tegucigalpa' }); }
+  function corteAnterior() { var p = hoyHN().split('-').map(Number); if (p[2] > 15) return p[0] + '-' + String(p[1]).padStart(2, '0') + '-A'; return p[1] === 1 ? (p[0] - 1) + '-12-B' : p[0] + '-' + String(p[1] - 1).padStart(2, '0') + '-B'; }
+
+  function api(accion, datos) {
+    return fetch('/api/alianza', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ accion: accion, allianceId: ALZ }, datos || {})) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.error || 'No se pudo completar.'); return j; }); });
+  }
+
+  var host = null, sub = 'resumen', datos = null, error = '';
+  var SUBS = [['resumen', 'Resumen'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sesiones', 'Accesos']];
+
+  function cargar() {
+    datos = null; error = ''; pintar();
+    var p;
+    if (sub === 'resumen') p = Promise.all([api('tablero'), api('ver_corte')]).then(function (r) { return { t: r[0], c: r[1] }; });
+    else if (sub === 'costos') p = Promise.all([api('mi_negocio'), api('listar_cobros')]).then(function (r) { return { n: r[0], cobros: r[1].cobros.filter(function (x) { return !x.corteId; }) }; });
+    else if (sub === 'cortes') p = Promise.all([api('listar_cortes'), api('ver_corte', { periodoId: corteAnterior() }), api('ver_corte')]).then(function (r) { return { l: r[0], ant: r[1], act: r[2] }; });
+    else if (sub === 'clientes') p = api('listar_clientes');
+    else p = api('listar_sesiones');
+    p.then(function (r) { datos = r; }).catch(function (e) { error = e.message; }).then(pintar);
+  }
+
+  function fila(a, b) { return '<div class="pw-row al-fila"><span>' + a + '</span><b>' + b + '</b></div>'; }
+  function resumenCorte(r) { return fila('Cobrado (' + r.incluidos + ')', esc(r.ingresos)) + fila('Costo de cuentas', esc(r.costos)) + fila('Ganancia', esc(r.utilidad)) + fila('50 % Diana', esc(r.parteDiana)) + fila('50 % Sublicuentas', esc(r.parteSublicuentas)) + fila('<b>Diana paga</b>', '<span class="al-rojo">' + esc(r.aPagar) + '</span>'); }
+
+  function vista() {
+    if (error) return '<div class="fz-card fz-err">' + esc(error) + ' <button type="button" class="fz-btn sec" data-al-re>Reintentar</button></div>';
+    if (!datos) return '<div class="fz-card fz-vacio"><span class="fz-spin"></span> Cargando…</div>';
+    if (sub === 'resumen') {
+      var q = datos.t.periodos.quincena, m = datos.t.periodos.mes, c = datos.c;
+      return '<div class="al-kpis">' +
+        kpi('Cobrado por Diana (quincena)', q.cobrado, q.ventas + ' nuevas · ' + q.renovaciones + ' renovaciones') +
+        kpi('Le toca a Sublicuentas (quincena)', q.cuota, 'costo + 50 %') + kpi('Cobrado del mes', m.cobrado, 'ganancia Diana ' + m.ganancia) +
+        kpi('Clientes de Diana', datos.t.clientes.total, datos.t.clientes.conServicioVigente + ' con servicio vigente') + '</div>' +
+        (q.sinCosto ? '<div class="fz-card pw-aviso">' + q.sinCosto + ' cobro(s) de la quincena sin costo. <button type="button" class="fz-btn sec" data-al-sub="costos">Poner costos</button></div>' : '') +
+        '<div class="fz-card"><h3>Corte en curso</h3>' + (c.estado === 'ABIERTO' ? resumenCorte(c.resumen) + '<p class="fz-sub">Entra al libro solo cuando Diana lo cierre.</p>' : '<p class="fz-sub">' + esc(c.estado) + '</p>') + '</div>';
+    }
+    if (sub === 'costos') {
+      var sin = datos.cobros.filter(function (x) { return !x.costoVerificado; });
+      return '<div class="fz-card"><h3>Costo por plataforma</h3><p class="fz-sub">Se aplica a los cobros nuevos de Diana. Cada cambio queda en la bitácora.</p>' +
+        (datos.n.costos.length ? datos.n.costos.map(function (k) { return fila(esc(k.plataforma), esc(k.costo)); }).join('') : '<p class="fz-sub">Todavía no hay costos.</p>') +
+        '<div class="fz-form in" style="margin-top:10px"><label>Plataforma<input data-al-plat placeholder="Netflix"></label><label>Costo por cupo<input data-al-cos inputmode="decimal" placeholder="75"></label><button type="button" class="fz-btn" data-al-fijar>Guardar costo</button></div></div>' +
+        '<div class="fz-card"><h3>Cobros de Diana sin cerrar</h3>' + (datos.cobros.length ? '<table class="pw-t"><thead><tr><th>Cliente</th><th>Servicio</th><th class="n">Precio</th><th class="n">Costo</th><th></th></tr></thead><tbody>' + datos.cobros.map(function (x) {
+          return '<tr><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '<small> ' + (x.cobrado ? fecha(x.fechaCobro) : 'pendiente de cobro') + '</small></td><td>' + esc(x.plataforma) + '</td><td class="n">' + esc(x.precio) + '</td><td class="n">' + (x.costoVerificado ? esc(x.costo) : '<span class="fz-pill">sin costo</span>') + '</td><td class="n"><button type="button" class="fz-btn sec" data-al-edit="' + esc(x.id) + '" data-al-costo="' + esc(x.costo ? String(x.costo).replace(/[L,]/g, '') : '') + '">Editar costo</button></td></tr>';
+        }).join('') + '</tbody></table>' : '<p class="fz-sub">No hay cobros abiertos.</p>') + (sin.length ? '<p class="fz-sub">' + sin.length + ' sin costo: bloquean el cierre del corte.</p>' : '') + '</div>';
+    }
+    if (sub === 'cortes') {
+      var a = datos.ant, ya = datos.l.cortes.some(function (x) { return x.periodoId === corteAnterior(); });
+      return (!ya && a.estado === 'ABIERTO' && (a.resumen.incluidos + a.resumen.porVerificarCosto) ? '<div class="fz-card"><h3>' + esc(corteNombre(corteAnterior())) + ' · listo para que Diana cierre</h3>' + resumenCorte(a.resumen) +
+          (a.resumen.porVerificarCosto ? '<p class="pw-aviso">' + a.resumen.porVerificarCosto + ' cobro(s) sin costo bloquean el cierre.</p>' : '') +
+          (a.resumen.conPerdida ? '<div class="fz-form in"><label>Nota de revisión de la pérdida<input data-al-nota></label><button type="button" class="fz-btn" data-al-perdida="' + esc(corteAnterior()) + '">Autorizar cierre con pérdida</button></div>' : '') + '</div>' : '') +
+        '<div class="fz-card"><h3>Cortes cerrados</h3>' + (datos.l.cortes.length ? '<table class="pw-t"><thead><tr><th>Corte</th><th>Cerrado</th><th class="n">Diana paga</th><th class="n">Avisó pago</th><th>Libro</th></tr></thead><tbody>' + datos.l.cortes.map(function (x) {
+          var lib = x.libro === 'asentado' ? '<span class="fz-pill ok">En Pendientes</span>' : x.libro === 'sin_monto' ? '<span class="fz-pill">Sin monto</span>' : '<button type="button" class="fz-btn sec" data-al-libro="' + esc(x.periodoId) + '">Reintentar</button>';
+          return '<tr><td>' + esc(corteNombre(x.periodoId)) + '</td><td>' + fecha(x.cerradoAt) + '</td><td class="n"><b>' + esc(x.aPagar) + '</b></td><td class="n">' + esc(x.reportado) + '</td><td>' + lib + '</td></tr>';
+        }).join('') + '</tbody></table><p class="fz-sub">Cuando el dinero entre al banco, regístrelo en Pendientes (cliente «Publinexthn»), con la fecha real.</p><button type="button" class="fz-btn sec" data-fz-tab="pendientes">Ir a Pendientes</button>' : '<p class="fz-sub">Diana aún no ha cerrado cortes.</p>') + '</div>';
+    }
+    if (sub === 'clientes') {
+      return '<div class="fz-card"><h3>Clientes de Publinexthn <small>' + datos.total + '</small></h3>' + (datos.clientes.length ? '<table class="pw-t"><thead><tr><th>Código</th><th>Nombre</th><th>WhatsApp</th><th>Estado</th></tr></thead><tbody>' + datos.clientes.map(function (c) {
+        return '<tr><td><b>' + esc(c.codigo) + '</b></td><td>' + esc(c.nombre) + '</td><td>' + esc(c.telefono || '—') + '</td><td>' + (c.estado === 'activo' ? '<span class="fz-pill ok">Activo</span>' : '<span class="fz-pill">Inactivo</span>') + '</td></tr>';
+      }).join('') + '</tbody></table>' : '<p class="fz-sub">Diana aún no tiene clientes.</p>') + '<p class="fz-sub">Solo consulta: los clientes los maneja Diana desde su portal.</p></div>';
+    }
+    return '<div class="fz-card"><h3>Accesos abiertos de la alianza</h3>' + (datos.sesiones.length ? datos.sesiones.map(function (s) {
+      return '<div class="pw-row al-fila"><span><b>' + esc(s.usuario) + '</b> · entró ' + fecha(s.creadaAt) + ' · vence ' + esc(new Date(s.venceAt).toLocaleString('es-HN', { timeZone: 'America/Tegucigalpa', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })) + '</span><button type="button" class="fz-btn sec" data-al-cerrar="' + esc(s.sid) + '">Cerrar acceso</button></div>';
+    }).join('') : '<p class="fz-sub">Nadie de la alianza tiene sesión abierta.</p>') + '<p class="fz-sub">Para quitar el acceso para siempre, retire al usuario en Permisos.</p></div>';
+  }
+  function kpi(t, v, s) { return '<div class="fz-card al-kpi"><small>' + esc(t) + '</small><strong>' + esc(v) + '</strong><span>' + esc(s) + '</span></div>'; }
+
+  function pintar() {
+    if (!host || !host.isConnected) return;
+    host.innerHTML = '<div class="al-head"><img src="/assets/alianza/publinexthn-logo.jpg" alt="Publinexthn"><div class="pw-chips">' + SUBS.map(function (x) { return '<button type="button" class="fz-tab' + (sub === x[0] ? ' on' : '') + '" data-al-sub="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' + vista();
+  }
+
+  function accion(btn, fn) { btn.disabled = true; fn().then(cargar).catch(function (e) { alert(e.message); btn.disabled = false; }); }
+
+  function enClick(e) {
+    var b = e.target.closest('button'); if (!b || !host.contains(b)) return;
+    if (b.dataset.alSub) { sub = b.dataset.alSub; cargar(); return; }
+    if (b.hasAttribute('data-al-re')) { cargar(); return; }
+    if (b.hasAttribute('data-al-fijar')) { var pl = host.querySelector('[data-al-plat]').value, co = host.querySelector('[data-al-cos]').value.replace(/[L,\s]/gi, ''); accion(b, function () { return api('fijar_costo_plataforma', { plataforma: pl, costo: co }); }); return; }
+    if (b.dataset.alEdit) {
+      var c = prompt('Costo de este cobro (lempiras):', b.dataset.alCosto || ''); if (c == null) return;
+      var mo = prompt('Motivo del cambio:', ''); if (!mo) return;
+      accion(b, function () { return api('editar_costo', { cobroId: b.dataset.alEdit, costo: c.replace(/[L,\s]/gi, ''), motivo: mo }); }); return;
+    }
+    if (b.dataset.alPerdida) { var n = host.querySelector('[data-al-nota]').value; accion(b, function () { return api('revisar_perdida', { periodoId: b.dataset.alPerdida, nota: n }); }); return; }
+    if (b.dataset.alLibro) { accion(b, function () { return api('reintentar_libro', { periodoId: b.dataset.alLibro }); }); return; }
+    if (b.dataset.alCerrar) { if (!confirm('¿Cerrar este acceso? Tendrá que entrar de nuevo.')) return; accion(b, function () { return api('revocar_sesion', { sid: b.dataset.alCerrar }); }); }
+  }
+
+  window.SublichatAlianzasWeb = {
+    montar: function (el) { if (host) host.removeEventListener('click', enClick); host = el; host.addEventListener('click', enClick); cargar(); },
+    visible: function () { try { return (localStorage.getItem('sublichat_user') || '') === 'naara' || (localStorage.getItem('sublichat_role') || '') === 'admin'; } catch (_) { return false; } },
+  };
+})();

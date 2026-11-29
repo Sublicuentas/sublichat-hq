@@ -4492,6 +4492,7 @@ async function tryLogin(){
     });
     const data=await res.json().catch(()=>({}));
     if(res.status===429||res.status===503||(res.status===400&&data.codigo)||res.status===403&&data.codigo){const e=new Error(data.error||"Acceso no autorizado");e.mostrar=true;throw e;} // R201 · bloqueo / verificación: se dice tal cual
+    if(res.ok&&data.alianzaToken){try{localStorage.setItem("publinexthn_sesion",JSON.stringify({token:data.alianzaToken,venceAt:data.venceAt,usuario:data.usuario}));}catch(_){}location.href="/alianza";return;} // R215 · usuario de alianza → su portal
     if(!res.ok || !data.token) throw new Error(data.error || "Acceso no autorizado");
     subliMarcarUso();
     // Guardar usuario/rol ANTES del signIn para que el perfil y RBAC no tomen la sesión anterior.

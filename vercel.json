@@ -11,6 +11,10 @@
     {
       "source": "/revendedores",
       "destination": "/precios-revendedores.html"
+    },
+    {
+      "source": "/alianza",
+      "destination": "/alianza.html"
     }
   ],
   "headers": [

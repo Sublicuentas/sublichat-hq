@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#ffffff">
+<title>Publinexthn · Mi negocio</title>
+<link rel="icon" href="/assets/alianza/publinexthn-personaje.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/alianza-web.css?v=r215">
+</head>
+<body>
+<!-- R215 · ETAPA D Publinexthn — portal propio de la alianza. Solo habla con /api/login y /api/alianza. -->
+<main id="azLogin" class="az-login" hidden>
+  <div class="az-login-card">
+    <img src="/assets/alianza/publinexthn-personaje.jpg" alt="" class="az-login-pj">
+    <img src="/assets/alianza/publinexthn-logo.jpg" alt="Publinexthn · Tu pantalla, tu mundo" class="az-login-logo">
+    <label class="az-field"><span>Usuario</span><input id="azUser" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+    <label class="az-field"><span>Clave</span><input id="azPass" type="password" autocomplete="current-password"></label>
+    <div id="azTs" hidden class="az-ts"></div>
+    <p id="azErr" class="az-err" role="alert"></p>
+    <button id="azEntrar" class="az-btn az-btn-main" type="button">Entrar</button>
+  </div>
+</main>
+
+<div id="azApp" class="az-app" hidden>
+  <aside class="az-side">
+    <img src="/assets/alianza/publinexthn-logo.jpg" alt="Publinexthn" class="az-side-logo">
+    <nav id="azNav" class="az-nav" aria-label="Secciones"></nav>
+    <button id="azSalir" class="az-salir" type="button">Salir</button>
+  </aside>
+  <section class="az-main">
+    <header class="az-top">
+      <h1 id="azTitulo">Inicio</h1>
+      <span id="azQuien" class="az-quien"></span>
+    </header>
+    <div id="azVista" class="az-vista"></div>
+  </section>
+  <nav id="azNavMovil" class="az-nav-movil" aria-label="Secciones"></nav>
+</div>
+
+<div id="azModal" class="az-modal" hidden><div class="az-modal-card" role="dialog" aria-modal="true"><div id="azModalBody"></div></div></div>
+<div id="azToast" class="az-toast" hidden></div>
+<script src="/alianza-web.js?v=r215" defer></script>
+</body>
+</html>
