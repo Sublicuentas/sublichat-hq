@@ -55,7 +55,7 @@ async function leerPropio(db, col, id, actor) {
   const snap = await db.collection(col).doc(sid).get();
   if (!snap.exists) return null;
   const d = snap.data() || {};
-  if (actor.tipo === 'alianza' && d.allianceId !== actor.allianceId) return null;
+  if (actor.allianceId && d.allianceId !== actor.allianceId) return null; // alianza, o Sublicuentas trabajando en nombre de una alianza
   return { id: sid, ref: db.collection(col).doc(sid), data: d };
 }
 
@@ -84,6 +84,14 @@ async function asentarEnLibro(db, corteRef, ahora) {
 // ------------------------------------------------------------------ núcleo (sin red; las pruebas lo llaman directo)
 async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString() } = {}) {
   const accion = txt(b.accion, 40);
+  // R217 · Sublicuentas también puede crear clientes y ventas PARA Diana (quedan «pendiente de pago Diana»),
+  // confirmar sus pagos y anular ventas pendientes. Trabaja «en nombre» de la alianza indicada; todo queda en bitácora.
+  const COMPARTIDAS = ['crear_cliente', 'registrar_cobro', 'confirmar_cobros', 'anular_cobro'];
+  if (actor.tipo === 'sublicuentas' && COMPARTIDAS.includes(accion)) {
+    const aid = idSeguro(b.allianceId);
+    if (!ALZ.MARCAS[aid]) return res.status(400).json({ ok: false, error: 'Falta alianza.' });
+    actor = { ...actor, allianceId: aid };
+  }
   const ok = (d) => res.status(200).json({ ok: true, ...d });
   const no = (status, error) => res.status(status).json({ ok: false, error });
   const esAlianza = actor.tipo === 'alianza';
@@ -119,7 +127,6 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   }
 
   if (accion === 'crear_cliente') {
-    const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
     const operationId = idSeguro(b.operationId);
     if (!operationId || operationId.length < 8) return no(400, 'Falta operationId.');
     const nombre = txt(b.nombre, 80);
@@ -204,7 +211,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   const claveP = (p) => txt(p, 60).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const centavos = (v, campo) => { try { const c = M.aCentavos(v); if (c < 0) throw new Error(); return c; } catch (_) { const e = new Error(`${campo} no válido.`); e.publico = e.message; throw e; } };
   const fechaOk = (f) => { const s = txt(f, 10) || hoy; try { M.periodoCorte(s); } catch (_) { return null; } return s > hoy ? null : s; };
-  const vistaCobro = (id, d) => ({ id, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo || '', clienteNombre: d.clienteNombre || '', plataforma: d.plataforma, tipo: d.tipo || 'nueva', vence: d.vence || null, canal: d.canal || '', comboId: d.comboId || null, cuentaRef: d.cuentaRef || '',
+  const vistaCobro = (id, d) => ({ id, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo || '', clienteNombre: d.clienteNombre || '', plataforma: d.plataforma, tipo: d.tipo || 'nueva', vence: d.vence || null, canal: d.canal || '', comboId: d.comboId || null, origen: d.origen || 'alianza', pedidoId: d.pedidoId || null, anulado: !!d.anulado, cuentaRef: d.cuentaRef || '',
     precio: L(d.ingresoCentavos), costo: L(d.costoCentavos), costoVerificado: !!d.costoVerificado, cobrado: !!d.cobroConfirmado, fechaCobro: d.fechaCobro || null, periodoId: d.periodoId || null, corteId: d.corteId || null });
   const leerCobros = async (allianceId) => (await db.collection(C.COB).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId);
   const calcular = async (allianceId, periodoId) => {
@@ -231,8 +238,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     return ok({ plataforma: k, costo: L(c) });
   }
 
-  if (accion === 'registrar_cobro') { // Diana: venta o renovación de su cliente
-    const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
+  if (accion === 'registrar_cobro') { // Diana, o Sublicuentas en su nombre (queda pendiente de pago Diana)
     const operationId = idSeguro(b.operationId);
     if (!operationId || operationId.length < 8) return no(400, 'Falta operationId.');
     const cli = await leerPropio(db, C.CLI, b.clienteId, actor);
@@ -244,7 +250,9 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const canal = CANALES.includes(b.canal) ? b.canal : null;
     let precio; try { precio = centavos(b.precio, 'Precio'); } catch (e) { return no(400, e.publico); }
     if (!(precio > 0)) return no(400, 'Escriba el precio.');
-    const cobrado = b.cobrado !== false;
+    const cobrado = esAlianza ? b.cobrado !== false : b.cobrado === true; // Sublicuentas: por defecto «pendiente de pago Diana»
+    let pedido = null;
+    if (b.pedidoId) { pedido = await leerPropio(db, C.PED, b.pedidoId, actor); if (!pedido) return no(404, 'Pedido no existe.'); }
     const tipo = b.tipo === 'renovacion' ? 'renovacion' : 'nueva';
     const vence = b.vence ? txt(b.vence, 10) : null;
     if (vence) { try { M.periodoCorte(vence); } catch (_) { return no(400, 'Fecha de vencimiento no válida.'); } }
@@ -258,7 +266,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       // Combo: costo = suma de los costos de sus servicios; solo «verificado» si todos tienen costo.
       const cst = combo ? (combo.items.every((p) => tabla[claveP(p)]) ? { costoCentavos: combo.items.reduce((a2, p) => a2 + tabla[claveP(p)].costoCentavos, 0) } : null) : tabla[claveP(plataforma)];
       const ref = db.collection(C.COB).doc();
-      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, canal, comboId: combo ? combo.id : null, cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
+      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, canal, comboId: combo ? combo.id : null, pedidoId: pedido ? pedido.id : null, origen: esAlianza ? 'alianza' : 'sublicuentas', cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
         costoCentavos: cst ? cst.costoCentavos : null, costoVerificado: !!cst, costoOrigen: cst ? (combo ? 'combo' : 'tabla') : 'pendiente', cobroConfirmado: cobrado, fechaCobro: fecha, periodoId: fecha ? M.periodoCorte(fecha).id : null,
         corteId: null, creadoAt: ahora, creadoPor: actor.usuario };
       tx.set(ref, datos); tx.set(opRef, { cobroId: ref.id, accion: 'registrar_cobro', at: ahora });
@@ -268,8 +276,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     return ok(r);
   }
 
-  if (accion === 'confirmar_cobros') { // Diana: lote de cobros pendientes que ya entraron (doble clic no duplica)
-    const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
+  if (accion === 'confirmar_cobros') { // lote de cobros pendientes que ya entraron (doble clic no duplica)
     const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(idSeguro).filter(Boolean))].slice(0, 200);
     if (!ids.length) return no(400, 'Elija los cobros.');
     const fecha = fechaOk(b.fechaCobro); if (!fecha) return no(400, 'Fecha de cobro no válida (no puede ser futura).');
@@ -278,13 +285,25 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       const op = await tx.get(opRef); if (op.exists) return { duplicado: true, confirmados: 0 };
       const snaps = await Promise.all(ids.map((id) => tx.get(db.collection(C.COB).doc(id))));
       const nuevos = [];
-      snaps.forEach((sn, i) => { const d = sn.exists ? sn.data() : null; if (d && d.allianceId === actor.allianceId && !d.cobroConfirmado && !d.corteId) nuevos.push(ids[i]); });
+      snaps.forEach((sn, i) => { const d = sn.exists ? sn.data() : null; if (d && d.allianceId === actor.allianceId && !d.cobroConfirmado && !d.corteId && !d.anulado) nuevos.push(ids[i]); });
       for (const id of nuevos) tx.set(db.collection(C.COB).doc(id), { cobroConfirmado: true, fechaCobro: fecha, periodoId: M.periodoCorte(fecha).id, confirmadoAt: ahora, confirmadoPor: actor.usuario }, { merge: true });
       tx.set(opRef, { accion: 'confirmar_cobros', ids: nuevos, at: ahora });
       auditar(tx, db, actor, { accion: 'confirmar_cobros', objetivo: C.COB, despues: { ids: nuevos, fechaCobro: fecha } }, ahora);
       return { duplicado: false, confirmados: nuevos.length, ignorados: ids.length - nuevos.length };
     });
     return ok(r);
+  }
+
+  if (accion === 'anular_cobro') { // venta/cobro registrado por error: se anula con motivo, nunca se borra
+    const doc = await leerPropio(db, C.COB, b.cobroId, actor); if (!doc) return no(404, 'No existe.');
+    if (doc.data.corteId) return no(409, 'Ese cobro ya está en un corte cerrado. Corrija con un ajuste.');
+    if (doc.data.anulado) return ok({ cobroId: doc.id, duplicado: true });
+    const motivo = txt(b.motivo, 200); if (!motivo) return no(400, 'Escriba el motivo.');
+    await db.runTransaction(async (tx) => {
+      tx.set(doc.ref, { anulado: true, anuladoPor: actor.usuario, anuladoPorTipo: actor.tipo, anuladoAt: ahora, motivoAnulacion: motivo }, { merge: true });
+      auditar(tx, db, actor, { allianceId: doc.data.allianceId, accion: 'anular_cobro', objetivo: `${C.COB}/${doc.id}`, antes: { cobroConfirmado: !!doc.data.cobroConfirmado }, despues: { anulado: true }, motivo }, ahora);
+    });
+    return ok({ cobroId: doc.id, anulado: true });
   }
 
   if (accion === 'editar_costo') { // Sublicuentas corrige el costo de un cobro (antes del cierre), con motivo
@@ -302,7 +321,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
 
   if (accion === 'listar_cobros') {
     const allianceId = alianzaDe(); if (!allianceId) return no(400, 'Falta alianza.');
-    let cobros = await leerCobros(allianceId);
+    let cobros = (await leerCobros(allianceId)).filter((x) => b.incluirAnulados === true || !x.anulado);
     if (b.periodoId) cobros = cobros.filter((x) => x.periodoId === txt(b.periodoId, 12));
     if (b.pendientes === true) cobros = cobros.filter((x) => !x.cobroConfirmado);
     if (b.clienteId) cobros = cobros.filter((x) => x.clienteId === idSeguro(b.clienteId));
