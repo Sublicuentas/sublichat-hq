@@ -9,6 +9,7 @@
 const crypto = require("crypto");
 const admin = require("firebase-admin");
 const { verificarTurnstile, turnstileConfigPublica, ipCliente } = require("./_turnstile.js"); // R201
+const ALIANZA = require("./_alianza-sesion.js"); // R213 · Etapa B Publinexthn
 
 const LOGIN_ALLOWED_ORIGINS = new Set([
   "https://localhost",
@@ -194,6 +195,13 @@ module.exports = async function handler(req, res){
       const ret = cfg.exists ? ((cfg.data() || {}).retirados || {})[key] : null;
       if(ret && !ret.reactivadoAt && !['sublicuentas','naara'].includes(key)) return res.status(403).json({ error:"Este usuario fue dado de baja. Consulte con Sublicuentas." });
     }catch(e){ console.error("LOGIN_RETIRADO_CHECK", e && e.message || e); }
+    // R213 · Usuario de alianza (rol alianza_publinexthn): NUNCA recibe token de Firebase. Recibe una sesión propia que
+    // solo acepta api/alianza.js; las demás APIs y las reglas de Firestore lo rechazan por construcción.
+    if(ALIANZA.esRolAlianza(record.role)){
+      if(!ALIANZA.secreto()) return res.status(503).json({ error:"El acceso de la alianza aún no está activo." });
+      const s = await ALIANZA.crearSesion(db, { usuario:key, rol:record.role });
+      return res.status(200).json({ alianzaToken:s.token, venceAt:s.venceAt, usuario:key, role:String(record.role).toLowerCase(), allianceId:s.allianceId });
+    }
     const uid = record.uid || `asesor-${key}`;
     const token = await admin.auth().createCustomToken(uid, {
       usuario:key,
