@@ -21,7 +21,7 @@ function getApp() {
   return admin.initializeApp({ credential: admin.credential.cert({ projectId, clientEmail, privateKey }) });
 }
 
-const C = { CLI: 'alianza_clientes', OPS: 'alianza_operaciones', AUD: 'alianza_auditoria', ALZ: 'alianzas', SES: ALZ.COL, COB: 'alianza_cobros', COR: 'alianza_cortes', PED: 'alianza_pedidos', COM: 'alianza_combos' };
+const C = { CLI: 'alianza_clientes', OPS: 'alianza_operaciones', AUD: 'alianza_auditoria', ALZ: 'alianzas', SES: ALZ.COL, COB: 'alianza_cobros', COR: 'alianza_cortes', PED: 'alianza_pedidos', COM: 'alianza_combos', AVI: 'alianza_avisos', TG: 'alianza_telegram', TGT: 'alianza_tg_tokens' };
 const txt = (v, n = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const idSeguro = (v) => /^[A-Za-z0-9_-]{1,80}$/.test(String(v || '')) ? String(v) : '';
 // Teléfono con código de país (Honduras y otros). Solo dígitos y un «+» inicial; vacío si no parece teléfono.
@@ -58,6 +58,13 @@ async function leerPropio(db, col, id, actor) {
   if (actor.allianceId && d.allianceId !== actor.allianceId) return null; // alianza, o Sublicuentas trabajando en nombre de una alianza
   return { id: sid, ref: db.collection(col).doc(sid), data: d };
 }
+
+// R218 · Avisos para Telegram: se guardan en la MISMA transacción; el bot los envía (sublicuentas-tg-bot · index_41).
+// Nunca llevan claves ni datos de pago. para: 'sublicuentas' | 'alianza'.
+function avisar(tx, db, { para, allianceId, tipo, texto, ref = '' }, ahora) {
+  tx.set(db.collection(C.AVI).doc(), { para, allianceId, tipo, texto: String(texto || '').slice(0, 900), ref: String(ref || '').slice(0, 120), estado: 'pendiente', creadoAt: ahora });
+}
+const L$ = (c) => M.aLempiras(c);
 
 function auditar(tx, db, actor, ev, ahora) {
   tx.set(db.collection(C.AUD).doc(), { allianceId: ev.allianceId || actor.allianceId, actorTipo: actor.tipo, actorUsuario: actor.usuario, sid: actor.sid || null, at: ahora, ...ev });
@@ -271,6 +278,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
         corteId: null, creadoAt: ahora, creadoPor: actor.usuario };
       tx.set(ref, datos); tx.set(opRef, { cobroId: ref.id, accion: 'registrar_cobro', at: ahora });
       auditar(tx, db, actor, { accion: 'registrar_cobro', objetivo: `${C.COB}/${ref.id}`, antes: null, despues: datos, operationId }, ahora);
+      if (!esAlianza) avisar(tx, db, { para: 'alianza', allianceId: actor.allianceId, tipo: 'venta_sublicuentas', ref: ref.id, texto: `🧾 Sublicuentas registró una venta para usted\n${datos.clienteCodigo} ${datos.clienteNombre} · ${plataforma}\nPrecio al cliente: ${L$(precio)}\n${cobrado ? 'Ya está marcada como pagada.' : 'Queda pendiente de pago.'}` }, ahora);
       return { duplicado: false, cobroId: ref.id };
     });
     return ok(r);
@@ -369,6 +377,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       if (snaps.some((sn) => !sn.exists || sn.data().corteId)) return { error: 'Algún cobro cambió mientras cerraba. Intente de nuevo.' };
       for (const id of corte.incluidos) tx.set(db.collection(C.COB).doc(id), { corteId: corteRef.id }, { merge: true });
       tx.set(corteRef, { allianceId, periodoId: per.id, estado: 'CERRADO', cerradoAt: ahora, cerradoPor: actor.usuario, resumen: vistaCorte(corte, cobros), instantanea: inst, aPagarCentavos: corte.saldoCentavos, libro: { estado: 'pendiente' } });
+      avisar(tx, db, { para: 'sublicuentas', allianceId, tipo: 'corte_cerrado', ref: corteRef.id, texto: `🧾 ${(ALZ.MARCAS[allianceId] || {}).nombre || allianceId} cerró su corte ${per.id}\nCobrado: ${L$(corte.ingresosCentavos)} · Costo: ${L$(corte.costosCentavos)}\nA pagar a Sublicuentas: ${L$(corte.saldoCentavos)}\nYa está en Finanzas › Pendientes.` }, ahora);
       auditar(tx, db, actor, { accion: 'cerrar_corte', objetivo: `${C.COR}/${corteRef.id}`, despues: { periodoId: per.id, aPagarCentavos: corte.saldoCentavos, huella: inst.huella } }, ahora);
       return { duplicado: false };
     });
@@ -396,6 +405,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     await db.runTransaction(async (tx) => {
       tx.set(ref, { pagosReportados: [...((sn.data() || {}).pagosReportados || []), aviso] }, { merge: true });
       auditar(tx, db, actor, { accion: 'reportar_pago', objetivo: `${C.COR}/${ref.id}`, despues: aviso }, ahora);
+      avisar(tx, db, { para: 'sublicuentas', allianceId: actor.allianceId, tipo: 'pago_avisado', ref: ref.id, texto: `💸 Publinexthn avisa pago del corte ${per.id}: ${L$(monto)} (${fecha})${aviso.referencia ? '\nReferencia: ' + aviso.referencia : ''}\nConfírmelo en Pendientes cuando lo vea en el banco.` }, ahora);
     });
     return ok({ reportado: L(monto) });
   }
@@ -501,6 +511,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
         nota: txt(b.nota, 300), estado: 'SOLICITADO', creadoAt: ahora, creadoPor: actor.usuario, historial: [{ estado: 'SOLICITADO', at: ahora, por: actor.usuario }] };
       tx.set(ref, datos); tx.set(alzRef, { contadorPedidos: n }, { merge: true }); tx.set(opRef, { pedidoId: ref.id, codigo, accion: 'crear_pedido', at: ahora });
       auditar(tx, db, actor, { accion: 'crear_pedido', objetivo: `${C.PED}/${ref.id}`, despues: datos, operationId }, ahora);
+      avisar(tx, db, { para: 'sublicuentas', allianceId: actor.allianceId, tipo: 'pedido_nuevo', ref: ref.id, texto: `🛒 Pedido ${codigo} de Publinexthn\n${datos.clienteCodigo} ${datos.clienteNombre}\n${plataforma} · ${datos.tipo === 'renovacion' ? 'renovación' : 'nueva'}${datos.nota ? '\nNota: ' + datos.nota : ''}` }, ahora);
       return { duplicado: false, pedidoId: ref.id, codigo };
     });
     return ok(r);
@@ -537,6 +548,9 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     await db.runTransaction(async (tx) => {
       tx.set(doc.ref, { ...cambio, actualizadoAt: ahora, historial: [...(d.historial || []), { estado: cambio.estado, at: ahora, por: actor.usuario }] }, { merge: true });
       auditar(tx, db, actor, { allianceId: d.allianceId, accion, objetivo: `${C.PED}/${doc.id}`, antes: { estado: d.estado }, despues: cambio }, ahora);
+      const ET = { EN_PROCESO: '⏳ en proceso', ENTREGADO: '✅ entregado', RESUELTO: '✅ resuelto', RECHAZADO: '❌ rechazado', INCIDENCIA: '⚠️ con problema' };
+      if (accion === 'reportar_incidencia') avisar(tx, db, { para: 'sublicuentas', allianceId: d.allianceId, tipo: 'incidencia', ref: doc.id, texto: `⚠️ Problema en el pedido ${d.codigo} (Publinexthn)\n${d.clienteCodigo} ${d.clienteNombre} · ${d.plataforma}\n${cambio.incidencia}` }, ahora);
+      else avisar(tx, db, { para: 'alianza', allianceId: d.allianceId, tipo: 'pedido_estado', ref: doc.id, texto: `Pedido ${d.codigo} ${ET[cambio.estado] || cambio.estado}\n${d.clienteCodigo} ${d.clienteNombre} · ${d.plataforma}${cambio.cuentaRef ? '\nCuenta: ' + cambio.cuentaRef : ''}${cambio.respuesta ? '\nSublicuentas: ' + cambio.respuesta : ''}` }, ahora);
     });
     return ok({ id: doc.id, estado: cambio.estado });
   }
@@ -619,6 +633,32 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
         return { codigo: c.codigo, nombre: c.nombre, estado: c.estado === 'inactivo' ? 'Inactivo' : 'Activo', compras: xs.length, total: xs.reduce((a, x) => a + x.ingresoCentavos, 0) / 100, ultimoCobro: xs.map((x) => x.fechaCobro).sort().pop() || '', proximoVence: venc.filter((v) => v >= hoy)[0] || '' }; }) });
     }
     return no(400, 'Reporte desconocido.');
+  }
+
+  // ================================================================ R218 · Telegram de la alianza
+  if (accion === 'telegram_estado') {
+    const allianceId = alianzaDe(); if (!ALZ.MARCAS[allianceId]) return no(400, 'Falta alianza.');
+    const xs = (await db.collection(C.TG).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.activo && x.allianceId === allianceId && (!esAlianza || x.usuario === actor.usuario));
+    const cfg = await db.collection('sala_config').doc('telegram').get().catch(() => null);
+    return ok({ vinculos: xs.map((x) => ({ id: x.id, usuario: x.usuario, nombre: x.nombreTelegram || '', desde: x.desde })), botUsername: (cfg && cfg.exists && (cfg.data() || {}).botUsername) || '' });
+  }
+  if (accion === 'telegram_token') { // Diana: enlace de un uso, 10 min, solo se guarda su huella
+    const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
+    const crypto = require('crypto');
+    const token = crypto.randomBytes(18).toString('base64url');
+    const hash = crypto.createHash('sha256').update(token).digest('hex');
+    await db.collection(C.TGT).doc(hash).set({ allianceId: actor.allianceId, usuario: actor.usuario, venceAt: new Date(Date.parse(ahora) + 10 * 60 * 1000).toISOString(), usadoAt: null, creadoAt: ahora });
+    const cfg = await db.collection('sala_config').doc('telegram').get().catch(() => null);
+    const bot = (cfg && cfg.exists && (cfg.data() || {}).botUsername) || '';
+    return ok({ start: `alz_${token}`, enlace: bot ? `https://t.me/${bot}?start=alz_${token}` : '', venceEnMin: 10 });
+  }
+  if (accion === 'desvincular_telegram') {
+    const id = String(b.id || '').replace(/[^0-9]/g, '').slice(0, 20); if (!id) return no(400, 'Falta el vínculo.');
+    const ref = db.collection(C.TG).doc(id); const sn = await ref.get();
+    const v = sn.exists ? sn.data() || {} : null;
+    if (!v || !v.activo || (esAlianza && (v.allianceId !== actor.allianceId || v.usuario !== actor.usuario))) return no(404, 'No existe.');
+    await db.runTransaction(async (tx) => { tx.set(ref, { activo: false, desvinculadoAt: ahora, desvinculadoPor: actor.usuario }, { merge: true }); auditar(tx, db, actor, { allianceId: v.allianceId, accion: 'desvincular_telegram', objetivo: `${C.TG}/${id}` }, ahora); });
+    return ok({ desvinculado: true });
   }
 
   return no(400, 'Acción desconocida.');
