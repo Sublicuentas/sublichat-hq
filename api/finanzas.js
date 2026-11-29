@@ -1119,3 +1119,22 @@ export default async function handler(req, res) {
 }
 // Solo para pruebas automáticas (tests/): no cambia el comportamiento del endpoint.
 export const __pruebas = { handleCentro, handleLibro, agruparPagos, idsDeGrupoR130 };
+// R214 · ALIANZA (Publinexthn) — cuando la alianza CIERRA su corte, lo que debe pagar entra al libro de Sublicuentas como
+// venta pendiente de cobro (cuenta por cobrar a la alianza) con la fecha del cierre, por el MISMO camino de siempre
+// (registrar_operacion_pago, sin banco). El dinero entra al banco cuando Sublicuentas registra el pago real en Pendientes.
+// Idempotente: el mismo corte nunca entra dos veces (operationId fijo por corte).
+export async function registrarCorteAlianzaEnLibro(db, { corteId, allianceId, nombre, montoLempiras, fecha }) {
+  const authUser = { uid: "sistema-alianza", usuario: "sublicuentas", role: "admin" };
+  const identity = { ...authIdentity(authUser), puedeFinanzas: true };
+  let out = null;
+  const res = { setHeader() {}, status() { return this; }, json(x) { out = x; return this; }, end() { return this; } };
+  await handleCentro(db, "registrar_operacion_pago", { tipoOrigen: "renovacion", montoTotal: montoLempiras, recibido: 0, responsable: "cliente",
+    clienteId: `alianza:${allianceId}`, clienteNombre: nombre, plataforma: `Corte ${nombre}`, fechaPago: fecha, operationId: `alz-${String(corteId).replace(/[^A-Za-z0-9-]/g, "-")}`, origen: "alianza" }, identity, authUser, res);
+  if (!out || !out.ok) return out || { ok: false, error: "El libro no respondió." };
+  const marca = { allianceId, corteAlianzaId: corteId };
+  await fmovDe(db, `${out.operacionId}_venta`).set({ ...marca, subtipo: "alianza_corte" }, { merge: true }); // no cuenta como compra ni renovación de un cliente
+  if (out.cuentaId) await db.collection(CXC).doc(out.cuentaId).set(marca, { merge: true });
+  return out;
+}
+const fmovDe = (db, id) => db.collection("finanzas_movimientos").doc(id);
+
