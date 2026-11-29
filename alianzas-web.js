@@ -30,7 +30,7 @@
     else if (sub === 'ventas') p = Promise.all([api('listar_clientes'), api('listar_combos'), api('listar_cobros', { pendientes: true })]).then(function (r) { return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), combos: r[1].combos, pend: r[2].cobros }; });
     else if (sub === 'sorteos') p = api('listar_sorteos');
     else if (sub === 'clientes') p = api('listar_clientes');
-    else p = Promise.all([api('listar_sesiones'), api('telegram_estado')]).then(function (r) { return { sesiones: r[0].sesiones, tg: r[1].vinculos }; });
+    else p = Promise.all([api('listar_sesiones'), api('telegram_estado'), api('estado_alianza')]).then(function (r) { return { sesiones: r[0].sesiones, tg: r[1].vinculos, est: r[2] }; });
     p.then(function (r) { datos = r; }).catch(function (e) { error = e.message; }).then(pintar);
   }
 
@@ -108,20 +108,38 @@
     }
     if (sub === 'sorteos') {
       var ES = { borrador: 'Por revisar', rechazado: 'Devuelto con cambios', aprobado: 'Aprobado (sin publicar)', activo: 'Publicado', sorteado: 'Realizado', anulado: 'Anulado' };
-      return datos.sorteos.length ? datos.sorteos.map(function (x) {
+      var hoyS = hoyHN();
+      var formS = function (x) { x = x || { reglas: { compra: true, renovacion: true, combo: true, boletosPorCobro: 1, maxPorCliente: 10 }, premio: {} };
+        return '<div class="fz-form al-sorteo" data-al-sform="' + esc(x.id || '') + '"><label>Título<input data-s="tit" value="' + esc(x.titulo || '') + '"></label><label>Premio<input data-s="pre" value="' + esc(x.premio.nombre || '') + '"></label>' +
+          '<label>Detalle del premio<input data-s="pred" value="' + esc(x.premio.descripcion || '') + '"></label><label>Desde<input type="date" data-s="ini" value="' + esc(x.fechaInicio || hoyS) + '"></label><label>Hasta<input type="date" data-s="fin" value="' + esc(x.fechaFin || '') + '"></label>' +
+          '<label>Boletos por cobro<input type="number" min="1" max="5" data-s="bpc" value="' + x.reglas.boletosPorCobro + '"></label><label>Máx. por cliente<input type="number" min="1" max="50" data-s="max" value="' + x.reglas.maxPorCliente + '"></label><label>Compra mínima<input data-s="min" inputmode="decimal" value="' + (x.reglas.montoMinimoCentavos ? x.reglas.montoMinimoCentavos / 100 : '') + '"></label>' +
+          '<label class="fz-check"><input type="checkbox" data-s="com"' + (x.reglas.compra ? ' checked' : '') + '> Compras</label><label class="fz-check"><input type="checkbox" data-s="ren"' + (x.reglas.renovacion ? ' checked' : '') + '> Renovaciones</label><label class="fz-check"><input type="checkbox" data-s="cmb"' + (x.reglas.combo ? ' checked' : '') + '> Combos</label>' +
+          '<label class="w2">Descripción<input data-s="des" value="' + esc(x.descripcion || '') + '"></label><label class="w2">Condiciones<textarea data-s="con" rows="4">' + esc(x.condiciones || '') + '</textarea></label>' +
+          '<div class="w2"><button type="button" class="fz-btn" data-al-sguardar="' + esc(x.id || '') + '">Guardar sorteo</button> <button type="button" class="fz-btn sec" data-al-scerrarf>Cancelar</button></div>' + (x.estado === 'activo' ? '<p class="fz-sub w2">Está publicado: si cambia reglas o fechas, los boletos se recalculan para todos los clientes.</p>' : '') + '</div>'; };
+      var abierto = host.dataset.alSform;
+      return '<div class="fz-card"><h3>Sorteos de Publinexthn</h3><p class="fz-sub">Sublicuentas puede crear y editar los sorteos de Diana (quedan aprobados). Los que arma Diana llegan aquí para revisión.</p>' + (abierto === 'nuevo' ? formS() : '<button type="button" class="fz-btn" data-al-snuevo>Nuevo sorteo para Diana</button>') + '</div>' +
+      (datos.sorteos.length ? datos.sorteos.map(function (x) {
         return '<div class="fz-card"><h3>' + esc(x.titulo) + ' <span class="fz-pill' + (x.estado === 'borrador' ? '' : ' ok') + '">' + ES[x.estado] + '</span></h3><p class="fz-sub">' + fecha(x.fechaInicio) + ' – ' + fecha(x.fechaFin) + ' · Premio: ' + esc(x.premio.nombre) + ' · ' + x.totalBoletos + ' boletos de ' + x.participantes + ' clientes</p>' +
           '<div class="al-cond">' + esc(x.condiciones).replace(/\n/g, '<br>') + '</div>' +
           (x.ganador ? '<p class="fz-sub"><b>Ganador:</b> ' + esc(x.ganador.clienteCodigo) + ' ' + esc(x.ganador.clienteNombre) + ' · boleto ' + esc(x.ganador.codigo) + ' · huella ' + esc(String((x.auditoria || {}).huellaLista || '').slice(0, 16)) + '…</p>' : '') +
           (x.estado === 'borrador' ? '<div class="fz-form in"><label>Nota<input data-al-snota="' + esc(x.id) + '" placeholder="Obligatoria si pide cambios"></label><button type="button" class="fz-btn" data-al-saprobar="' + esc(x.id) + '">Aprobar condiciones</button><button type="button" class="fz-btn sec" data-al-scambios="' + esc(x.id) + '">Pedir cambios</button></div>' : '') +
+          (abierto === x.id ? formS(x) : '') +
+          (['borrador', 'rechazado', 'aprobado', 'activo'].includes(x.estado) && abierto !== x.id ? '<button type="button" class="fz-btn sec sm" data-al-seditar="' + esc(x.id) + '">Editar</button> ' : '') +
+          (x.estado === 'aprobado' ? '<button type="button" class="fz-btn sm" data-al-spub="' + esc(x.id) + '">Publicar</button> ' : '') +
+          (x.estado === 'activo' && hoyS > x.fechaFin ? '<button type="button" class="fz-btn sm" data-al-ssort="' + esc(x.id) + '">Realizar sorteo</button> ' : '') +
           (x.estado !== 'anulado' ? '<button type="button" class="fz-btn sec sm" data-al-sanular="' + esc(x.id) + '">Anular</button>' : '') + '</div>';
-      }).join('') : '<div class="fz-card fz-vacio">Diana aún no ha creado sorteos.</div>';
+      }).join('') : '<div class="fz-card fz-vacio">Aún no hay sorteos.</div>');
     }
     if (sub === 'clientes') {
       return '<div class="fz-card"><h3>Clientes de Publinexthn <small>' + datos.total + '</small></h3>' + (datos.clientes.length ? '<table class="pw-t"><thead><tr><th>Código</th><th>Nombre</th><th>WhatsApp</th><th>Estado</th></tr></thead><tbody>' + datos.clientes.map(function (c) {
         return '<tr><td><b>' + esc(c.codigo) + '</b></td><td>' + esc(c.nombre) + '</td><td>' + esc(c.telefono || '—') + '</td><td>' + (c.estado === 'activo' ? '<span class="fz-pill ok">Activo</span>' : '<span class="fz-pill">Inactivo</span>') + '</td></tr>';
       }).join('') + '</tbody></table>' : '<p class="fz-sub">Diana aún no tiene clientes.</p>') + '<p class="fz-sub">Solo consulta: los clientes los maneja Diana desde su portal.</p></div>';
     }
-    return '<div class="fz-card"><h3>Accesos abiertos de la alianza</h3>' + (datos.sesiones.length ? datos.sesiones.map(function (s) {
+    var est = datos.est || {};
+    var switchHtml = '<div class="fz-card"><h3>Estado de la alianza</h3>' + (est.pausada
+      ? '<p class="pw-aviso">En pausa: Diana no entra a Web, APK ni bot. Motivo: ' + esc((est.pausa || {}).motivo || '') + '</p><button type="button" class="fz-btn" data-al-reanudar>Reanudar acceso</button>'
+      : '<p class="fz-sub">Activa. Si algo falla en el lanzamiento, ponga la alianza en pausa: Diana deja de entrar y sus datos quedan intactos.</p><div class="fz-form in"><label>Motivo<input data-al-pmot placeholder="Ej.: revisión antes del lanzamiento"></label><button type="button" class="fz-btn sec" data-al-pausar>Poner en pausa</button></div>') + '</div>';
+    return switchHtml + '<div class="fz-card"><h3>Accesos abiertos de la alianza</h3>' + (datos.sesiones.length ? datos.sesiones.map(function (s) {
       return '<div class="pw-row al-fila"><span><b>' + esc(s.usuario) + '</b> · entró ' + fecha(s.creadaAt) + ' · vence ' + esc(new Date(s.venceAt).toLocaleString('es-HN', { timeZone: 'America/Tegucigalpa', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })) + '</span><button type="button" class="fz-btn sec" data-al-cerrar="' + esc(s.sid) + '">Cerrar acceso</button></div>';
     }).join('') : '<p class="fz-sub">Nadie de la alianza tiene sesión abierta.</p>') + '<p class="fz-sub">Para quitar el acceso para siempre, retire al usuario en Permisos.</p></div>' +
       '<div class="fz-card"><h3>Telegram de la alianza</h3>' + (datos.tg.length ? datos.tg.map(function (v) { return '<div class="pw-row al-fila"><span><b>' + esc(v.usuario) + '</b>' + (v.nombre ? ' · ' + esc(v.nombre) : '') + ' · desde ' + fecha(v.desde) + '</span><button type="button" class="fz-btn sec" data-al-tgx="' + esc(v.id) + '">Desconectar</button></div>'; }).join('') : '<p class="fz-sub">Diana aún no conecta Telegram.</p>') + '<p class="fz-sub">En el bot, Sublicuentas usa /alianza para atender pedidos y ver lo pendiente de pago.</p></div>';
@@ -174,6 +192,19 @@
     if (b.dataset.alQfijo) { if (!confirm('¿Quitar este costo fijo? Deja de cobrarse desde hoy; los cortes pasados no cambian.')) return; accion(b, function () { return api('quitar_fijo', { id: b.dataset.alQfijo }); }); return; }
     if (b.hasAttribute('data-al-cupos')) { accion(b, function () { return api('agregar_cupos_vacios', { periodoId: datos.cg.periodoId, plataforma: host.querySelector('[data-al-cplat]').value, cuentaRef: host.querySelector('[data-al-ccta]').value, cupos: host.querySelector('[data-al-ccup]').value, costoCupo: host.querySelector('[data-al-ccos]').value.replace(/[L,\s]/gi, '') }); }); return; }
     if (b.dataset.alQcargo) { accion(b, function () { return api('quitar_cargo', { id: b.dataset.alQcargo, periodoId: datos.cg.periodoId }); }); return; }
+    if (b.hasAttribute('data-al-snuevo')) { host.dataset.alSform = 'nuevo'; pintar(); return; }
+    if (b.dataset.alSeditar) { host.dataset.alSform = b.dataset.alSeditar; pintar(); return; }
+    if (b.hasAttribute('data-al-scerrarf')) { host.dataset.alSform = ''; pintar(); return; }
+    if (b.hasAttribute('data-al-sguardar')) {
+      var f2 = b.closest('[data-al-sform]'), v2 = function (k) { var el = f2.querySelector('[data-s="' + k + '"]'); return el.type === 'checkbox' ? el.checked : el.value; };
+      var idS = b.dataset.alSguardar || undefined;
+      accion(b, function () { return api('guardar_sorteo', { id: idS, titulo: v2('tit'), premio: { nombre: v2('pre'), descripcion: v2('pred') }, fechaInicio: v2('ini'), fechaFin: v2('fin'), descripcion: v2('des'), condiciones: v2('con'),
+        reglas: { compra: v2('com'), renovacion: v2('ren'), combo: v2('cmb'), boletosPorCobro: v2('bpc'), maxPorCliente: v2('max') }, montoMinimo: String(v2('min')).replace(/[L,\s]/gi, '') || undefined }).then(function () { host.dataset.alSform = ''; }); }); return;
+    }
+    if (b.dataset.alSpub) { accion(b, function () { return api('publicar_sorteo', { id: b.dataset.alSpub }); }); return; }
+    if (b.dataset.alSsort) { if (!confirm('¿Realizar el sorteo ahora? Se elige un boleto al azar y no se puede repetir.')) return; accion(b, function () { return api('realizar_sorteo', { id: b.dataset.alSsort }); }); return; }
+    if (b.hasAttribute('data-al-pausar')) { var pm = host.querySelector('[data-al-pmot]').value; if (!pm) { alert('Escriba el motivo.'); return; } if (!confirm('¿Poner la alianza en pausa? Diana deja de entrar de inmediato.')) return; accion(b, function () { return api('pausar_alianza', { motivo: pm }); }); return; }
+    if (b.hasAttribute('data-al-reanudar')) { accion(b, function () { return api('reanudar_alianza'); }); return; }
     if (b.dataset.alSaprobar || b.dataset.alScambios) {
       var sid = b.dataset.alSaprobar || b.dataset.alScambios, nota = (host.querySelector('[data-al-snota="' + sid + '"]') || {}).value || '';
       if (b.dataset.alScambios && !nota) { alert('Escriba qué debe corregir Diana.'); return; }
