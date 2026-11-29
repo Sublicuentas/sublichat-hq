@@ -1,0 +1,110 @@
+// R222 · Sublicuentas arma y edita sorteos de Diana + ETAPA J: pausa de la alianza y herramienta de usuario (datos ficticios).
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const admin = require("firebase-admin");
+
+// ---------- Firestore en memoria ----------
+function fakeDb() {
+  const store = new Map(); let auto = 0;
+  const docRef = (col, id) => ({
+    id,
+    async get() { const d = store.get(`${col}/${id}`); return { id, exists: !!d, data: () => (d ? structuredClone(d) : undefined) }; },
+    async set(data, opts) { const k = `${col}/${id}`; store.set(k, opts?.merge ? { ...(store.get(k) || {}), ...structuredClone(data) } : structuredClone(data)); },
+    async delete() { store.delete(`${col}/${id}`); },
+  });
+  const query = (col, filters = []) => ({
+    where(f, op, v) { return query(col, [...filters, [f, op, v]]); },
+    async get() {
+      let docs = [...store.entries()].filter(([k]) => k.startsWith(`${col}/`)).map(([k, d]) => ({ id: k.slice(col.length + 1), data: () => structuredClone(d), _d: d }));
+      for (const [f, op, v] of filters) docs = docs.filter((x) => (op === "==" ? x._d[f] === v : true));
+      return { docs, size: docs.length, forEach: (fn) => docs.forEach(fn) };
+    },
+  });
+  return {
+    store,
+    collection: (col) => ({ ...query(col), doc: (id) => docRef(col, id || `auto${++auto}`) }),
+    async runTransaction(fn) { return fn({ get: (r) => r.get(), set: (r, d, o) => r.set(d, o) }); },
+  };
+}
+
+const db = fakeDb();
+const SECRETO = "s".repeat(40);
+process.env.ALIANZA_SESSION_SECRET = SECRETO;
+delete process.env.TURNSTILE_SECRET_KEY;
+const hash = (clave) => { const salt = "salprueba"; return `pbkdf2$1000$${salt}$${crypto.pbkdf2Sync(clave, salt, 1000, 32, "sha256").toString("hex")}`; };
+process.env.AUTH_USERS_JSON = JSON.stringify({
+  naara: { uid: "asesor-naara", role: "asesor", passwordHash: hash("clave-sub-prueba") },
+  diana: { role: "alianza_publinexthn", passwordHash: hash("clave-diana-prueba") },
+});
+
+// Firebase simulado: solo acepta tokens «fb:<usuario>» (como el verifyIdToken real rechaza cualquier otro).
+const FB = { naara: { uid: "asesor-naara", usuario: "naara", role: "asesor" }, libni: { uid: "asesor-libni", usuario: "libni", role: "asesor" }, geisell: { uid: "admin-geisell", usuario: "geisell", role: "geisell_admin" }, raro: { uid: "x", usuario: "raro", role: "alianza_publinexthn" } };
+const customTokens = [];
+Object.defineProperty(admin, "apps", { get: () => [1], configurable: true });
+Object.defineProperty(admin, "app", { value: () => ({ firestore: () => db }), configurable: true, writable: true });
+Object.defineProperty(admin, "firestore", { value: () => db, configurable: true, writable: true });
+Object.defineProperty(admin, "auth", { value: () => ({
+  verifyIdToken: async (t) => { const u = String(t).startsWith("fb:") && FB[String(t).slice(3)]; if (!u) throw new Error("token inválido"); return u; },
+  createCustomToken: async (uid, claims) => { customTokens.push({ uid, claims }); return "fb:" + claims.usuario; },
+}), configurable: true, writable: true });
+
+const login = require("../api/login.js");
+const alianza = require("../api/alianza.js");
+const ALZ = require("../api/_alianza-sesion.js");
+const { default: comercial } = await import("../api/comercial.js");
+
+async function llamar(handler, { token, body, headers = {} }) {
+  let status = 200, out;
+  const res = { setHeader() {}, status(s) { status = s; return this; }, json(x) { out = x; return this; }, end() { return this; } };
+  await handler({ method: "POST", headers: { ...(token ? { authorization: "Bearer " + token } : {}), ...headers }, body }, res);
+  return { status, ...out };
+}
+const entrar = (usuario, clave) => llamar(login, { body: { usuario, clave } });
+const alz = (token, body) => llamar(alianza, { token, body });
+
+// Datos ficticios de Sublicuentas y de otra alianza que Diana NUNCA debe ver.
+await db.collection("clientes").doc("cli-sub-1").set({ nombre: "Cliente Sublicuentas Ficticio", telefono: "+50400000000" });
+await db.collection("alianza_clientes").doc("otra-1").set({ codigo: "OTR-0001", allianceId: "otra", nombre: "Cliente De Otra Alianza" });
+
+
+import { execFileSync } from "node:child_process";
+const H = (await import("node:crypto")).default;
+let tD;
+test("Sublicuentas crea un sorteo para Diana: queda aprobado, lo publica y lo edita aun publicado; Diana es avisada", async () => {
+  tD = (await entrar("diana", "clave-diana-prueba")).alianzaToken;
+  const COND = "Participan clientes de Publinexthn con cobros confirmados. Un boleto por cobro. Se avisa por WhatsApp.";
+  assert.equal((await alz("fb:naara", { accion: "guardar_sorteo", titulo: "x", condiciones: COND, premio: { nombre: "p" }, fechaInicio: "2026-12-01", fechaFin: "2026-12-20" })).status, 400, "debe decir la alianza");
+  const s = await alz("fb:naara", { accion: "guardar_sorteo", allianceId: "publinexthn", titulo: "Diciembre (prueba)", condiciones: COND, premio: { nombre: "1 mes de Netflix" }, fechaInicio: "2026-12-01", fechaFin: "2026-12-20" });
+  assert.equal(s.estado, "aprobado");
+  assert.equal((await alz("fb:naara", { accion: "publicar_sorteo", allianceId: "publinexthn", id: s.id })).estado, "activo");
+  const e = await alz("fb:naara", { accion: "guardar_sorteo", allianceId: "publinexthn", id: s.id, titulo: "Diciembre (prueba) v2", condiciones: COND, premio: { nombre: "2 meses de Netflix" }, fechaInicio: "2026-12-01", fechaFin: "2026-12-24" });
+  assert.equal(e.estado, "activo", "editado por Sublicuentas sigue publicado");
+  assert.equal((await alz(tD, { accion: "guardar_sorteo", id: s.id, titulo: "x", condiciones: COND, premio: { nombre: "y" }, fechaInicio: "2026-12-01", fechaFin: "2026-12-24" })).status, 409, "Diana no edita uno publicado");
+  const l = await alz(tD, { accion: "listar_sorteos" }); assert.equal(l.sorteos[0].titulo, "Diciembre (prueba) v2"); assert.equal(l.sorteos[0].premio.nombre, "2 meses de Netflix");
+  const av = [...db.store.values()].filter((a) => a.tipo === "sorteo_revision" && a.para === "alianza");
+  assert.equal(av.length, 2); assert.match(av[1].texto, /Sublicuentas editó/);
+  const aud = [...db.store.values()].filter((a) => a.accion === "guardar_sorteo").pop(); assert.equal(aud.antes.fechaFin, "2026-12-20", "la bitácora guarda cómo estaba");
+});
+
+test("pausa: Diana deja de entrar (login, sesión abierta) y vuelve al reanudar; solo Sublicuentas la controla", async () => {
+  assert.equal((await alz(tD, { accion: "pausar_alianza", motivo: "x" })).status, 403);
+  assert.equal((await alz("fb:naara", { accion: "pausar_alianza", allianceId: "publinexthn" })).status, 400, "exige motivo");
+  assert.equal((await alz("fb:naara", { accion: "pausar_alianza", allianceId: "publinexthn", motivo: "Revisión de lanzamiento" })).pausada, true);
+  const r = await alz(tD, { accion: "listar_clientes" }); assert.equal(r.status, 403); assert.match(r.error, /pausa/);
+  const l = await entrar("diana", "clave-diana-prueba"); assert.equal(l.status, 403); assert.equal(l.alianzaToken, undefined);
+  assert.equal((await alz("fb:naara", { accion: "reanudar_alianza", allianceId: "publinexthn" })).pausada, false);
+  assert.equal((await alz(tD, { accion: "listar_clientes" })).status, 200, "sus datos quedaron intactos");
+});
+
+test("herramienta de lanzamiento: genera secreto; la huella de clave que crea la acepta el login", async () => {
+  const out = execFileSync(process.execPath, [new URL("../scripts/alianza-lanzamiento.mjs", import.meta.url).pathname, "secreto"]).toString();
+  assert.match(out, /ALIANZA_SESSION_SECRET = [A-Za-z0-9_-]{40,}/);
+  const fuente = (await import("node:fs")).readFileSync(new URL("../scripts/alianza-lanzamiento.mjs", import.meta.url), "utf8");
+  assert.match(fuente, /pbkdf2Sync\(String\(c1\), salt, iter, 32, "sha256"\)/); assert.doesNotMatch(fuente, /console\.log\([^)]*c1/);
+  const salt = "ab12", hash = H.pbkdf2Sync("clave-larga-prueba", salt, 120000, 32, "sha256").toString("hex");
+  process.env.AUTH_USERS_JSON = JSON.stringify({ diana2: { role: "alianza_publinexthn", passwordHash: `pbkdf2$120000$${salt}$${hash}` } });
+  assert.ok((await entrar("diana2", "clave-larga-prueba")).alianzaToken);
+});
