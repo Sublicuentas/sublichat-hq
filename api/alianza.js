@@ -21,7 +21,7 @@ function getApp() {
   return admin.initializeApp({ credential: admin.credential.cert({ projectId, clientEmail, privateKey }) });
 }
 
-const C = { CLI: 'alianza_clientes', OPS: 'alianza_operaciones', AUD: 'alianza_auditoria', ALZ: 'alianzas', SES: ALZ.COL, COB: 'alianza_cobros', COR: 'alianza_cortes' };
+const C = { CLI: 'alianza_clientes', OPS: 'alianza_operaciones', AUD: 'alianza_auditoria', ALZ: 'alianzas', SES: ALZ.COL, COB: 'alianza_cobros', COR: 'alianza_cortes', PED: 'alianza_pedidos', COM: 'alianza_combos' };
 const txt = (v, n = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const idSeguro = (v) => /^[A-Za-z0-9_-]{1,80}$/.test(String(v || '')) ? String(v) : '';
 // Teléfono con código de país (Honduras y otros). Solo dígitos y un «+» inicial; vacío si no parece teléfono.
@@ -204,7 +204,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   const claveP = (p) => txt(p, 60).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const centavos = (v, campo) => { try { const c = M.aCentavos(v); if (c < 0) throw new Error(); return c; } catch (_) { const e = new Error(`${campo} no válido.`); e.publico = e.message; throw e; } };
   const fechaOk = (f) => { const s = txt(f, 10) || hoy; try { M.periodoCorte(s); } catch (_) { return null; } return s > hoy ? null : s; };
-  const vistaCobro = (id, d) => ({ id, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo || '', clienteNombre: d.clienteNombre || '', plataforma: d.plataforma, tipo: d.tipo || 'nueva', vence: d.vence || null, cuentaRef: d.cuentaRef || '',
+  const vistaCobro = (id, d) => ({ id, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo || '', clienteNombre: d.clienteNombre || '', plataforma: d.plataforma, tipo: d.tipo || 'nueva', vence: d.vence || null, canal: d.canal || '', comboId: d.comboId || null, cuentaRef: d.cuentaRef || '',
     precio: L(d.ingresoCentavos), costo: L(d.costoCentavos), costoVerificado: !!d.costoVerificado, cobrado: !!d.cobroConfirmado, fechaCobro: d.fechaCobro || null, periodoId: d.periodoId || null, corteId: d.corteId || null });
   const leerCobros = async (allianceId) => (await db.collection(C.COB).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId);
   const calcular = async (allianceId, periodoId) => {
@@ -237,7 +237,11 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     if (!operationId || operationId.length < 8) return no(400, 'Falta operationId.');
     const cli = await leerPropio(db, C.CLI, b.clienteId, actor);
     if (!cli) return no(404, 'Cliente no existe.');
-    const plataforma = txt(b.plataforma, 60); if (!claveP(plataforma)) return no(400, 'Escriba la plataforma.');
+    let combo = null;
+    if (b.comboId) { const cd = await leerPropio(db, C.COM, b.comboId, actor); if (!cd || cd.data.archivado) return no(404, 'Combo no existe.'); combo = { id: cd.id, ...cd.data }; }
+    const plataforma = combo ? combo.nombre : txt(b.plataforma, 60); if (!claveP(plataforma)) return no(400, 'Escriba la plataforma.');
+    const CANALES = ['whatsapp', 'facebook', 'instagram', 'tiktok', 'referido', 'otro'];
+    const canal = CANALES.includes(b.canal) ? b.canal : null;
     let precio; try { precio = centavos(b.precio, 'Precio'); } catch (e) { return no(400, e.publico); }
     if (!(precio > 0)) return no(400, 'Escriba el precio.');
     const cobrado = b.cobrado !== false;
@@ -250,10 +254,12 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const alzRef = db.collection(C.ALZ).doc(actor.allianceId);
     const r = await db.runTransaction(async (tx) => {
       const op = await tx.get(opRef); if (op.exists) return { duplicado: true, ...(op.data() || {}) };
-      const alz = await tx.get(alzRef); const cst = ((((alz.exists && alz.data()) || {}).costos) || {})[claveP(plataforma)];
+      const alz = await tx.get(alzRef); const tabla = (((alz.exists && alz.data()) || {}).costos) || {};
+      // Combo: costo = suma de los costos de sus servicios; solo «verificado» si todos tienen costo.
+      const cst = combo ? (combo.items.every((p) => tabla[claveP(p)]) ? { costoCentavos: combo.items.reduce((a2, p) => a2 + tabla[claveP(p)].costoCentavos, 0) } : null) : tabla[claveP(plataforma)];
       const ref = db.collection(C.COB).doc();
-      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
-        costoCentavos: cst ? cst.costoCentavos : null, costoVerificado: !!cst, costoOrigen: cst ? 'tabla' : 'pendiente', cobroConfirmado: cobrado, fechaCobro: fecha, periodoId: fecha ? M.periodoCorte(fecha).id : null,
+      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, canal, comboId: combo ? combo.id : null, cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
+        costoCentavos: cst ? cst.costoCentavos : null, costoVerificado: !!cst, costoOrigen: cst ? (combo ? 'combo' : 'tabla') : 'pendiente', cobroConfirmado: cobrado, fechaCobro: fecha, periodoId: fecha ? M.periodoCorte(fecha).id : null,
         corteId: null, creadoAt: ahora, creadoPor: actor.usuario };
       tx.set(ref, datos); tx.set(opRef, { cobroId: ref.id, accion: 'registrar_cobro', at: ahora });
       auditar(tx, db, actor, { accion: 'registrar_cobro', objetivo: `${C.COB}/${ref.id}`, antes: null, despues: datos, operationId }, ahora);
@@ -454,6 +460,146 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       auditar(tx, db, actor, { accion: 'guardar_negocio', objetivo: `${C.ALZ}/${actor.allianceId}`, antes, despues: perfil }, ahora);
     });
     return ok({ perfil });
+  }
+
+
+  // ================================================================ R216 · ETAPA D completa — pedidos/entregas, combos, analítica, reportes
+  const ESTADOS_PEDIDO = ['SOLICITADO', 'EN_PROCESO', 'ENTREGADO', 'INCIDENCIA', 'RESUELTO', 'RECHAZADO'];
+  const vistaPedido = (id, d) => ({ id, codigo: d.codigo, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo, clienteNombre: d.clienteNombre, plataforma: d.plataforma, tipo: d.tipo, nota: d.nota || '',
+    estado: d.estado, cuentaRef: d.cuentaRef || '', respuesta: d.respuesta || '', incidencia: d.incidencia || '', creadoAt: d.creadoAt, actualizadoAt: d.actualizadoAt || d.creadoAt, historial: d.historial || [] });
+
+  if (accion === 'crear_pedido') { // Diana pide a Sublicuentas una cuenta/perfil para su cliente
+    const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
+    const operationId = idSeguro(b.operationId); if (!operationId || operationId.length < 8) return no(400, 'Falta operationId.');
+    const cli = await leerPropio(db, C.CLI, b.clienteId, actor); if (!cli) return no(404, 'Cliente no existe.');
+    const plataforma = txt(b.plataforma, 60); if (!claveP(plataforma)) return no(400, 'Escriba el servicio.');
+    const opRef = db.collection(C.OPS).doc(`${actor.allianceId}_${operationId}`), alzRef = db.collection(C.ALZ).doc(actor.allianceId);
+    const r = await db.runTransaction(async (tx) => {
+      const op = await tx.get(opRef); if (op.exists) return { duplicado: true, ...(op.data() || {}) };
+      const alz = await tx.get(alzRef); const n = Number(((alz.exists && alz.data()) || {}).contadorPedidos || 0) + 1;
+      const ref = db.collection(C.PED).doc(); const codigo = `PED-${String(n).padStart(4, '0')}`;
+      const datos = { allianceId: actor.allianceId, codigo, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo: b.tipo === 'renovacion' ? 'renovacion' : 'nueva',
+        nota: txt(b.nota, 300), estado: 'SOLICITADO', creadoAt: ahora, creadoPor: actor.usuario, historial: [{ estado: 'SOLICITADO', at: ahora, por: actor.usuario }] };
+      tx.set(ref, datos); tx.set(alzRef, { contadorPedidos: n }, { merge: true }); tx.set(opRef, { pedidoId: ref.id, codigo, accion: 'crear_pedido', at: ahora });
+      auditar(tx, db, actor, { accion: 'crear_pedido', objetivo: `${C.PED}/${ref.id}`, despues: datos, operationId }, ahora);
+      return { duplicado: false, pedidoId: ref.id, codigo };
+    });
+    return ok(r);
+  }
+
+  if (accion === 'listar_pedidos') {
+    const allianceId = alianzaDe(); if (!allianceId) return no(400, 'Falta alianza.');
+    let xs = (await db.collection(C.PED).where('allianceId', '==', allianceId).get()).docs.map((d) => vistaPedido(d.id, d.data() || {}));
+    if (b.estado) xs = xs.filter((x) => x.estado === txt(b.estado, 20));
+    xs.sort((a, c) => String(c.actualizadoAt).localeCompare(String(a.actualizadoAt)));
+    const conteo = {}; for (const e of ESTADOS_PEDIDO) conteo[e] = 0; for (const x of xs) conteo[x.estado] = (conteo[x.estado] || 0) + 1;
+    return ok({ pedidos: xs, conteo });
+  }
+
+  if (accion === 'actualizar_pedido' || accion === 'reportar_incidencia') {
+    const doc = await leerPropio(db, C.PED, b.id, actor); if (!doc) return no(404, 'No existe.');
+    const d = doc.data; let cambio;
+    if (accion === 'reportar_incidencia') { // Diana: algo falló con lo entregado
+      const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
+      if (!['ENTREGADO', 'RESUELTO'].includes(d.estado)) return no(409, 'Solo se reporta una incidencia de un pedido entregado.');
+      const detalle = txt(b.detalle, 300); if (!detalle) return no(400, 'Explique qué pasó.');
+      cambio = { estado: 'INCIDENCIA', incidencia: detalle };
+    } else { // Sublicuentas atiende el pedido (sin claves: la cuenta va como referencia; la ficha sale por el motor de fichas)
+      const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+      const estado = txt(b.estado, 20);
+      const PASOS = { SOLICITADO: ['EN_PROCESO', 'ENTREGADO', 'RECHAZADO'], EN_PROCESO: ['ENTREGADO', 'RECHAZADO'], INCIDENCIA: ['EN_PROCESO', 'RESUELTO'], ENTREGADO: [], RESUELTO: [], RECHAZADO: [] };
+      if (!(PASOS[d.estado] || []).includes(estado)) return no(409, `No se puede pasar de ${d.estado} a ${estado || '—'}.`);
+      const cuentaRef = txt(b.cuentaRef, 120), respuesta = txt(b.respuesta, 300);
+      if (estado === 'ENTREGADO' && !cuentaRef) return no(400, 'Indique la cuenta entregada (referencia, sin claves).');
+      if (estado === 'RECHAZADO' && !respuesta) return no(400, 'Explique por qué se rechaza.');
+      if (/contrase|clave|password|pin\b/i.test(cuentaRef)) return no(400, 'No escriba claves aquí: la ficha las entrega de forma segura.');
+      cambio = { estado, ...(cuentaRef ? { cuentaRef } : {}), ...(respuesta ? { respuesta } : {}) };
+    }
+    await db.runTransaction(async (tx) => {
+      tx.set(doc.ref, { ...cambio, actualizadoAt: ahora, historial: [...(d.historial || []), { estado: cambio.estado, at: ahora, por: actor.usuario }] }, { merge: true });
+      auditar(tx, db, actor, { allianceId: d.allianceId, accion, objetivo: `${C.PED}/${doc.id}`, antes: { estado: d.estado }, despues: cambio }, ahora);
+    });
+    return ok({ id: doc.id, estado: cambio.estado });
+  }
+
+  const costosTabla = async (allianceId) => { const sn = await db.collection(C.ALZ).doc(allianceId).get(); return ((sn.exists && sn.data()) || {}).costos || {}; };
+  const evaluarCombo = (d, tabla) => {
+    const items = (d.items || []).map((p) => { const c = tabla[claveP(p)]; return { plataforma: p, costoCentavos: c ? c.costoCentavos : null }; });
+    const completo = items.length > 0 && items.every((i) => i.costoCentavos != null);
+    const costo = completo ? items.reduce((a, i) => a + i.costoCentavos, 0) : null;
+    const r = completo ? M.repartir(d.precioCentavos - costo) : null;
+    return { items: items.map((i) => ({ plataforma: i.plataforma, costo: L(i.costoCentavos) })), costoValidado: completo, costoCentavos: costo, costo: L(costo), ganancia: completo ? L(d.precioCentavos - costo) : null, parteDiana: r ? L(r.dianaCentavos) : null, parteSublicuentas: r ? L(r.sublicuentasCentavos) : null };
+  };
+
+  if (accion === 'listar_combos') {
+    const allianceId = alianzaDe(); if (!allianceId) return no(400, 'Falta alianza.');
+    const tabla = await costosTabla(allianceId);
+    const combos = (await db.collection(C.COM).where('allianceId', '==', allianceId).get()).docs.map((x) => ({ id: x.id, ...(x.data() || {}) }))
+      .filter((c) => !c.archivado || b.todos === true).map((c) => ({ id: c.id, nombre: c.nombre, precio: L(c.precioCentavos), campana: c.campana || '', hasta: c.hasta || null, archivado: !!c.archivado, ...evaluarCombo(c, tabla) }))
+      .sort((a, c) => String(a.nombre).localeCompare(String(c.nombre)));
+    return ok({ combos });
+  }
+
+  if (accion === 'guardar_combo' || accion === 'archivar_combo') {
+    const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
+    if (accion === 'archivar_combo') {
+      const doc = await leerPropio(db, C.COM, b.id, actor); if (!doc) return no(404, 'No existe.');
+      await db.runTransaction(async (tx) => { tx.set(doc.ref, { archivado: true, actualizadoAt: ahora }, { merge: true }); auditar(tx, db, actor, { accion, objetivo: `${C.COM}/${doc.id}` }, ahora); });
+      return ok({ id: doc.id });
+    }
+    const nombre = txt(b.nombre, 60); if (!nombre) return no(400, 'Escriba el nombre del combo.');
+    const items = [...new Set((Array.isArray(b.items) ? b.items : []).map((p) => txt(p, 60)).filter((p) => claveP(p)))].slice(0, 8);
+    if (items.length < 2) return no(400, 'Un combo lleva al menos 2 servicios.');
+    let precio; try { precio = centavos(b.precio, 'Precio'); } catch (e) { return no(400, e.publico); }
+    if (!(precio > 0)) return no(400, 'Escriba el precio.');
+    const hasta = b.hasta ? txt(b.hasta, 10) : null; if (hasta) { try { M.periodoCorte(hasta); } catch (_) { return no(400, 'Fecha no válida.'); } }
+    const datos = { allianceId: actor.allianceId, nombre, items, precioCentavos: precio, campana: txt(b.campana, 60), hasta, archivado: false, actualizadoAt: ahora };
+    let ref, antes = null;
+    if (b.id) { const doc = await leerPropio(db, C.COM, b.id, actor); if (!doc) return no(404, 'No existe.'); ref = doc.ref; antes = doc.data; } else ref = db.collection(C.COM).doc();
+    await db.runTransaction(async (tx) => { tx.set(ref, antes ? datos : { ...datos, creadoAt: ahora }, { merge: true }); auditar(tx, db, actor, { accion, objetivo: `${C.COM}/${ref.id}`, antes, despues: datos }, ahora); });
+    return ok({ id: ref.id, ...evaluarCombo(datos, await costosTabla(actor.allianceId)) });
+  }
+
+  if (accion === 'analitica') { // tendencias por mes, canales, ticket, nuevas vs renovaciones y comparación de períodos
+    const allianceId = alianzaDe(); if (!allianceId) return no(400, 'Falta alianza.');
+    const cob = (await leerCobros(allianceId)).filter((x) => !x.anulado && x.cobroConfirmado && x.fechaCobro);
+    const meses = []; { const [y, m] = hoy.split('-').map(Number); for (let i = 5; i >= 0; i--) { const d = new Date(Date.UTC(y, m - 1 - i, 1)); meses.push(d.toISOString().slice(0, 7)); } }
+    const agregar = (xs) => { let c = 0, g = 0, n = 0, r = 0; for (const x of xs) { c += x.ingresoCentavos; if (x.costoCentavos != null && x.costoVerificado) g += M.repartir(x.ingresoCentavos - x.costoCentavos).dianaCentavos; if (x.tipo === 'renovacion') r++; else n++; } return { cobradoC: c, gananciaC: g, nuevas: n, renovaciones: r, cobros: xs.length, ticketC: xs.length ? Math.round(c / xs.length) : 0 }; };
+    const fmt = (a) => ({ cobrado: L(a.cobradoC), ganancia: L(a.gananciaC), nuevas: a.nuevas, renovaciones: a.renovaciones, cobros: a.cobros, ticket: L(a.ticketC), cobradoNum: a.cobradoC / 100, gananciaNum: a.gananciaC / 100 });
+    const porMes = meses.map((mm) => ({ mes: mm, ...fmt(agregar(cob.filter((x) => x.fechaCobro.startsWith(mm)))) }));
+    const mesAct = hoy.slice(0, 7), diaHoy = +hoy.slice(8, 10), mesAnt = meses[4];
+    // Comparación justa: mes actual hasta hoy contra el mismo tramo del mes anterior.
+    const act = agregar(cob.filter((x) => x.fechaCobro.startsWith(mesAct))), ant = agregar(cob.filter((x) => x.fechaCobro.startsWith(mesAnt) && +x.fechaCobro.slice(8, 10) <= diaHoy));
+    const varPct = (a, z) => (z ? Math.round(((a - z) / z) * 1000) / 10 : null);
+    const canales = {}; for (const x of cob.filter((y) => y.fechaCobro.startsWith(mesAct))) { const k = x.canal || 'sin dato'; canales[k] = canales[k] || []; canales[k].push(x); }
+    return ok({ porMes, comparacion: { actual: fmt(act), anterior: fmt(ant), hastaDia: diaHoy, variacionCobrado: varPct(act.cobradoC, ant.cobradoC), variacionGanancia: varPct(act.gananciaC, ant.gananciaC) },
+      canales: Object.entries(canales).map(([k, xs]) => ({ canal: k, ...fmt(agregar(xs)) })).sort((a, c) => c.cobradoNum - a.cobradoNum) });
+  }
+
+  if (accion === 'reporte') { // filas listas para Excel/PDF; el navegador solo las da formato
+    const allianceId = alianzaDe(); if (!allianceId) return no(400, 'Falta alianza.');
+    const tipo = txt(b.tipo, 20), desde = txt(b.desde, 10) || '0000-00-00', hasta = txt(b.hasta, 10) || '9999-99-99';
+    const plat = b.plataforma ? claveP(b.plataforma) : '', cliId = b.clienteId ? idSeguro(b.clienteId) : '';
+    if (tipo === 'cobros' || tipo === 'costos') {
+      const xs = (await leerCobros(allianceId)).filter((x) => !x.anulado && x.cobroConfirmado && x.fechaCobro >= desde && x.fechaCobro <= hasta && (!plat || claveP(x.plataforma) === plat) && (!cliId || x.clienteId === cliId))
+        .sort((a, c) => a.fechaCobro.localeCompare(c.fechaCobro));
+      const filas = xs.map((x) => { const ok2 = x.costoCentavos != null && x.costoVerificado; const r = ok2 ? M.repartir(x.ingresoCentavos - x.costoCentavos) : null;
+        return { fecha: x.fechaCobro, cliente: `${x.clienteCodigo} ${x.clienteNombre}`, servicio: x.plataforma, tipo: x.tipo === 'renovacion' ? 'Renovación' : 'Nueva', canal: x.canal || '', vence: x.vence || '', precio: x.ingresoCentavos / 100,
+          costo: ok2 ? x.costoCentavos / 100 : null, ganancia: ok2 ? (x.ingresoCentavos - x.costoCentavos) / 100 : null, diana: r ? r.dianaCentavos / 100 : null, sublicuentas: r ? r.sublicuentasCentavos / 100 : null, corte: x.periodoId || '', cerrado: x.corteId ? 'Sí' : 'No' }; });
+      const sum = (k) => Math.round(filas.reduce((a, f) => a + (f[k] || 0) * 100, 0)) / 100;
+      return ok({ tipo, filas, totales: { precio: sum('precio'), costo: sum('costo'), ganancia: sum('ganancia'), diana: sum('diana'), sublicuentas: sum('sublicuentas'), sinCosto: filas.filter((f) => f.costo == null).length } });
+    }
+    if (tipo === 'cortes') {
+      const xs = (await db.collection(C.COR).where('allianceId', '==', allianceId).get()).docs.map((d) => d.data() || {}).filter((x) => x.allianceId === allianceId && x.periodoId >= desde.slice(0, 7) && x.periodoId.slice(0, 7) <= hasta.slice(0, 7));
+      return ok({ tipo, filas: xs.sort((a, c) => a.periodoId.localeCompare(c.periodoId)).map((x) => { const t = (x.instantanea || {}).totales || {}; return { corte: x.periodoId, cerrado: M.hoyHN(new Date(x.cerradoAt)), cobrado: (t.ingresosCentavos || 0) / 100, costo: (t.costosCentavos || 0) / 100, ganancia: (t.utilidadCentavos || 0) / 100, diana: (t.dianaCentavos || 0) / 100, sublicuentas: (t.sublicuentasCentavos || 0) / 100, aPagar: (x.aPagarCentavos || 0) / 100, avisado: (x.pagosReportados || []).reduce((a, p) => a + p.montoCentavos, 0) / 100, huella: String((x.instantanea || {}).huella || '').slice(0, 12) }; }) });
+    }
+    if (tipo === 'clientes') {
+      const cl = (await db.collection(C.CLI).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((c) => c.allianceId === allianceId);
+      const cob = (await leerCobros(allianceId)).filter((x) => !x.anulado && x.cobroConfirmado);
+      return ok({ tipo, filas: cl.sort((a, c) => String(a.codigo).localeCompare(String(c.codigo))).map((c) => { const xs = cob.filter((x) => x.clienteId === c.id); const venc = xs.map((x) => x.vence).filter(Boolean).sort();
+        return { codigo: c.codigo, nombre: c.nombre, estado: c.estado === 'inactivo' ? 'Inactivo' : 'Activo', compras: xs.length, total: xs.reduce((a, x) => a + x.ingresoCentavos, 0) / 100, ultimoCobro: xs.map((x) => x.fechaCobro).sort().pop() || '', proximoVence: venc.filter((v) => v >= hoy)[0] || '' }; }) });
+    }
+    return no(400, 'Reporte desconocido.');
   }
 
   return no(400, 'Acción desconocida.');
