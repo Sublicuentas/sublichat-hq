@@ -127,11 +127,12 @@ test("Diana no puede usar acciones de Sublicuentas; nunca se borra un cliente", 
   assert.equal(r.status, 400);
 });
 
-test("Sublicuentas ve TODO de las alianzas pero no modifica; Relojes y Geisell no entran", async () => {
+test("Sublicuentas ve TODO de las alianzas; no edita sus clientes; Relojes y Geisell no entran", async () => {
   const t = await alz("fb:naara", { accion: "listar_clientes" });
   assert.equal(t.status, 200); assert.equal(t.total, 3);
   assert.equal((await alz("fb:naara", { accion: "ver_cliente", id: "otra-1" })).status, 200);
-  assert.equal((await alz("fb:naara", { accion: "crear_cliente", nombre: "x", operationId: "op-sub-0001" })).status, 403);
+  assert.equal((await alz("fb:naara", { accion: "crear_cliente", nombre: "x", operationId: "op-sub-0001" })).status, 400, "Sublicuentas debe decir para qué alianza");
+  assert.equal((await alz("fb:naara", { accion: "actualizar_cliente", id: "otra-1", cambios: { nombre: "x" }, operationId: "op-sub-0002" })).status, 403, "editar clientes sigue siendo de Diana");
   assert.equal((await alz("fb:libni", { accion: "listar_clientes" })).status, 403);
   assert.equal((await alz("fb:geisell", { accion: "listar_clientes" })).status, 403);
   assert.equal((await alz("fb:raro", { accion: "listar_clientes" })).status, 403, "token de Firebase con rol de alianza: rechazado");

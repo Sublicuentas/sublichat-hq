@@ -86,7 +86,9 @@ test("cobro sin costo bloquea el cierre; Sublicuentas lo edita con motivo; pendi
   assert.equal((await sub({ accion: "editar_costo", cobroId: cobroMax, costo: "60", motivo: "Costo de la cuenta Max de noviembre" })).costo, "L60.00");
   const v = await diana({ accion: "ver_corte", periodoId: "2026-11-A" });
   assert.equal(v.resumen.incluidos, 2); assert.equal(v.resumen.aPagar, "L192.50"); // 112.50 + (60 + 20)
-  assert.equal((await sub({ accion: "registrar_cobro", clienteId: juan, plataforma: "Netflix", precio: "1", operationId: "op-c-sub01" })).status, 403);
+  const sv = await sub({ accion: "registrar_cobro", clienteId: juan, plataforma: "Netflix", precio: "150", operationId: "op-c-sub01" });
+  assert.equal(sv.status, 200); // R217 · Sublicuentas vende por Diana: queda pendiente de pago, no entra al corte
+  assert.equal((await diana({ accion: "ver_corte", periodoId: "2026-11-A" })).resumen.aPagar, "L192.50");
 });
 
 test("no se cierra antes de su fecha; fecha futura rechazada", async () => {
