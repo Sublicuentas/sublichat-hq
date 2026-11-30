@@ -116,7 +116,7 @@
         </div>
         ${p.sinCosto ? `<p class="az-aviso" style="margin-top:12px">${p.sinCosto} cobro(s) sin costo todavía: no entran en la ganancia hasta que Sublicuentas ponga el costo.</p>` : ''}
         <div class="az-grid az-g3" style="margin-top:12px">
-          <div class="az-card"><h2>Corte actual <small>${esc(corteNombre((() => { const [yy, mm, dd] = hoyHN().split('-'); return `${yy}-${mm}-${+dd <= 15 ? 'A' : 'B'}`; })()))}</small></h2>
+          <div class="az-card"><h2>Corte actual <small>${esc(corteNombre(c.periodoId || (() => { const [yy, mm, dd] = hoyHN().split('-'); return `${yy}-${mm}-${+dd <= 15 ? 'A' : 'B'}`; })()))}${c.inicioAlianza && hoyHN() < c.inicioAlianza ? ' · empieza el ' + esc(fecha(c.inicioAlianza)) : ''}</small></h2>
             ${c.estado === 'ABIERTO' ? `
               <div class="az-fila"><span>Cobrado</span><b>${esc(r.ingresos)}</b></div>
               <div class="az-fila"><span>Costo de cuentas</span><b>${esc(r.costos)}</b></div>
@@ -225,7 +225,7 @@
         ${r.conPerdida ? '<p class="az-aviso" style="margin:10px 0 0">El corte sale con pérdida: Sublicuentas debe revisarlo antes del cierre.</p>' : ''}
         ${actualCorte ? `<p class="az-nota">Se cierra el ${id.endsWith('A') ? '15' : 'último día del mes'}.</p>` : `<button class="az-btn az-btn-rojo" type="button" data-cerrar-corte="${esc(id)}" style="margin-top:12px">Cerrar corte</button>`}
       </div>`; };
-      const actualId = (() => { const dd = d <= 15 ? 'A' : 'B'; return `${y}-${String(m).padStart(2, '0')}-${dd}`; })();
+      const actualId = c.periodoId || (() => { const dd = d <= 15 ? 'A' : 'B'; return `${y}-${String(m).padStart(2, '0')}-${dd}`; })(); // R228 · antes del inicio, el primer corte (1–15 dic)
       $('azVista').innerHTML = `<div class="az-grid az-g2">${porCerrar.map(([id, v]) => bloque(id, v, false)).join('')}${c.estado === 'ABIERTO' ? bloque(actualId, c, !c.sePuedeCerrar) : ''}</div>
         <div class="az-card az-scroll" style="margin-top:12px"><h2>Cortes cerrados</h2>
           ${l.cortes.length ? `<table class="az-tabla"><thead><tr><th>Corte</th><th>Cerrado</th><th class="num">A pagar</th><th class="num">Pagos avisados</th><th></th></tr></thead><tbody>${l.cortes.map((x) => `<tr><td>${esc(corteNombre(x.periodoId))}</td><td>${fecha(x.cerradoAt)}</td><td class="num"><b>${esc(x.aPagar)}</b></td><td class="num">${esc(x.reportado)}</td><td class="num"><button class="az-btn az-btn-chico" type="button" data-pagar="${esc(x.periodoId)}" data-monto="${esc(String(x.aPagar).replace(/[L,]/g, ''))}">Avisar pago</button></td></tr>`).join('')}</tbody></table>` : '<div class="az-vacio">Aún no ha cerrado cortes.</div>'}

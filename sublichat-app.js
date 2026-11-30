@@ -3622,11 +3622,14 @@ function pagoOpVendedores(){
   const equipo=[],socios=[];lista.forEach(n=>{(tipo[pagoOpClave(n)]==="socio"?socios:equipo).push(n);});
   return {equipo,socios};
 }
-async function pedirPagoOperacion({tipo="renovacion",cliente="",rows=[],permitirAjuste=false,permitirSocio=false}={}){
+// R228 · Socias de una alianza (Diana · Publinexthn): sus ventas y renovaciones quedan SIEMPRE «Pago pendiente» a cargo de ella.
+const PAGO_OP_SOCIAS_PENDIENTE=new Set(["diana"]);
+async function pedirPagoOperacion({tipo="renovacion",cliente="",rows=[],permitirAjuste=false,permitirSocio=false,vendedor=""}={}){
   let metodos=[];
   try{metodos=await pagoOpMetodos();}catch(e){alert("⚠️ "+(e.message||"Sin métodos de pago"));return null;}
   return new Promise(resolve=>{
     const st={modo:"pago",filas:{},bancoId:"",responsable:"cliente",vendedor:"",motivo:"",socios:null,socioSel:"",socioError:"",dividido:false,partes:[{bancoId:"",monto:""},{bancoId:"",monto:""}]};
+    if(PAGO_OP_SOCIAS_PENDIENTE.has(pagoOpClave(vendedor))){st.modo="pendiente";st.responsable="vendedor";st.vendedor=String(vendedor).trim();st.socioAuto=true;} // R228
     const cargarSocios=async()=>{st.socios=null;st.socioError="";pintar();try{st.socios=await pagoOpSociosSinFicha();}catch(e){st.socios=[];st.socioError=e.message||"Sin conexión";}if(back.isConnected)pintar();};
     const socioHtml=()=>{
       if(st.socios===null)return `<p style="color:#64748b;font-size:13px;margin:12px 0">Buscando compras de socios…</p>`;
@@ -3656,7 +3659,7 @@ async function pedirPagoOperacion({tipo="renovacion",cliente="",rows=[],permitir
     function pintar(){
       const suma=totales(),ajuste=st.modo==="ajuste",socio=st.modo==="socio",pend=st.modo==="pendiente";
       box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">${tipo==="compra"?"💵 Pago de la compra":"💵 Renovar"} · ${pagoOpEsc(cliente)}</b><button data-x style="border:0;background:#f1f5f9;border-radius:999px;width:32px;height:32px;cursor:pointer">✕</button></div>
-      <div style="display:grid;grid-template-columns:repeat(${1+1+(permitirAjuste?1:0)+(permitirSocio?1:0)},minmax(0,1fr));gap:6px;margin:12px 0"><button data-modo="pago" style="${btn(st.modo==="pago")}">💵 Con pago</button><button data-modo="pendiente" style="${btn(pend)}">🕒 Pago pendiente</button>${permitirAjuste?`<button data-modo="ajuste" style="${btn(ajuste)}">🛠 Ajuste sin pago</button>`:""}${permitirSocio?`<button data-modo="socio" style="${btn(socio)}">🤝 Ya pagó por Socios</button>`:""}</div>
+      <div style="display:grid;grid-template-columns:repeat(${1+1+(permitirAjuste?1:0)+(permitirSocio?1:0)},minmax(0,1fr));gap:6px;margin:12px 0"><button data-modo="pago" style="${btn(st.modo==="pago")}">💵 Con pago</button><button data-modo="pendiente" style="${btn(pend)}">🕒 Pago pendiente</button>${permitirAjuste?`<button data-modo="ajuste" style="${btn(ajuste)}">🛠 Ajuste sin pago</button>`:""}${permitirSocio?`<button data-modo="socio" style="${btn(socio)}">🤝 Ya pagó por Socios</button>`:""}</div>${st.socioAuto&&pend?`<p style="margin:8px 0 0;font-size:12.5px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 10px">🤝 ${pagoOpEsc(st.vendedor)} es socia de la alianza: la venta queda <b>pendiente de pago a su cargo</b>.</p>`:""}
       ${socio?socioHtml():ajuste?`<label style="display:block;font-size:13px;font-weight:700;margin-top:8px">Motivo (garantía, cortesía, corrección…)<input data-motivo style="${inp}" value="${pagoOpEsc(st.motivo)}" maxlength="200"></label><p style="color:#64748b;font-size:12.5px">Mueve la fecha sin registrar ingreso. Queda auditado.</p>`:`
       ${rows.map(fieldHtml).join("")}
       <div data-banco-box ${suma.recibido>0?"":"hidden"}><p style="font-size:13px;font-weight:700;margin:10px 0 6px">¿Dónde entró el dinero?</p>${st.dividido?pagoOpPartesHtml(st,metodos,suma.recibido,inp):`<div style="display:flex;flex-wrap:wrap;gap:6px">${metodos.map(m=>`<button data-banco="${pagoOpEsc(m.id)}" style="${btn(st.bancoId===m.id)}">${pagoOpEsc(m.nombre)}</button>`).join("")}</div>`}<button data-dividir style="display:block;margin-top:8px;border:0;background:none;color:#1d4ed8;font-weight:700;font-size:13px;cursor:pointer;padding:4px 0">${st.dividido?"← Un solo banco":"＋ Pagó en 2 bancos o métodos"}</button></div>
@@ -3769,7 +3772,7 @@ async function renovarServicio(dias, fechaExacta, duracion=null){
   if(aRenovar.length>1&&!fechaExacta) return renovarLoteWeb(g,aRenovar,duracion||{unidad:"dias",cantidad:Number(dias)||31},descRenov);
   let pagoOp=null; // R106: Sublicuentas/Relojes registran el pago real (o ajuste sin pago con motivo)
   if(pagoOpHabilitado()){
-    pagoOp=await pedirPagoOperacion({tipo:"renovacion",cliente:g.nombre,rows:[{key:"renovacion",label:`${nombres} · ${descRenov}`}],permitirAjuste:true});
+    pagoOp=await pedirPagoOperacion({tipo:"renovacion",cliente:g.nombre,rows:[{key:"renovacion",label:`${nombres} · ${descRenov}`}],permitirAjuste:true,vendedor:(aRenovar[0]&&aRenovar[0].vendedor)||g.vendedor||""});
     if(!pagoOp)return;
   }
   if(!pagoOp&&!confirm(`¿Confirmás renovar ${descRenov}?\n\nCliente: ${g.nombre}\nServicio(s): ${nombres}\n\nEsto cambia la fecha en la base de datos.`)) return;
@@ -3855,7 +3858,7 @@ async function renovarLoteWeb(g,aRenovar,duracion,descRenov){
   const detalle=vista.lineas.map(x=>`${x.plataforma}: ${x.fechaAnterior||"sin fecha"} → ${x.fechaNueva}${x.periodos>1?` (${x.periodos} periodos)`:""}`);
   let pagoOp=null;
   if(pagoOpHabilitado()){
-    pagoOp=await pedirPagoOperacion({tipo:"renovacion",cliente:g.nombre,rows:vista.lineas.map((x,i)=>({key:`s${i}`,label:`${x.plataforma} · vence ${x.fechaAnterior||"—"} → nuevo ${x.fechaNueva}`})),permitirAjuste:true});
+    pagoOp=await pedirPagoOperacion({tipo:"renovacion",cliente:g.nombre,rows:vista.lineas.map((x,i)=>({key:`s${i}`,label:`${x.plataforma} · vence ${x.fechaAnterior||"—"} → nuevo ${x.fechaNueva}`})),permitirAjuste:true,vendedor:(aRenovar[0]&&aRenovar[0].vendedor)||g.vendedor||""});
     if(!pagoOp){hint.textContent="";return;}
   }else if(!confirm(`¿Confirmar renovación conjunta de ${lineas.length} servicios (${descRenov})?\n\n${detalle.join("\n")}`)){hint.textContent="";return;}
   const extra={confirmarAtraso:atraso||vista.lineas.every(x=>!x.sigueVencida),operationId:pagoOpNuevoId()};
@@ -4871,89 +4874,60 @@ function gCaminoBombas(){
   // blanco entre bloques. Cada variante termina en su agradecimiento y nunca
   // agrega teléfono ni nombre del vendedor al mensaje que acompaña la URL.
   const FICHA_MENSAJES_CLIENTE=[
+    // R228 · seis variantes CORTAS y prácticas; la garantía va dentro, en una línea pequeña (cursiva). Slogan: «Conectamos tu entretenimiento».
     {
       cuerpo:
-`🚀 ¡Todo su entretenimiento centralizado en un solo lugar!
+`🚀 Hola, *{nombre}*. Su acceso a *{servicio}* ya está listo.
 
-Hola, *{nombre}*. Hemos enlazado su servicio a nuestro panel inteligente para que su experiencia sea rápida, privada y segura.
-
-*🎯 Acceda a su plataforma tocando su enlace personal:*
-
-{link}
-
-*⚡ Su servicio incluye soporte prioritario activo.*`,
-      despedida: "¡Conectamos emociones, creamos experiencias con Sublicuentas!"
+👉 Vea su acceso aquí:
+{link}`,
+      despedida: "*Sublicuentas · Conectamos tu entretenimiento*"
     },
     {
       cuerpo:
-`🎬 Su entretenimiento comienza ahora, *{nombre}*.
+`🎬 ¡Listo, *{nombre}*! Ya puede disfrutar *{servicio}*.
 
-Le damos la bienvenida a su servicio de {servicio}.
-
-*📲 Abra el siguiente enlace para ver sus credenciales:*
-
-{link}
-
-*🛠️ Soporte y respaldo continuo durante todo su período.*`,
-      despedida: "¡Gracias por confiar en el equipo de Sublicuentas!"
+🔑 Sus datos de acceso:
+{link}`,
+      despedida: "*Sublicuentas · Conectamos tu entretenimiento*"
     },
     {
       cuerpo:
-`✨ ¡Acceso Confirmado!
+`✅ Acceso confirmado, *{nombre}*.
 
-Estimado(a) *{nombre}*, su suscripción a {servicio} se encuentra activa y lista para ser utilizada.
-
-*🔑 Consulte los datos de su cuenta aquí:*
-
-{link}
-
-*🛡️ Cuenta con garantía y soporte técnico garantizado durante toda su vigencia.*`,
-      despedida: "¡Gracias por formar parte de Sublicuentas!"
+📲 *{servicio}*:
+{link}`,
+      despedida: "*Sublicuentas · Conectamos tu entretenimiento*"
     },
     {
       cuerpo:
-`🎉 ¡Su acceso está confirmado, *{nombre}*!
+`🍿 *{nombre}*, *{servicio}* ya está activo.
 
-Ya puede disfrutar de {servicio} sin contratiempos.
-
-*🔐 Ingrese al siguiente enlace para ver los datos de su cuenta:*
-
-{link}
-
-*📞 Soporte disponible durante toda su vigencia.*`,
-      despedida: "¡Gracias por elegir Sublicuentas!"
+👉 Toque su enlace personal:
+{link}`,
+      despedida: "*Sublicuentas · Conectamos tu entretenimiento*"
     },
     {
       cuerpo:
-`🍿 ¡Su pase directo al mejor entretenimiento está listo!
+`🌟 Bienvenido(a), *{nombre}*.
 
-Hola, *{nombre}*. Hemos preparado su experiencia para que desconecte de la rutina y disfrute sin interrupciones.
-
-*👉 Desbloquee su entretenimiento tocando su enlace VIP seguro:*
-
-{link}
-
-*⚡ Su servicio incluye soporte prioritario activo.*`,
-      despedida: "¡Gracias por elegir a Sublicuentas! Conectamos emociones, creamos experiencias."
+🔐 Su acceso a *{servicio}*:
+{link}`,
+      despedida: "*Sublicuentas · Conectamos tu entretenimiento*"
     },
     {
       cuerpo:
-`🌟 ¡Bienvenido a su espacio VIP de diversión!
+`🎉 ¡Todo listo, *{nombre}*!
 
-Hola, *{nombre}*. Su perfil exclusivo ya está configurado con la mayor seguridad para brindarle una experiencia fluida.
-
-*🚀 Ingrese a su panel personal tocando el siguiente enlace:*
-
-{link}
-
-*⚡ Su servicio incluye soporte prioritario activo.*`,
-      despedida: "¡Agradecemos su confianza! Conectamos tu entretenimiento."
+👉 *{servicio}*:
+{link}`,
+      despedida: "*Sublicuentas · Conectamos tu entretenimiento*"
     }
   ];
   function fichaConstruirMensajeCliente({nombre,servicioLabel,link,variante=0}){
     const indice=Math.max(0,Math.min(FICHA_MENSAJES_CLIENTE.length-1,Number(variante)||0));
     const t=FICHA_MENSAJES_CLIENTE[indice];
-    const texto=t.cuerpo+"\n\n⚠ Garantía válida al cumplir las reglas. De lo contrario, el servicio se suspende.\n"+t.despedida; // R120: advertencia corta de garantía (VPN va en las reglas)
+    const texto=t.cuerpo+"\n\n_⚠️ Garantía válida al cumplir las reglas._\n"+t.despedida; // R228: garantía corta dentro de la plantilla (antes R120)
     return texto
       .replace(/\{nombre\}/g, nombre||"Cliente")
       .replace(/\{servicio\}/g, servicioLabel||"su servicio")
@@ -6796,7 +6770,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
     const perfilesNuevos=esCompraNueva?0:Math.max(0,(payload.servicio.perfiles||[]).length-fichaPerfilesOriginalesActual);
     let pagoOp=null;
     if((esCompraNueva||perfilesNuevos>0)&&pagoOpHabilitado()){
-      pagoOp=await pedirPagoOperacion({tipo:"compra",cliente:payload.cliente.nombrePerfil||payload.cliente.telefono||"",rows:[{key:"0",label:perfilesNuevos>0?`${payload.servicio.plataforma} · ${perfilesNuevos} perfil${perfilesNuevos===1?"":"es"} adicional${perfilesNuevos===1?"":"es"}`:payload.servicio.plataforma}],permitirSocio:true});
+      pagoOp=await pedirPagoOperacion({tipo:"compra",cliente:payload.cliente.nombrePerfil||payload.cliente.telefono||"",rows:[{key:"0",label:perfilesNuevos>0?`${payload.servicio.plataforma} · ${perfilesNuevos} perfil${perfilesNuevos===1?"":"es"} adicional${perfilesNuevos===1?"":"es"}`:payload.servicio.plataforma}],permitirSocio:true,vendedor:fichaVendedorActual()});
       if(!pagoOp){fichaStatus("Guardado cancelado: falta la información del pago de la compra.","err");return null;}
       pagoOp.operationId=`compra-${String(payload.servicio.compraId||fichaNuevoId("compra")).replace(/[^A-Za-z0-9-]/g,"-")}-p${(payload.servicio.perfiles||[]).length}`.slice(0,80);
       payload.pago=pagoBodyWeb(pagoOp,"0",pagoOp.operationId); // R107: viaja con la compra (misma transacción)
@@ -8264,7 +8238,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
   async function rbacMarcarPagado(c,btn){
     if(!c)return;
     let pagoOp=null; // R106: pago real (sin precio de catálogo) para Sublicuentas/Relojes
-    if(pagoOpHabilitado()){ pagoOp=await pedirPagoOperacion({tipo:'renovacion',cliente:c.nombre,rows:[{key:'0',label:`${c.plataforma} +30 días`}],permitirAjuste:true}); if(!pagoOp)return; }
+    if(pagoOpHabilitado()){ pagoOp=await pedirPagoOperacion({tipo:'renovacion',cliente:c.nombre,rows:[{key:'0',label:`${c.plataforma} +30 días`}],permitirAjuste:true,vendedor:c.vendedor||''}); if(!pagoOp)return; }
     const pagoOpIdAgenda=pagoOpNuevoId();
     const old=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
     try{

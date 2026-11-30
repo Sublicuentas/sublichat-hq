@@ -73,6 +73,7 @@
     // 2026-09-17 FIX (solo Elizabeth, igual que en api/portal-cliente.js):
     // el resto del equipo se deja tal cual estaba.
     if(['sublicuentas','sublicuenta','naara','elizabeth'].includes(normalized))return 'sublicuentas';
+    if(/^sublicuentas? ?\d{1,2}$/.test(normalized))return 'sublicuentas'; // R228 · Sublicuentas 1 y 2
     return normalized;
   }
 

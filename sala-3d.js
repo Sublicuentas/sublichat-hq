@@ -231,7 +231,7 @@ function texturaPantalla(logo) {
   x.fillStyle = '#B3150F'; x.beginPath(); x.moveTo(1024, 300); x.bezierCurveTo(800, 330, 640, 520, 420, 512); x.lineTo(1024, 512); x.fill();
   x.fillStyle = '#E2231A'; x.globalAlpha = 0.7; x.beginPath(); x.moveTo(1024, 360); x.bezierCurveTo(840, 380, 700, 520, 560, 512); x.lineTo(1024, 512); x.fill(); x.globalAlpha = 1;
   if (logo && logo.width) { const w = 640, h = (logo.height / logo.width) * w; x.drawImage(logo, (1024 - w) / 2, 150, w, h); }
-  x.fillStyle = '#FFFFFF'; x.font = '600 30px Inter, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('Conectamos emociones, creamos experiencias.', 512, 340);
+  x.fillStyle = '#FFFFFF'; x.font = '600 30px Inter, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('Conectamos tu entretenimiento', 512, 340);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function planta(x, z, alto = 1.1, escala = 1) {
