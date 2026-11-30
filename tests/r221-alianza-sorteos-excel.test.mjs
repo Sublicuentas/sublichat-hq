@@ -124,25 +124,28 @@ const FILAS = [
   ["D-02", "Ana (prueba)", "Spotify", "70", "", "", "2026-11-01", dia(15), "", "", ""],
 ];
 let lote;
-test("importar: vista previa sin escribir; omite ejemplo, ignora teléfono y claves; una persona con 2 servicios", async () => {
+test("importar: vista previa sin escribir; omite ejemplo, ignora teléfono, no muestra claves; una persona con 2 servicios", async () => {
   const antes = db.store.size;
   const p = await diana({ accion: "importar_previa", filas: FILAS });
   assert.equal(db.store.size, antes, "la vista previa no escribe nada");
   assert.equal(p.personas, 2); assert.equal(p.servicios, 3); assert.equal(p.omitidas, 1); assert.equal(p.listo, true);
-  assert.ok(p.avisos.some((a) => /teléfono/.test(a.texto))); assert.ok(p.avisos.some((a) => /contraseñas/.test(a.texto)));
+  assert.ok(p.avisos.some((a) => /teléfono/.test(a.texto))); assert.doesNotMatch(JSON.stringify(p), /noimporta1|cuenta1@prueba\.test/, "R223 · la vista previa nunca trae claves ni correos");
   lote = p.loteId;
   assert.equal((await sub({ accion: "importar_previa", filas: FILAS })).servicios, 3, "R223 · Sublicuentas también puede subir el Excel de Diana (solo vista previa aquí)");
 });
 
-test("importar: confirma con el mismo cálculo del servidor, reutiliza clientes existentes, no duplica, sin teléfonos ni claves", async () => {
+test("importar: confirma con el mismo cálculo del servidor, reutiliza clientes existentes, no duplica, sin teléfonos; la clave solo en la ficha", async () => {
   assert.equal((await diana({ accion: "importar_confirmar", filas: FILAS.slice(0, 4), loteId: lote })).status, 409, "archivo distinto al de la vista previa");
   const r = await diana({ accion: "importar_confirmar", filas: FILAS, loteId: lote });
   assert.equal(r.clientesNuevos, 1); assert.equal(r.clientesExistentes, 1); assert.equal(r.servicios, 3);
   assert.equal((await diana({ accion: "importar_confirmar", filas: FILAS, loteId: lote })).duplicado, true);
   const todo = JSON.stringify([...db.store.entries()].filter(([k]) => k.startsWith("alianza_clientes/")));
-  assert.doesNotMatch(todo, /noimporta1|88887777|cuenta1@prueba\.test/);
+  assert.doesNotMatch(todo, /88887777/, "nunca teléfonos");
+  const fuera = JSON.stringify([...db.store.entries()].filter(([k]) => /^(alianza_auditoria|alianza_lotes|alianza_avisos)\//.test(k)));
+  assert.doesNotMatch(fuera, /noimporta1|cuenta1@prueba\.test/, "R223 · ni bitácora, ni lote, ni avisos llevan claves o correos");
   const carla = [...db.store.entries()].find(([k, v]) => k.startsWith("alianza_clientes/") && v.nombre === "Carla Ruiz (prueba)")[1];
-  assert.equal(carla.servicios.length, 2); assert.equal(carla.codigoAnterior, "D-01"); assert.match(carla.codigo, /^PUB-\d{4}$/);
+  assert.equal(carla.servicios.length, 2); assert.equal(carla.codigoAnterior, "D-01");
+  const nfx = carla.servicios.find((x) => x.plataformaNombre === "Netflix"); assert.equal(nfx.clave, "noimporta1", "R223 · la clave de la cuenta queda en su ficha"); assert.ok(carla.tokenAcceso, "con acceso, queda con ficha"); assert.match(carla.codigo, /^PUB-\d{4}$/);
   const t = await diana({ accion: "tablero" });
   assert.ok(t.vencenPronto.some((v) => v.nombre === "Carla Ruiz (prueba)" && v.plataforma === "Netflix"), "lo importado aparece en vencimientos");
   assert.equal((await diana({ accion: "importar_previa", filas: FILAS })).errores, 3, "volver a importar lo mismo: duplicados");

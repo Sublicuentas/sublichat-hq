@@ -137,17 +137,72 @@ test("R223 · Sublicuentas importa el Excel de Diana: vista previa, importa, no 
   assert.equal((await alz("fb:naara", { accion: "importar_previa", filas })).status, 400, "Sublicuentas debe decir la alianza");
   const p = await alz("fb:naara", { accion: "importar_previa", allianceId: "publinexthn", filas });
   assert.equal(p.personas, 2); assert.equal(p.servicios, 3); assert.equal(p.listo, true);
-  const antes = [...db.store.values()].filter((x) => x.creadoPorLote).length;
   const r = await alz("fb:naara", { accion: "importar_confirmar", allianceId: "publinexthn", filas, loteId: p.loteId });
   assert.equal(r.clientesNuevos, 2); assert.equal(r.servicios, 3);
   assert.equal((await alz("fb:naara", { accion: "importar_confirmar", allianceId: "publinexthn", filas, loteId: p.loteId })).duplicado, true, "doble clic no duplica");
-  const nuevos = [...db.store.values()].filter((x) => x.creadoPorLote === p.loteId);
+  const nuevos = [...db.store.entries()].filter(([k, x]) => k.startsWith("alianza_clientes/") && x.creadoPorLote === p.loteId).map(([, x]) => x);
   assert.equal(nuevos.length, 2); assert.ok(nuevos.every((c) => c.allianceId === "publinexthn" && c.telefono === "" && /^PUB-\d{4}$/.test(c.codigo)));
-  const todo = JSON.stringify(nuevos); assert.doesNotMatch(todo, /secreta123|99990000|cuenta\.prueba@ejemplo\.test/, "ni clave, ni teléfono, ni correo completo");
+  const todo = JSON.stringify(nuevos); assert.doesNotMatch(todo, /99990000/, "nunca teléfono"); assert.equal(nuevos.find((c) => c.nombre === "Cliente Importado Uno").servicios.find((x) => x.plataformaNombre === "Netflix").clave, "secreta123", "R223 · la clave va a su ficha");
   const tD2 = (await entrar("diana", "clave-diana-prueba")).alianzaToken;
   const vis = (await alz(tD2, { accion: "listar_clientes" })).clientes.map((c) => c.nombre); assert.ok(vis.includes("Cliente Importado Uno"), "Diana ve lo que subió Sublicuentas");
   assert.equal((await alz(tD2, { accion: "importar_previa", allianceId: "otra", filas })).errores, 3, "Diana siempre importa a la suya (allianceId ajeno se ignora): todo sale duplicado");
   const aud = [...db.store.values()].filter((a) => a.accion === "importar_confirmar").pop(); assert.equal(aud.allianceId, "publinexthn"); assert.equal(aud.actorTipo, "sublicuentas");
   const rv = await alz("fb:naara", { accion: "importar_revertir", allianceId: "publinexthn", loteId: p.loteId, motivo: "Prueba" });
-  assert.equal(rv.serviciosQuitados, 3); assert.equal(antes + 2, [...db.store.values()].filter((x) => x.creadoPorLote).length, "revertir no borra en silencio: quedan inactivos");
+  assert.equal(rv.serviciosQuitados, 3); assert.equal(nuevos.length, [...db.store.entries()].filter(([k, x]) => k.startsWith("alianza_clientes/") && x.creadoPorLote === p.loteId && x.estado === "inactivo").length, "revertir no borra en silencio: quedan inactivos");
+});
+
+test("R223 · Excel POR PLATAFORMA (formato de Diana): claves a la ficha, «Libre» = cupo libre, combos cruzados, nada sensible en vista previa/bitácora/lote", async () => {
+  const { __r220 } = await import("../api/acceso.js");
+  const hojas = [
+    { nombre: "Netflix VIP", filas: [["", "Perfiles VIP Netflix 2026"], ["", "Pago al proveedor", "Cliente", "Correo", "Clave", "Fecha que el cliente paga"],
+      [1, 1, "Rosa Ficticia", "rosa.vip@prueba.test", "claveRosa77", "18"], [2, 3, "Libre", "libre.vip@prueba.test", "CLAVE MALA", "0"], [3, 5, "Pedro Ficticio", "pedro.vip@prueba.test", "clavePedro88", "30"]] },
+    { nombre: "HBO Max", filas: [["Nombre cliente", "Correo", "Clave", "Lo que paga", "Día que paga", "Perfil", "PIN", "Dispositivo"], ["rosa ficticia", "rosa.hbo@prueba.test", "claveHbo55", "120", "5", "2", "1234", "Celular"]] },
+    { nombre: "Instrucciones", filas: [["Llene una hoja por plataforma"]] },
+  ];
+  const p = await alz("fb:naara", { accion: "importar_previa", allianceId: "publinexthn", hojas });
+  assert.equal(p.personas, 2); assert.equal(p.servicios, 3); assert.equal(p.libres, 1); assert.equal(p.conAcceso, 3); assert.equal(p.listo, true);
+  assert.deepEqual(p.cruzados, [{ nombre: "Rosa Ficticia", plataformas: ["Netflix VIP", "HBO Max"] }]);
+  assert.doesNotMatch(JSON.stringify(p), /clave(Rosa|Pedro|Hbo)|@prueba\.test|1234/, "la vista previa no trae claves, correos ni PIN");
+  const r = await alz("fb:naara", { accion: "importar_confirmar", allianceId: "publinexthn", hojas, loteId: p.loteId });
+  assert.equal(r.clientesNuevos, 2); assert.equal(r.fichas, 2); assert.equal(r.servicios, 3);
+  const rosa = [...db.store.entries()].find(([k, c]) => k.startsWith("alianza_clientes/") && c.nombre === "Rosa Ficticia");
+  assert.equal(rosa[1].servicios.length, 2); const vip = rosa[1].servicios.find((x) => x.plataforma === "vipnetflix");
+  assert.equal(vip.clave, "claveRosa77"); assert.equal(vip.diaPago, 18); assert.match(vip.fechaRenovacion, /^18\/\d{2}\/20\d{2}$/);
+  const [st, ficha] = await __r220.fichaAlianza(db, db.store.get(`enlaces/${rosa[1].tokenAcceso}`));
+  assert.equal(st, 200); assert.equal(ficha.marca.nombre, "Publinexthn"); assert.equal(ficha.servicios.length, 2);
+  const pubVip = ficha.servicios.find((x) => /Netflix VIP/.test(x.plataformaLabel)); assert.equal(pubVip.perfiles[0].correo, "rosa.vip@prueba.test"); assert.equal(pubVip.perfiles[0].clave, "claveRosa77");
+  const pubHbo = ficha.servicios.find((x) => /HBO/.test(x.plataformaLabel)); assert.equal(pubHbo.perfiles[0].correo, "rosa.hbo@prueba.test", "con Celular muestra el correo"); assert.equal(pubHbo.perfiles[0].clave, "", "en perfiles la clave no se enseña (política de siempre: modo código)");
+  const sensibles = [...db.store.entries()].filter(([k]) => /^(alianza_auditoria|alianza_lotes|alianza_avisos)\//.test(k)).map(([, v]) => JSON.stringify(v)).join(" ");
+  assert.doesNotMatch(sensibles, /clave(Rosa|Pedro|Hbo)|@prueba\.test/, "bitácora, lote y avisos sin claves ni correos");
+  assert.ok(![...db.store.values()].some((c) => c.nombre === "Libre"), "«Libre» no se vuelve cliente");
+  const p2 = await alz("fb:naara", { accion: "importar_previa", allianceId: "publinexthn", hojas }); assert.equal(p2.errores, 3, "volver a subir el mismo archivo: todo repetido");
+  const rv = await alz("fb:naara", { accion: "importar_revertir", allianceId: "publinexthn", loteId: p.loteId, motivo: "Prueba" });
+  assert.equal(rv.serviciosQuitados, 3); assert.equal(db.store.get(`enlaces/${rosa[1].tokenAcceso}`).activo, false, "al revertir, su ficha deja de abrir");
+  assert.equal((await alz("fb:naara", { accion: "importar_previa", allianceId: "publinexthn", hojas: [{ nombre: "x", filas: "no" }] })).status, 400);
+});
+
+test("R223 · Plantilla nueva (Clave cuenta, lista de plataformas) + COSTO POR CUENTA: lo toma cada venta de esa cuenta; sin costo, el de la plataforma", async () => {
+  const filas = [["Nombre cliente", "Servicio", "Precio venta HNL", "Correo cuenta administrada", "Clave cuenta", "Fecha inicio AAAA-MM-DD", "Fecha renovación AAAA-MM-DD", "Dispositivo (Celular o TV)", "Observaciones"],
+    ["Lucía Costo", "Netflix VIP", "180", "vip.costo@prueba.test", "claveVip1", "2026-11-01", "20/12/2026", "", ""],
+    ["Lucía Costo", "HBO Max Platinum", "130", "hbo.costo@prueba.test", "claveHbo2", "", "2026-12-22", "TV", ""],
+    ["Mario Costo", "Crunchyroll", "70", "cr.costo@prueba.test", "claveCr3", "", "2026-12-23", "", ""]];
+  const p = await alz("fb:naara", { accion: "importar_previa", allianceId: "publinexthn", filas });
+  assert.equal(p.listo, true); assert.equal(p.conAcceso, 3); assert.deepEqual(p.cruzados, [{ nombre: "Lucía Costo", plataformas: ["Netflix VIP", "HBO Max Platinum"] }]);
+  const r = await alz("fb:naara", { accion: "importar_confirmar", allianceId: "publinexthn", filas, loteId: p.loteId }); assert.equal(r.fichas, 2);
+  const lucia = [...db.store.entries()].find(([k, c]) => k.startsWith("alianza_clientes/") && c.nombre === "Lucía Costo");
+  const hbo = lucia[1].servicios.find((x) => x.plataformaNombre === "HBO Max Platinum"); assert.equal(hbo.plataforma, "hbomax"); assert.equal(hbo.dispositivo, "tv"); assert.equal(hbo.fechaRenovacion, "22/12/2026");
+  let c = await alz("fb:naara", { accion: "listar_cuentas", allianceId: "publinexthn" });
+  const vip = c.cuentas.find((x) => x.correo === "vip.costo@prueba.test"); assert.ok(vip); assert.equal(vip.costo, null); assert.doesNotMatch(JSON.stringify(c), /claveVip1/, "la lista de cuentas no trae claves");
+  assert.equal((await alz(tD, { accion: "listar_cuentas" })).status, 403, "solo Sublicuentas");
+  assert.equal((await alz("fb:naara", { accion: "fijar_costo_cuenta", allianceId: "publinexthn", plataforma: "Netflix VIP", correo: "vip.costo@prueba.test", costo: "95" })).costo, "L95.00");
+  await alz("fb:naara", { accion: "fijar_costo_plataforma", allianceId: "publinexthn", plataforma: "Crunchyroll", costo: "30" });
+  c = await alz("fb:naara", { accion: "listar_cuentas", allianceId: "publinexthn" }); assert.equal(c.cuentas.find((x) => x.correo === "vip.costo@prueba.test").costo, "L95.00");
+  const tabla = JSON.stringify(db.store.get("alianzas/publinexthn").costosCuenta); assert.doesNotMatch(tabla, /vip\.costo@prueba\.test/, "la tabla de costos guarda el correo enmascarado");
+  const v1 = await alz("fb:naara", { accion: "registrar_cobro", allianceId: "publinexthn", clienteId: lucia[0].split("/")[1], plataforma: "Netflix VIP", tipo: "renovacion", precio: "180", operationId: "t-costo-1" });
+  const cob1 = db.store.get(`alianza_cobros/${v1.cobroId}`); assert.equal(cob1.costoCentavos, 9500); assert.equal(cob1.costoOrigen, "cuenta");
+  const mario = [...db.store.entries()].find(([k, x]) => k.startsWith("alianza_clientes/") && x.nombre === "Mario Costo");
+  const v2 = await alz("fb:naara", { accion: "registrar_cobro", allianceId: "publinexthn", clienteId: mario[0].split("/")[1], plataforma: "Crunchyroll", tipo: "renovacion", precio: "70", operationId: "t-costo-2" });
+  assert.equal(db.store.get(`alianza_cobros/${v2.cobroId}`).costoOrigen, "tabla", "sin costo de cuenta usa el de la plataforma");
+  const v3 = await alz("fb:naara", { accion: "registrar_cobro", allianceId: "publinexthn", clienteId: lucia[0].split("/")[1], plataforma: "HBO Max Platinum", tipo: "renovacion", precio: "130", operationId: "t-costo-3" });
+  assert.equal(db.store.get(`alianza_cobros/${v3.cobroId}`).costoOrigen, "pendiente", "sin ningún costo queda por verificar (no cuenta como cero)");
 });
