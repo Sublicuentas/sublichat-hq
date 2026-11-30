@@ -232,7 +232,11 @@ async function listResource(req, res) {
     return res.status(403).json({ ok:false, error:'No tiene permiso para consultar este recurso.' });
   }
 
-  const limit = Math.max(25, Math.min(300, Number(body.limit) || 250));
+  // R230 · Páginas más grandes: finanzas hasta 1000 (movimientos chicos) y clientes hasta 500 (fichas con servicios; se
+  // cuida el límite de 4.5 MB por respuesta). Menos idas y vueltas = la APK actualiza mucho más rápido.
+  // Inventario sigue en 300 (cada página se reconcilia). Una APK vieja que pide 250 recibe 250 como siempre.
+  const tope = resource === 'inventario' ? 300 : resource === 'clientes' ? 500 : 1000;
+  const limit = Math.max(25, Math.min(tope, Number(body.limit) || 250));
   const cursor = String(body.cursor || '').trim();
   const db = getApp().firestore();
   const ref = db.collection(resource);
@@ -242,8 +246,8 @@ async function listResource(req, res) {
     if (cursorSnap.exists) query = query.startAfter(cursorSnap);
   }
   const snap = await query.get();
-  const tv = resource === 'clientes' ? { urls: await tvDigital.leerUrlsTv(db), cuentas: await tvDigital.leerUrlsCuentas(db) } : null;
-  const reg = resource === 'clientes' ? await vendedoresReg.leerRegistro(db).catch(() => null) : null;
+  const [tvUrls, tvCuentas, reg] = resource === 'clientes' ? await Promise.all([tvDigital.leerUrlsTv(db), tvDigital.leerUrlsCuentas(db), vendedoresReg.leerRegistro(db).catch(() => null)]) : [null, null, null]; // R230 · en paralelo
+  const tv = resource === 'clientes' ? { urls: tvUrls, cuentas: tvCuentas } : null;
   // Las fichas unidas por la consolidación quedan como alias (consolidadoEn)
   // y la web no las muestra; la APK tampoco debe contarlas. El cursor sigue
   // usando el último documento leído, así la paginación no se altera.

@@ -174,6 +174,15 @@ module.exports = async function handler(req, res){
         if(r && ALIANZA.esRolAlianza(r.role) && r.passwordHash) record = { role:r.role, passwordHash:r.passwordHash };
       } catch(e){ console.error("ALIANZA_USERS_JSON inválido"); }
     }
+    // R230 · Usuario de la alianza creado desde Sublichat (Finanzas › Alianzas › Accesos): solo la huella en Firestore.
+    // Nunca reemplaza a un usuario de AUTH_USERS_JSON y solo puede tener rol de alianza.
+    if(!record && /^[a-z0-9._-]{3,30}$/.test(key)){
+      try {
+        const s = await db.collection("alianza_usuarios").doc(key).get();
+        const r = s.exists ? (s.data() || {}) : null;
+        if(r && r.activo !== false && ALIANZA.esRolAlianza(r.role) && r.passwordHash) record = { role:r.role, passwordHash:r.passwordHash };
+      } catch(e){ console.error("alianza_usuarios no disponible"); }
+    }
 
     // Geisell usa un rol administrativo limitado en Sublichat. Puede vivir
     // dentro de AUTH_USERS_JSON como cualquier otro usuario o, para facilitar
