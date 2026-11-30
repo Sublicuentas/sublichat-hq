@@ -662,7 +662,7 @@
       const r = await fetch(BASE + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(TS.token ? { usuario, clave, turnstileToken: TS.token } : { usuario, clave }) });
       const j = await r.json().catch(() => ({}));
       if (j.token && !j.alianzaToken) { $('azErr').textContent = 'Este acceso es solo para la alianza. Entre por Sublichat.'; return; }
-      if (!r.ok || !j.alianzaToken) { $('azErr').textContent = (r.status === 429 || r.status === 503 || r.status === 403) && j.error ? j.error : 'Usuario o clave incorrectos.'; return; }
+      if (!r.ok || !j.alianzaToken) { $('azErr').textContent = (r.status === 429 || r.status === 503 || r.status === 403 || r.status === 400) && j.error ? j.error : 'Usuario o clave incorrectos.'; return; }
       guardarSesion({ token: j.alianzaToken, venceAt: j.venceAt, usuario: j.usuario });
       iniciar();
     } catch (_) { $('azErr').textContent = 'Sin conexión. Intente de nuevo.'; }

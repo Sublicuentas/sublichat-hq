@@ -7,7 +7,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 .az-login{min-height:100dvh;display:grid;place-items:center;padding:24px}
 .az-login-card{width:min(380px,100%);display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:center}
-.az-login-pj{width:150px;height:auto;margin:0 auto;border-radius:50%}
+.az-login-pj{width:170px;height:auto;margin:0 auto;border-radius:0;object-fit:contain} /* R223 · se ve completa, sin recorte circular */
 .az-login-logo{width:240px;height:auto;margin:0 auto 10px}
 .az-field{display:flex;flex-direction:column;gap:5px;text-align:left;font-size:13px;font-weight:600;color:var(--az-tx2)}
 .az-field input,.az-field select,.az-field textarea{border:1px solid var(--az-ln);border-radius:10px;padding:11px 12px;background:#fff;font-weight:500;color:var(--az-tx);outline:none}
@@ -86,7 +86,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .az-check{display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px}
 .az-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--az-tx);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;z-index:60;max-width:90vw}
 .az-negocio-head{display:flex;gap:16px;align-items:center;margin-bottom:12px}
-.az-negocio-head img{width:96px;height:auto;border-radius:50%}
+.az-negocio-head img{width:110px;height:auto;border-radius:0;object-fit:contain} /* R223 */
 
 @media (max-width:1100px){.az-g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:820px){
