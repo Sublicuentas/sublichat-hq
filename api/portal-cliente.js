@@ -311,7 +311,7 @@ async function publicPortal(db, req, res) {
     const [cs, as] = await Promise.all([db.collection('alianza_clientes').doc(clean(pd.clienteId, 150)).get(), db.collection('alianzas').doc(clean(pd.allianceId, 60)).get()]);
     if (!cs.exists || (cs.data() || {}).allianceId !== pd.allianceId) return res.status(404).json({ ok: false, error: 'No se encontró el cliente.' });
     const mp = ((as.exists && as.data()) || {}).mediosPago || {};
-    const metodos = mp.autorizado ? (mp.lista || []).map(m => ({ nombre: clean(m.nombre, 60), titular: clean(m.titular, 80), cuenta: clean(m.cuenta, 40), nota: clean(m.nota, 120), activo: true })) : [];
+    const metodos = mp.autorizado ? (mp.lista || []).map(m => ({ nombre: clean(m.nombre, 60), titular: clean(m.titular, 80), cuenta: clean(m.cuenta, 40), nota: clean(m.nota, 120), logoKey: LOGO_KEYS.has(clean(m.logoKey, 30)) ? clean(m.logoKey, 30) : 'custom', activo: true })) : []; // R229 · logo de la biblioteca
     const hoyS = todayHonduras();
     const sor = await db.collection('alianza_sorteos').where('allianceId', '==', pd.allianceId).get();
     const hayS = sor.docs.some(d => { const x = d.data() || {}; return x.allianceId === pd.allianceId && ['activo', 'sorteado'].includes(x.estado) && String(x.fechaInicio || '') <= hoyS; }); // R221

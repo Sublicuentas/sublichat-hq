@@ -7,7 +7,8 @@ import {
 } from "./_sorteos-lib.js";
 import { registrarEventoSorteosSeguro } from "./_sorteos-eventos.js";
 import * as juego from "./_juego-premios.js"; // Oct-2026 · "Atrapa tu Premio" (minijuego separado del sorteo mensual)
-import alianzaMotor from "./_alianza-motor.js"; // R221 · boletos de sorteos de la alianza (misma regla que api/alianza.js)
+import alianzaMotor from "./_alianza-motor.js";
+import SST from "./_sorteo-estilo.js"; // R229 · temas y emojis de los sorteos // R221 · boletos de sorteos de la alianza (misma regla que api/alianza.js)
 
 const PREMIOS_COLLECTION = "premios_digitales";
 const SORTEOS_COLLECTION = "sorteos";
@@ -223,7 +224,8 @@ function normalizeDraw(raw = {}, previous = {}, editor = {}) {
     totalBoletos: Math.max(0, Number(previous.totalBoletos) || 0),
     ultimoNumero: Math.max(0, Number(previous.ultimoNumero) || 0),
     ganador: previous.ganador || null,
-    color: color(raw.color, previous.color || "#E2231A")
+    color: color(raw.color, previous.color || "#E2231A"),
+    ...SST.estilo({ tema: raw.tema ?? previous.tema, emoji: raw.emoji ?? previous.emoji }) // R229 · tema + emoji (editable aun con boletos)
   };
 }
 
@@ -950,9 +952,11 @@ async function publicLoadAlianza(db, enlace) {
     .map((x) => {
       const propios = alianzaMotor.boletosSorteo(x, cobros).filter((t) => t.clienteId === clientId);
       const gano = !!x.ganador && x.ganador.clienteId === clientId;
-      return { id: x.id, titulo: sorteoClean(x.titulo, 140), descripcion: sorteoClean(`${x.descripcion || ""}${x.descripcion ? "\n\n" : ""}Condiciones: ${x.condiciones || ""}`, 2400), categoria: "publinexthn", estado: x.estado === "sorteado" ? "finalizado" : "activo",
-        fechaInicio: `${x.fechaInicio}T00:00:00-06:00`, fechaFin: `${x.fechaFin}T23:59:59-06:00`, color: "#d10000", totalBoletos: propios.length, boletos: propios.map((t) => ({ codigo: t.codigo, tipo: "compra", origen: t.origen })),
-        premios: [{ id: "premio", nombre: sorteoClean((x.premio || {}).nombre, 120), descripcion: sorteoClean((x.premio || {}).descripcion, 500), tipo: "", valor: 0, unidad: "", plataforma: "", color: "#d10000" }],
+      const look = SST.estilo(x), pr = SST.premio(x.premio || {}), R = alianzaMotor.reglasSorteo(x.reglas);
+      const reglasTexto = [R.compra && `🛍️ Compra nueva = ${R.boletosPorCobro} boleto${R.boletosPorCobro === 1 ? "" : "s"}`, R.renovacion && `🔄 Renovación = ${R.boletosPorCobro} boleto${R.boletosPorCobro === 1 ? "" : "s"}`, R.combo && `🎁 Combo = ${R.boletosPorCobro} boleto${R.boletosPorCobro === 1 ? "" : "s"}`, `Máximo ${R.maxPorCliente} por cliente`].filter(Boolean);
+      return { id: x.id, ...look, reglasTexto, titulo: sorteoClean(x.titulo, 140), descripcion: sorteoClean(`${x.descripcion || ""}${x.descripcion ? "\n\n" : ""}Condiciones: ${x.condiciones || ""}`, 2400), categoria: "publinexthn", estado: x.estado === "sorteado" ? "finalizado" : "activo",
+        fechaInicio: `${x.fechaInicio}T00:00:00-06:00`, fechaFin: `${x.fechaFin}T23:59:59-06:00`, color: SST.TEMAS[look.tema].color, totalBoletos: propios.length, boletos: propios.map((t) => ({ codigo: t.codigo, tipo: "compra", origen: t.origen })),
+        premios: [{ id: "premio", nombre: sorteoClean(pr.nombre, 120), descripcion: sorteoClean(pr.descripcion, 500), tipo: pr.tipo, valor: pr.valor, unidad: "", plataforma: pr.plataforma, color: SST.TEMAS[look.tema].color }],
         ganador: x.ganador ? { nombre: sorteoClean(x.ganador.clienteNombre, 100).split(" ")[0] || "Cliente", telefono: "", codigo: sorteoClean(x.ganador.codigo, 80) } : null,
         ganadorActual: gano, eleccion: gano ? { premioId: "premio", premioNombre: sorteoClean((x.premio || {}).nombre, 120), estado: "pendiente", codigo: "", cupon: "", instrucciones: "Publinexthn le contactará para entregarle su premio." } : null };
     }).sort((a, c) => String(c.fechaInicio).localeCompare(String(a.fechaInicio)));
@@ -1006,7 +1010,7 @@ async function publicLoad(db, token) {
       titulo: sorteoClean(draw.titulo, 140), descripcion: sorteoClean(draw.descripcion, 600),
       categoria: sorteoNorm(draw.categoria), estado: sorteoNorm(draw.estado),
       fechaInicio: draw.fechaInicio || "", fechaFin: draw.fechaFin || "",
-      color: color(draw.color), totalBoletos: propios.length,
+      color: color(draw.color), ...SST.estilo(draw), totalBoletos: propios.length,
       boletos: propios.sort((a, b) => Number(a.numero) - Number(b.numero)).map(ticket => ({
         codigo: sorteoClean(ticket.codigo, 80), tipo: sorteoNorm(ticket.tipo), origen: sorteoClean(ticket.origen, 80)
       })),
