@@ -745,12 +745,13 @@ async function fichaAlianza(db, enlace) {
   const MARCAS = { publinexthn: { nombre: "Publinexthn", lema: "Tu pantalla, tu mundo", logo: "/assets/alianza/publinexthn-logo.jpg", personaje: "/assets/alianza/publinexthn-personaje.jpg", telefono: "+50494919946", color: "#d10000" } };
   const base = MARCAS[String(enlace.allianceId || "")];
   if (!base) return [404, { ok: false, error: "Este enlace ya no está disponible." }];
-  const [cs, as] = await Promise.all([db.collection("alianza_clientes").doc(String(enlace.clienteId || "")).get(), db.collection("alianzas").doc(enlace.allianceId).get()]);
+  const [cs, as, ms] = await Promise.all([db.collection("alianza_clientes").doc(String(enlace.clienteId || "")).get(), db.collection("alianzas").doc(enlace.allianceId).get(), db.collection("alianza_marcas").doc(enlace.allianceId).get().catch(() => null)]);
+  const propia = (ms && ms.exists && ms.data()) || {}, ver = encodeURIComponent(String(propia.actualizadoAt || "")); // R232 · logo y personaje que subió Diana
   const cliente = cs.exists ? cs.data() || {} : null;
   if (!cliente || cliente.allianceId !== enlace.allianceId) return [404, { ok: false, error: "No se encontró la cuenta." }];
   const perfil = ((as.exists && as.data()) || {}).perfil || {};
   const contacto = String(perfil.contacto || "").trim() || String(base.telefono || ""); // R228 · número de Diana por defecto
-  const marca = { id: enlace.allianceId, nombre: base.nombre, lema: perfil.lema || base.lema, logo: base.logo, personaje: base.personaje, color: base.color, contacto, horario: String(perfil.horario || "") };
+  const marca = { id: enlace.allianceId, nombre: base.nombre, lema: perfil.lema || base.lema, logo: propia.logo ? `/api/alianza?marca=${enlace.allianceId}&img=logo&v=${ver}` : base.logo, personaje: propia.personaje ? `/api/alianza?marca=${enlace.allianceId}&img=personaje&v=${ver}` : base.personaje, color: base.color, contacto, horario: String(perfil.horario || "") };
   const servicios = (Array.isArray(cliente.servicios) ? cliente.servicios : []).map((s) => ({ ...s, vendedor: "", vendedorTelefono: "" }));
   if (!servicios.length) return [404, { ok: false, error: "Esta ficha todavía no tiene servicios. Contacte a Publinexthn." }];
   const publicos = servicios.map((s) => ({ ...servicioPublico({ nombre: cliente.nombre }, s), plataformaLabel: s.plataformaNombre || platLabel(s.plataforma), vendedor: base.nombre, vendedorTelefono: contacto })).sort(ordenarServiciosPublicos);
