@@ -211,7 +211,7 @@
     if (r.error) return cab + '<div class="fz-vacio-s">' + esc(r.error) + '</div></div>';
     var f = (r.filas || []).filter(function (x) { return !st.dash.plat || x.plataforma === st.dash.plat || (st.dash.plat === 'hbomax_standard' || st.dash.plat === 'hbomax_platinum') && x.plataforma === 'hbomax'; });
     return cab + (f.length ? '<div class="fz-tw"><table class="fz-t sm"><thead><tr><th>Cuenta madre</th><th>Próximo pago</th><th class="n">Último costo</th><th></th></tr></thead><tbody>' + f.slice(0, 12).map(function (x) {
-      return '<tr><td><b>' + esc(x.correo) + '</b><small>' + esc(x.plataformaNombre) + '</small></td><td>' + (x.proximoPago ? fecha(x.proximoPago) : '—') + (x.vencido ? ' <span class="fz-pill mal">vencido</span>' : ' <span class="fz-pill warn">pronto</span>') + '</td><td class="n">' + (x.costo ? L(x.costo.costoHnl, true) : '<span class="fz-pend">Pendiente</span>') + '</td><td class="c"><button type="button" class="fz-btn sec sm" data-fz-hist="cuenta" data-id="' + esc(x.cuentaId) + '" data-titulo="' + esc(x.correo) + '">Historial</button></td></tr>';
+      return '<tr><td><b>' + esc(x.correo) + '</b><small>' + esc(x.plataformaNombre) + '</small></td><td>' + (x.proximoPago ? fecha(x.proximoPago) : '—') + (x.vencido ? ' <span class="fz-pill mal">' + (x.alertaSar ? 'sin saldo' : 'vencido') + '</span>' : x.alertaSar ? ' <span class="fz-pill warn">recargar saldo</span>' : ' <span class="fz-pill warn">pronto</span>') + (x.alertaTexto ? '<small>' + esc(x.alertaTexto) + '</small>' : '') + '</td><td class="n">' + (x.costo ? L(x.costo.costoHnl, true) : '<span class="fz-pend">Pendiente</span>') + '</td><td class="c"><button type="button" class="fz-btn sec sm" data-fz-hist="cuenta" data-id="' + esc(x.cuentaId) + '" data-titulo="' + esc(x.correo) + '">Historial</button></td></tr>';
     }).join('') + '</tbody></table></div>' + (f.length > 12 ? '<p class="fz-sub">Y ' + (f.length - 12) + ' más en Compras.</p>' : '') : '<div class="fz-vacio-s">Ningún pago a proveedor vence en los próximos 7 días.</div>') + '</div>';
   }
   function tvIniciar(on) {
@@ -947,8 +947,11 @@
   // R200i · Prime Video con gift card SAR: tabla por cuenta (saldo SAR, renovación mensual/anual y su fecha, gift cards
   // compradas con su valor SAR, costo USD en Eneba, cargo real en Lempiras de BAC y fecha de vencimiento de cada gift card).
   function gcCelda(x) {
-    var saldo = x.saldoSar == null ? '<span class="fz-pend">Sin saldo anotado</span>' : '<b>' + esc(Number(x.saldoSar).toFixed(2)) + ' SAR</b>' + (x.saldoAl ? '<small>al ' + fecha(x.saldoAl) + '</small>' : '');
-    var ren = (x.planRenovacion ? (x.planRenovacion === 'anual' ? 'Anual' : 'Mensual') : '<span class="fz-pend">Plan sin anotar</span>') + (x.proximoPago ? '<small>renueva ' + fecha(x.proximoPago) + '</small>' : '');
+    // R225 · saldo CALCULADO (lo anotado menos la cuota de cada renovación ya pasada) y hasta cuándo alcanza.
+    var saldo = x.saldoSar == null ? '<span class="fz-pend">Sin saldo anotado</span>' : '<b>' + esc(Number(x.saldoSar).toFixed(2)) + ' SAR</b>' +
+      (x.alcanzaHasta ? '<small>alcanza hasta ' + fecha(x.alcanzaHasta) + ' (' + x.mesesCubiertos + ' ' + (x.planRenovacion === 'anual' ? 'año' : 'mes') + (x.mesesCubiertos === 1 ? '' : 'es') + ')</small>' : '') +
+      (x.alertaTexto ? '<small><span class="fz-pill ' + (x.alertaSar === 'fallo' || x.alertaSar === 'no_alcanza' ? 'mal' : 'warn') + '">' + esc(x.alertaSar === 'fallo' ? 'sin saldo' : x.alertaSar === 'no_alcanza' ? 'no alcanza' : x.alertaSar === 'ultimo' ? 'recargar' : 'falta dato') + '</span></small>' : '');
+    var ren = (x.planRenovacion ? (x.planRenovacion === 'anual' ? 'Anual' : 'Mensual') : '<span class="fz-pend">Plan sin anotar</span>') + (x.cuotaSar ? ' · ' + esc(x.cuotaSar) + ' SAR' : '') + (x.proximoPago ? '<small>renueva ' + fecha(x.proximoPago) + '</small>' : '');
     var vence = x.giftcardVence ? fecha(x.giftcardVence) + (x.giftcardVencida ? ' <span class="fz-pill mal">vencida</span>' : x.giftcardVencePronto ? ' <span class="fz-pill warn">vence pronto</span>' : '') : '<span class="fz-pend">Sin fecha</span>';
     return '<td>' + saldo + '</td><td>' + ren + '</td><td>' + vence + '</td>';
   }
@@ -968,17 +971,20 @@
       var venc = g.vence ? fecha(g.vence) + (g.vence < hoy ? ' <span class="fz-pill mal">vencida</span>' : '') : '—';
       return '<tr><td>' + fecha(g.fechaCompra) + '</td><td class="n"><b>' + esc(g.montoSar) + '</b></td><td class="n">' + esc(g.costoUsd) + '</td><td class="n">' + (g.cargoHnl ? L(g.cargoHnl, true) : '—') + '</td><td>' + esc(g.tienda || '') + '</td><td>' + venc + '</td><td>' + esc(g.por || '') + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<div class="fz-vacio-s">Todavía no hay gift cards anotadas en esta cuenta.</div>';
-    var resumen = '<div class="fz-mini"><div><small>Saldo actual</small><b>' + (x.saldoSar == null ? '—' : esc(Number(x.saldoSar).toFixed(2)) + ' SAR') + '</b></div><div><small>Renovación</small><b>' + (x.planRenovacion ? (x.planRenovacion === 'anual' ? 'Anual' : 'Mensual') : '—') + '</b></div><div><small>Próxima renovación</small><b>' + (x.proximoPago ? fecha(x.proximoPago) : '—') + '</b></div><div><small>Vence la gift card</small><b>' + (x.giftcardVence ? fecha(x.giftcardVence) : '—') + '</b></div></div>';
+    var resumen = '<div class="fz-mini"><div><small>Saldo hoy</small><b>' + (x.saldoSar == null ? '—' : esc(Number(x.saldoSar).toFixed(2)) + ' SAR') + '</b></div><div><small>Amazon cobra</small><b>' + esc(x.cuotaSar || 15) + ' SAR ' + (x.planRenovacion === 'anual' ? 'al año' : 'al mes') + '</b></div><div><small>Próxima renovación</small><b>' + (x.proximoPago ? fecha(x.proximoPago) : '—') + '</b></div><div><small>El saldo alcanza hasta</small><b>' + (x.alcanzaHasta ? fecha(x.alcanzaHasta) : '—') + '</b></div></div>' +
+      (x.alertaTexto ? '<p class="pw-aviso" style="margin:8px 0">' + esc(x.alertaTexto) + '</p>' : '') +
+      '<p class="fz-sub">El sistema resta ' + esc(x.cuotaSar || 15) + ' SAR en cada renovación y le avisa (aquí y en «Pagos a proveedores por vencer») cuando el saldo ya no alcanza.' + (x.cobrosSar ? ' Desde el ' + fecha(x.saldoAl) + ' ya descontó ' + x.cobrosSar + ' renovación(es).' : '') + '</p>';
     var html = resumen + '<h4 class="fz-h4">Gift cards de esta cuenta</h4>' + tabla +
       '<h4 class="fz-h4">Registrar gift card nueva</h4><div class="fz-form">' +
       '<label>Fecha de compra<input type="date" name="fechaCompra" value="' + esc(hoy) + '" max="' + esc(hoy) + '">' + fe('fechaCompra') + '</label><label>Valor de la gift card (SAR)<input type="number" step="any" min="0" name="montoSar" placeholder="Ej. 50">' + fe('montoSar') + '</label>' +
       '<label>Costo en USD (Eneba)<input type="number" step="any" min="0" name="costoUsd" placeholder="Ej. 13.97">' + fe('costoUsd') + '</label><label>Cargo real en Lempiras (BAC)<input type="number" step="any" min="0" name="cargoHnl" placeholder="Se calcula con la tasa BAC">' + fe('cargoHnl') + '</label>' +
       '<p class="fz-sub w2" data-tasa-bac></p><input type="hidden" name="moneda" value="USD">' +
       '<label>Banco del libro<select name="bancoId"><option value="">— elegir —</option>' + (d.metodos || []).map(function (b) { return '<option value="' + esc(b.id) + '"' + (/bac/i.test(b.nombre) ? ' selected' : '') + '>' + esc(b.nombre) + '</option>'; }).join('') + '</select>' + fe('bancoId') + '</label><label>Tienda<input name="tienda" maxlength="40" value="Eneba"></label>' +
-      '<label>Vence la gift card<input type="date" name="vence">' + fe('vence') + '</label><label class="fz-check"><input type="checkbox" name="sumar" checked> Sumar al saldo de la cuenta</label></div>' +
-      '<h4 class="fz-h4">Saldo y renovación de la cuenta</h4><div class="fz-form"><label>Saldo actual (SAR) <small>(si lo corrige)</small><input type="number" step="any" min="0" name="saldoSar" placeholder="' + (x.saldoSar == null ? '' : esc(x.saldoSar)) + '"></label>' +
+      '<label>Vence la gift card <small>(fecha límite para canjear el código; si ya la canjeó o no vence, déjelo vacío)</small><input type="date" name="vence">' + fe('vence') + '</label><label class="fz-check"><input type="checkbox" name="sumar" checked> Sumar al saldo de la cuenta</label></div>' +
+      '<h4 class="fz-h4">Saldo y renovación de la cuenta</h4><div class="fz-form"><label>Corregir saldo (SAR) <small>(solo si Amazon muestra otro saldo; déjelo vacío y el sistema lo lleva solo)</small><input type="number" step="any" min="0" name="saldoSar" placeholder="' + (x.saldoSar == null ? '' : esc(x.saldoSar)) + '"></label>' +
+      '<label>Amazon cobra por renovación (SAR)<input type="number" step="any" min="0" name="cuotaSar" placeholder="15" value="' + esc(x.cuotaSar && x.cuotaSar !== 15 ? x.cuotaSar : '') + '"></label>' +
       '<label>Plan de renovación<select name="plan"><option value="">— sin cambio —</option><option value="mensual"' + (x.planRenovacion === 'mensual' ? ' selected' : '') + '>Mensual</option><option value="anual"' + (x.planRenovacion === 'anual' ? ' selected' : '') + '>Anual</option></select></label>' +
-      '<label>Próxima renovación<input type="date" name="prox" value="' + esc(x.proximoPago || '') + '"></label></div>' +
+      '<label>Próxima renovación <small>(el día que Amazon cobra la cuota)</small><input type="date" name="prox" value="' + esc(x.proximoPago || '') + '"></label></div>' +
       '<p class="fz-sub">La gift card se registra como compra real de Prime Video (USD → Lempiras con la tasa de BAC, editable). El saldo SAR y las fechas son solo de Finanzas: no tocan Control Maestro.</p>';
     var opid = opId();
     var m = modal('Gift cards · ' + x.correo, html, async function (mm) {
@@ -991,12 +997,12 @@
         var c = await api('fin_compra_registrar', { operationId: opid, compra: { productoId: prod.id, fecha: val(mm, 'fechaCompra'), cantidad: 1, costoTotal: Number(val(mm, 'costoUsd')), moneda: 'USD', cargoHnl: Number(val(mm, 'cargoHnl')), pago: 'banco', bancoId: val(mm, 'bancoId'), cuentaInventarioId: id, duracionDias: x.planRenovacion === 'anual' ? 365 : 30, referencia: ('Gift card ' + val(mm, 'montoSar') + ' SAR · ' + (val(mm, 'tienda') || 'Eneba')).slice(0, 80) } });
         await api('finp_giftcard_guardar', { cuentaId: id, operationId: opid, sumarSaldo: !!val(mm, 'sumar'), giftcard: { fechaCompra: val(mm, 'fechaCompra'), montoSar: Number(val(mm, 'montoSar')), costoUsd: Number(val(mm, 'costoUsd')), cargoHnl: Number(val(mm, 'cargoHnl')), tienda: val(mm, 'tienda'), vence: val(mm, 'vence'), loteId: c.loteId || '' } });
       }
-      if (val(mm, 'saldoSar') !== '' || val(mm, 'plan') || val(mm, 'prox') !== (x.proximoPago || '')) {
+      if (val(mm, 'saldoSar') !== '' || val(mm, 'plan') || val(mm, 'cuotaSar') !== '' || val(mm, 'prox') !== (x.proximoPago || '')) {
         var P = (r.plataformas || {}).primevideo || {}, def = P.defecto || {};
-        await api('finp_cuenta_config', { cuentaId: id, modalidad: x.modalidad || def.modalidad, moneda: x.moneda || def.moneda, frecuencia: x.frecuencia || def.frecuencia, proximoPago: val(mm, 'prox'), tarjetaId: x.tarjeta ? x.tarjeta.id : undefined, saldoSar: val(mm, 'saldoSar'), planRenovacion: val(mm, 'plan') || undefined });
+        await api('finp_cuenta_config', { cuentaId: id, modalidad: x.modalidad || def.modalidad, moneda: x.moneda || def.moneda, frecuencia: x.frecuencia || def.frecuencia, proximoPago: val(mm, 'prox'), tarjetaId: x.tarjeta ? x.tarjeta.id : undefined, saldoSar: val(mm, 'saldoSar'), cuotaSar: val(mm, 'cuotaSar') || undefined, planRenovacion: val(mm, 'plan') || undefined });
       }
       toast(hayGc ? 'Gift card registrada (1 compra) y saldo actualizado.' : 'Guardado.'); st.cta = {}; cargar(true);
-    }, 'Guardar', { alAbrir: function (mm) { var ir = function () { usarTasaBac(mm, { monto: 'costoUsd' }); }; ir(); mm.addEventListener('input', function (e) { if (e.target.name === 'costoUsd') ir(); }); mm.addEventListener('change', function (e) { if (e.target.name === 'bancoId') ir(); }); } });
+    }, 'Guardar', { alAbrir: function (mm) { var ir = function () { usarTasaBac(mm, { monto: 'costoUsd' }); }; ir(); mm.addEventListener('input', function (e) { if (e.target.name === 'costoUsd') ir(); if (e.target.name === 'saldoSar') { var su = mm.querySelector('[name="sumar"]'); if (su) su.checked = e.target.value === ''; } }); /* R225 · corregir el saldo reemplaza: la gift card no se suma aparte */ mm.addEventListener('change', function (e) { if (e.target.name === 'bancoId') ir(); }); } });
     m.classList.add('ancho');
   }
   function abrirCuenta(acc, plat, id) {
