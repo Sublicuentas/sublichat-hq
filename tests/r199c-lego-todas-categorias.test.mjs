@@ -45,7 +45,7 @@ test('Mi perfil: portada con el banner del usuario (solo marco), tema arriba, ci
   assert.match(movil, /#rbac-perfil > #profTemaUi \{ order: 2; \}/);
   assert.match(movil, /\.profile-summary-grid \{ display: grid !important; grid-template-columns: repeat\(3/);
   assert.doesNotMatch(css, /\.profile-cover \{[^}]*background-image/s, 'no se reemplaza el banner personal por un render');
-  assert.match(app, /function temaUiActual\(\)\{ return String\(readProfile\(\)\.temaUi\|\|''\)==='lego'\?'lego':'ejecutivo'; \}/);
+  assert.match(app, /function temaUiActual\(\)\{ const t=String\(readProfile\(\)\.temaUi\|\|''\); return t==='lego'\?'lego':t==='ejecutivo'\?'ejecutivo':'eduna'; \}/);
 });
 
 test('Catálogo (proyecto Relojes) fuera del menú de Sublichat; su pantalla, permisos y datos siguen existiendo', () => {

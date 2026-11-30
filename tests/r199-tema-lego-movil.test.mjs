@@ -7,18 +7,18 @@ import fs from 'node:fs';
 const R = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const app = R('sublichat-app.js'), css = R('ui-lego.css'), html = R('index.html'), perfil = R('api/perfil.js');
 
-test('A/E · Ejecutivo por defecto: sin preferencia o sin sesión el atributo es «ejecutivo»; la preferencia es POR USUARIO', () => {
-  assert.match(app, /function temaUiActual\(\)\{ return String\(readProfile\(\)\.temaUi\|\|''\)==='lego'\?'lego':'ejecutivo'; \}/);
-  assert.match(app, /const t=currentUser\(\)\?temaUiActual\(\):'ejecutivo';/);
+test('A/E · R227: sin preferencia o sin sesión el tema es Eduna (piel sobre «ejecutivo»); la preferencia es POR USUARIO', () => {
+  assert.match(app, /function temaUiActual\(\)\{ const t=String\(readProfile\(\)\.temaUi\|\|''\); return t==='lego'\?'lego':t==='ejecutivo'\?'ejecutivo':'eduna'; \}/);
+  assert.match(app, /const t=currentUser\(\)\?temaUiActual\(\):'eduna'; const ui=t==='lego'\?'lego':'ejecutivo';/);
   assert.match(app, /function profileKey\(\)\{return 'sublichat_profile_'\+norm\(currentUser\(\)/, 'el perfil local va por usuario: otro usuario no hereda el tema');
 });
 
 test('B/C · se guarda en el perfil del usuario (servidor) y se vuelve a aplicar al cargar; al cerrar sesión vuelve a Ejecutivo', () => {
   assert.match(app, /temaUi:p\.temaUi\|\|'',banner:/);
-  assert.match(perfil, /if \(body\.temaUi === 'lego' \|\| body\.temaUi === 'ejecutivo'\) update\.temaUi = body\.temaUi;/, 'solo dos valores; vacío no borra lo guardado en otro equipo');
+  assert.match(perfil, /if \(body\.temaUi === 'lego' \|\| body\.temaUi === 'ejecutivo' \|\| body\.temaUi === 'eduna'\) update\.temaUi = body\.temaUi;/, 'solo tres valores; vacío no borra lo guardado en otro equipo');
   assert.match(app, /function updateTopAdvisor\(\)\{\n    aplicarTemaUi\(\); \/\/ R199/);
   assert.match(app, /window\.addEventListener\('sublichat:profile-changed',aplicarTemaUi\);/);
-  assert.match(app, /document\.documentElement\.dataset\.ui='ejecutivo'; \/\/ R199 · el login siempre se ve Ejecutivo/);
+  assert.match(app, /document\.documentElement\.dataset\.ui='ejecutivo'; document\.documentElement\.classList\.add\('tema-eduna'\); \/\/ R199 · el login siempre se ve Ejecutivo/);
 });
 
 test('Mi perfil: selector de dos opciones (Clásico / Ejecutivo y Tema Lego) con radio accesible', () => {

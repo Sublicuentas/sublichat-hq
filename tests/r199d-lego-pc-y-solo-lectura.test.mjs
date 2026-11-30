@@ -30,7 +30,7 @@ test('Tokens y componentes comunes valen en PC y celular; la preferencia es la m
   assert.ok(css.indexOf('/* ---------- Tokens del tema (PC y celular)') < css.indexOf('@media (max-width: 767.98px) {'));
   assert.ok(css.indexOf('R199d · COMPONENTES LEGO COMUNES') > 0);
   assert.match(app, /Personalice la apariencia de Sublichat en PC y celular\. Solo cambia para usted\./);
-  assert.match(app, /function temaUiActual\(\)\{ return String\(readProfile\(\)\.temaUi\|\|''\)==='lego'\?'lego':'ejecutivo'; \}/, 'Ejecutivo por defecto');
+  assert.match(app, /function temaUiActual\(\)\{ const t=String\(readProfile\(\)\.temaUi\|\|''\); return t==='lego'\?'lego':t==='ejecutivo'\?'ejecutivo':'eduna'; \}/, 'Ejecutivo por defecto');
   assert.match(app, /temaUi:p\.temaUi\|\|''/, 'se guarda en el perfil del servidor: PC y celular la leen igual');
   assert.match(html, /ui-lego\.css\?v=20261120-r199d/);
 });
