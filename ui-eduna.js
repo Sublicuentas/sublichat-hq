@@ -100,6 +100,36 @@
     new MutationObserver(pedir).observe(H, { attributes: true, attributeFilter: ['class'] });
     revisar();
   }
+  // ---------- R232 · Efectos de mouse de la plantilla (igual que el portal de Publinexthn) ----------
+  // Bola pequeña que sigue al mouse, tarjetas que se inclinan en 3D y portada en capas. Solo con tema Eduna y con mouse.
+  function efectosMouse() {
+    var fino = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!fino || quieto) return;
+    var bola = D.createElement('div'); bola.id = 'eduCursor'; bola.setAttribute('aria-hidden', 'true'); D.body.appendChild(bola);
+    var obj = { x: -100, y: -100 }, pos = { x: -100, y: -100 }, vivo = false;
+    D.addEventListener('mousemove', function (e) { obj.x = e.clientX; obj.y = e.clientY; if (!vivo) { vivo = true; pos.x = obj.x; pos.y = obj.y; } bola.classList.toggle('on', activo()); }, { passive: true });
+    D.addEventListener('mouseleave', function () { bola.classList.remove('on'); vivo = false; });
+    var SOBRE = 'a,button,[role="button"],select,summary,label,[data-s],.v2-tab,.fz-tab';
+    D.addEventListener('mouseover', function (e) { bola.classList.toggle('sobre', !!(e.target.closest && e.target.closest(SOBRE))); }, { passive: true });
+    D.addEventListener('mousedown', function () { bola.classList.add('clic'); }); D.addEventListener('mouseup', function () { bola.classList.remove('clic'); });
+    (function mover() { pos.x += (obj.x - pos.x) * 0.2; pos.y += (obj.y - pos.y) * 0.2; bola.style.transform = 'translate3d(' + pos.x + 'px,' + pos.y + 'px,0)'; requestAnimationFrame(mover); })();
+    var TILT = '.v2k,.al-kpi,.home-mini-card,.focus-action-card', activa = null;
+    D.addEventListener('mousemove', function (e) {
+      if (!activo()) return;
+      var c = e.target.closest && e.target.closest(TILT);
+      if (activa && activa !== c) { activa.style.transform = ''; activa = null; }
+      if (!c) return; activa = c; c.classList.add('edu-tilt');
+      var r = c.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width - 0.5, dy = (e.clientY - r.top) / r.height - 0.5;
+      c.style.transform = 'perspective(800px) rotateX(' + (-dy * 7).toFixed(2) + 'deg) rotateY(' + (dx * 7).toFixed(2) + 'deg) translateY(-3px)';
+    }, { passive: true });
+    D.addEventListener('mousemove', function (e) {
+      if (!activo()) return;
+      var h = e.target.closest && e.target.closest('.edu-hero, .lic-web-login-scene'); if (!h) return;
+      var r = h.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+      h.querySelectorAll('.edu-deco').forEach(function (d, i) { var k = (i % 3 + 1) / 70; d.style.translate = (x * k).toFixed(1) + 'px ' + (y * k).toFixed(1) + 'px'; });
+    }, { passive: true });
+  }
   window.SublichatEduna = { decorar: decorar, revisar: pedir };
+  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', efectosMouse); else efectosMouse();
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();

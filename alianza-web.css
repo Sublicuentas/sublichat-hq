@@ -332,3 +332,13 @@ html,body{font-family:var(--az-f)}
 .az-kpi-ico{float:none;position:absolute;right:16px;top:16px;margin:0}
 .az-kpi .az-kpi-l{padding-right:60px;min-height:34px}
 @media (max-width:760px){.az-kpi-ico{width:40px;height:40px;font-size:17px;right:12px;top:12px}.az-kpi .az-kpi-l{padding-right:44px;min-height:40px}}
+/* R232 · periodo visible al lado de Hoy/Semana/… y bola del mouse más pequeña */
+.az-per-fila{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.az-per-fila .az-seg{margin:0}
+.az-per-rango{font-size:13px;font-weight:600;color:var(--az-tx2);background:#F7F4F0;border-radius:999px;padding:7px 12px}
+#azCursor{width:22px;height:22px;margin:-11px 0 0 -11px;border-color:rgba(14,17,22,.22)}
+#azCursor::after{width:3px;height:3px;margin:-1.5px 0 0 -1.5px}
+#azCursor.sobre{width:34px;height:34px;margin:-17px 0 0 -17px;background:rgba(209,0,0,.07);border-color:rgba(209,0,0,.3)}
+#azCursor.clic{width:16px;height:16px;margin:-8px 0 0 -8px}
+.az-marca-btns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+.az-marca-btns label{cursor:pointer;display:inline-flex;align-items:center;gap:6px}

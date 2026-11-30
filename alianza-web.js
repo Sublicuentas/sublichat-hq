@@ -57,7 +57,9 @@
     const html = SECCIONES.map(([k, t]) => `<button type="button" data-sec="${k}"${k === actual ? ' aria-current="page"' : ''}>${ico(ICONO[k])}<span>${t}</span></button>`).join('');
     $('azNav').innerHTML = html; $('azNavMovil').innerHTML = html;
   }
+  let navSeq = 0;
   function ir(sec) {
+    navSeq++;
     actual = SECCIONES.some(([k]) => k === sec) ? sec : 'inicio';
     pintarNav();
     $('azTitulo').textContent = SECCIONES.find(([k]) => k === actual)[1];
@@ -84,12 +86,23 @@
   const kpiIco = (l) => { const x = ICONO_KPI.find(([re]) => re.test(l)) || [0, 'sparkles', 1]; return `<span class="az-kpi-ico az-bg-${x[2]}">${ico(x[1], true)}</span>`; };
   const kpi = (l, v, s, rojo) => `<div class="az-card az-kpi az-tilt${rojo ? ' az-kpi-rojo' : ''}">${kpiIco(l)}<div class="az-kpi-l">${esc(l)}</div><div class="az-kpi-v">${esc(v)}</div>${s ? `<div class="az-kpi-s">${esc(s)}</div>` : ''}</div>`;
   // R227 · Portada estilo Eduna (fondo pastel liso, ola blanca, formas y el personaje de Publinexthn). Solo piel visual.
-  const PJ = '/assets/alianza/publinexthn-personaje.jpg'; // local en la web y en la APK
+  // R232 · logo y personaje EDITABLES (Mi negocio). Se recuerdan en el teléfono para que hasta la entrada salga con los suyos.
+  const LOGO0 = '/assets/alianza/publinexthn-logo.jpg', PJ0 = '/assets/alianza/publinexthn-personaje.jpg';
+  let MARCA = (() => { try { return JSON.parse(localStorage.getItem('publinexthn_marca') || '{}') || {}; } catch (_) { return {}; } })();
+  const urlMarca = (u) => (u && u.startsWith('/api/') ? BASE + u : u);
+  const LOGO = () => urlMarca(MARCA.logo) || LOGO0, PJF = () => urlMarca(MARCA.personaje) || PJ0;
+  function aplicarMarca() {
+    document.querySelectorAll('.az-side-logo, .az-login-logo, [data-marca="logo"]').forEach((i) => { if (i.getAttribute('src') !== LOGO()) i.src = LOGO(); });
+    document.querySelectorAll('.az-hero-pj, .az-login-pj, [data-marca="personaje"]').forEach((i) => { if (i.getAttribute('src') !== PJF()) i.src = PJF(); });
+    const fav = document.querySelector('link[rel="icon"]'); if (fav) fav.href = PJF();
+  }
+  async function refrescarMarca() { try { const m = await api('ver_marca'); MARCA = { logo: m.logo || '', personaje: m.personaje || '' }; localStorage.setItem('publinexthn_marca', JSON.stringify(MARCA)); } catch (_) {} aplicarMarca(); }
+  aplicarMarca();
   const heroHtml = (etq, titulo, texto) => `<section class="az-hero" aria-label="${esc(titulo)}"><div class="az-hero-txt"><span class="az-etq">${esc(etq)}</span><h2>${esc(titulo)}</h2><p>${esc(texto)}</p></div>
     <div class="az-dec az-puntos" style="left:46%;top:18px"></div><div class="az-dec az-circulo" style="right:380px;bottom:54px"></div>
     <svg class="az-dec az-cruces" style="left:57%;bottom:22px" viewBox="0 0 70 80" aria-hidden="true"><g stroke="#F7941D" stroke-width="4" stroke-linecap="round"><path d="M14 8v14M7 15h14"/><path d="M46 2v14M39 9h14"/><path d="M34 30v14M27 37h14"/><path d="M58 34v14M51 41h14"/><path d="M10 46v14M3 53h14"/><path d="M40 62v14M33 69h14"/></g></svg>
     <svg class="az-dec az-garabato" style="right:320px;top:22px" viewBox="0 0 44 34" aria-hidden="true"><path d="M3 10c4-8 10-8 9 1s6 12 10 3 10-9 10 1 6 11 9 4" fill="none" stroke="#0E1116" stroke-width="2.6" stroke-linecap="round"/></svg>
-    <div class="az-dec az-aro" style="right:296px;top:52px"></div><div class="az-hero-circ"></div><img class="az-hero-pj" src="${PJ}" alt="" aria-hidden="true">
+    <div class="az-dec az-aro" style="right:296px;top:52px"></div><div class="az-hero-circ"></div><img class="az-hero-pj" src="${PJF()}" alt="" aria-hidden="true">
     <svg class="az-hero-ola" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 44 C 240 6 520 8 760 40 S 1200 82 1440 22 V70 H0Z"/></svg></section>`;
   // R227 · las tarjetas aparecen suave al entrar a cada sección (una vez por pintado; respeta «reducir movimiento»).
   const quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -126,13 +139,14 @@
 
   const VISTAS = {
     async inicio() {
-      cargando();
-      const [t, c] = await Promise.all([api('tablero'), api('ver_corte')]);
+      cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
+      const [t, c] = await Promise.all([api('tablero'), api('ver_corte')]); if (yo !== navSeq) return;
       const p = t.periodos[periodoInicio];
+      const rango = p.desde === p.hasta ? fecha(p.desde) : `${fecha(p.desde)} – ${fecha(p.hasta)}`; // R232 · se ve qué periodo es
       const r = c.resumen || {};
       $('azVista').innerHTML = `
-        ${heroHtml('Bienvenida a Publinexthn', 'Tu pantalla, tu mundo', `Así va tu negocio: ${t.clientes.activos} clientes activos y ${p.ventas + p.renovaciones} cobros en este periodo.`)}
-        <div class="az-seg" role="group">${PERIODOS.map(([k, n]) => `<button type="button" data-per="${k}" aria-pressed="${k === periodoInicio}">${n}</button>`).join('')}</div>
+        ${heroHtml('Bienvenida a Publinexthn', 'Tu pantalla, tu mundo', `Así va tu negocio: ${t.clientes.activos} clientes activos y ${p.ventas + p.renovaciones} cobros ${({ hoy: 'hoy', semana: 'esta semana', quincena: 'esta quincena', mes: 'este mes', anio: 'este año' })[periodoInicio] || 'en este periodo'}.`)}
+        <div class="az-per-fila"><div class="az-seg" role="group">${PERIODOS.map(([k, n]) => `<button type="button" data-per="${k}" aria-pressed="${k === periodoInicio}">${n}</button>`).join('')}</div><span class="az-per-rango" id="azRango">🗓️ ${esc(rango)}</span></div>
         <div class="az-grid az-g4">
           ${kpi('Cobrado', p.cobrado, `${p.ventas + p.renovaciones} cobros · ticket ${p.ticket}`)}
           ${kpi('Mi ganancia', p.ganancia, '50 % de la ganancia', true)}
@@ -159,8 +173,8 @@
     },
 
     async clientes() {
-      cargando();
-      const r = await api('listar_clientes'); cacheClientes = r.clientes;
+      cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
+      const r = await api('listar_clientes'); cacheClientes = r.clientes; if (yo !== navSeq) return;
       const pintar = (q) => {
         const qq = q.trim().toLowerCase();
         const xs = r.clientes.filter((c) => !qq || `${c.codigo} ${c.nombre} ${c.telefono}`.toLowerCase().includes(qq));
@@ -175,8 +189,8 @@
     },
 
     async renovaciones() {
-      cargando();
-      const [t, pend] = await Promise.all([api('tablero'), api('listar_cobros', { pendientes: true })]);
+      cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
+      const [t, pend] = await Promise.all([api('tablero'), api('listar_cobros', { pendientes: true })]); if (yo !== navSeq) return;
       $('azVista').innerHTML = `<div class="az-barra"><button class="az-btn az-btn-main" id="azNuevoCobro" type="button">Registrar cobro</button></div>
         <div class="az-card az-scroll"><h2>Cobros pendientes <small>${pend.cobros.length} · incluye ventas que Sublicuentas registró por usted</small></h2>
           ${pend.cobros.length ? `<table class="az-tabla"><thead><tr><th></th><th>Cliente</th><th>Servicio</th><th class="num">Precio</th><th></th></tr></thead><tbody>${pend.cobros.map((x) => `<tr><td><input type="checkbox" data-pend="${esc(x.id)}" aria-label="Elegir"></td><td><span class="az-cod">${esc(x.clienteCodigo)}</span> ${esc(x.clienteNombre)}</td><td>${esc(x.plataforma)} <span class="az-chip">${x.tipo === 'renovacion' ? 'Renovación' : 'Nueva'}</span>${x.origen === 'sublicuentas' ? ' <span class="az-chip az-chip-rojo">Registrada por Sublicuentas</span>' : ''}${x.cuentaRef ? `<div class="az-kpi-s">${esc(x.cuentaRef)}</div>` : ''}</td><td class="num">${esc(x.precio)}</td><td class="num"><button class="az-btn az-btn-chico" type="button" data-anular="${esc(x.id)}">Anular</button></td></tr>`).join('')}</tbody></table>
@@ -199,8 +213,8 @@
     },
 
     async mejores() {
-      cargando();
-      const t = await api('tablero');
+      cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
+      const t = await api('tablero'); if (yo !== navSeq) return;
       const TABS = [['porIngreso', 'Por ingreso'], ['porGanancia', 'Por ganancia'], ['porFrecuencia', 'Más compras'], ['masAntiguos', 'Más antiguos']];
       let tab = 'porIngreso';
       const pintar = () => {
@@ -215,8 +229,8 @@
     },
 
     async ganancias() {
-      cargando();
-      const t = await api('tablero'); const m = t.periodos.mes, a = t.periodos.anio;
+      cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
+      const t = await api('tablero'); const m = t.periodos.mes, a = t.periodos.anio; if (yo !== navSeq) return;
       $('azVista').innerHTML = `<div class="az-grid az-g4">
           ${kpi('Mi ganancia del mes', m.ganancia, `Cobrado ${m.cobrado}`, true)}
           ${kpi('Cuota del mes', m.cuota, 'Costo + 50 % de Sublicuentas')}
@@ -229,8 +243,8 @@
     },
 
     async cortes() {
-      cargando();
-      const [c, l] = await Promise.all([api('ver_corte'), api('listar_cortes')]);
+      cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
+      const [c, l] = await Promise.all([api('ver_corte'), api('listar_cortes')]); if (yo !== navSeq) return;
       // Cortes que ya terminaron y siguen sin cerrar (los últimos 2) — para que Diana los cierre a tiempo.
       const hoy = hoyHN(), ids = [];
       const [y, m, d] = hoy.split('-').map(Number);
@@ -238,6 +252,7 @@
       const cerrados = new Set(l.cortes.map((x) => x.periodoId));
       const porCerrar = [];
       for (const id of ids) if (!cerrados.has(id)) { const v = await api('ver_corte', { periodoId: id }); if (v.estado === 'ABIERTO' && v.resumen.incluidos + v.resumen.porVerificarCosto > 0) porCerrar.push([id, v]); }
+      if (yo !== navSeq) return;
       const bloque = (id, v, actualCorte) => { const r = v.resumen; return `<div class="az-card"><h2>${esc(corteNombre(id))} <small>${actualCorte ? 'en curso' : 'listo para cerrar'}</small></h2>
         <div class="az-fila"><span>Cobrado (${r.incluidos} cobros)</span><b>${esc(r.ingresos)}</b></div>
         <div class="az-fila"><span>Costo de cuentas${(r.cargos || []).some((c) => c.reparto === '50/50') ? ` (incluye cupos vacíos ${esc(r.cuposVacios)})` : ''}</span><b>${esc(r.costos)}</b></div>
@@ -261,8 +276,8 @@
 
 
     async pedidos() {
-      cargando();
-      const [t, l, cb] = await Promise.all([api('tablero'), api('listar_pedidos'), api('listar_cobros')]);
+      cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
+      const [t, l, cb] = await Promise.all([api('tablero'), api('listar_pedidos'), api('listar_cobros')]); if (yo !== navSeq) return;
       const nuevas = cb.cobros.filter((x) => x.tipo === 'nueva' && x.cobrado).slice(0, 8);
       const m = t.periodos.mes;
       $('azVista').innerHTML = `<div class="az-barra"><button class="az-btn az-btn-main" id="azNuevoPed" type="button">Pedir a Sublicuentas</button><button class="az-btn" id="azNuevaVenta" type="button">Registrar venta</button></div>
@@ -276,8 +291,8 @@
     },
 
     async combos() {
-      cargando();
-      const r = await api('listar_combos');
+      cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
+      const r = await api('listar_combos'); if (yo !== navSeq) return;
       $('azVista').innerHTML = `<div class="az-barra"><button class="az-btn az-btn-main" id="azNuevoCombo" type="button">Nuevo combo</button></div>
         ${r.combos.length ? `<div class="az-grid az-g3">${r.combos.map((c) => `<div class="az-card"><h2>${esc(c.nombre)} ${c.campana ? `<span class="az-chip az-chip-rojo">${esc(c.campana)}</span>` : ''}</h2>
           <div class="az-kpi-s" style="margin-bottom:8px">${c.items.map((i) => esc(i.plataforma)).join(' + ')}${c.hasta ? ` · hasta ${fecha(c.hasta)}` : ''}</div>
@@ -294,8 +309,8 @@
     },
 
     async analitica() {
-      cargando();
-      const a = await api('analitica'); const c = a.comparacion;
+      cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
+      const a = await api('analitica'); const c = a.comparacion; if (yo !== navSeq) return;
       const vr = (v) => (v == null ? 'sin base anterior' : `${v > 0 ? '+' : ''}${v} % contra el mes pasado`);
       const max = Math.max(1, ...a.porMes.map((m) => m.cobradoNum));
       const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -311,8 +326,8 @@
     },
 
     async reportes() {
-      const hoy = hoyHN();
-      const cl = cacheClientes || (cacheClientes = (await api('listar_clientes')).clientes);
+      const hoy = hoyHN(), yo = navSeq;
+      const cl = cacheClientes || (cacheClientes = (await api('listar_clientes')).clientes); if (yo !== navSeq) return;
       $('azVista').innerHTML = `<div class="az-card az-no-print"><div class="az-form-2" style="grid-template-columns:repeat(5,minmax(0,1fr))">
           <label class="az-field"><span>Reporte</span><select id="rTipo"><option value="cobros">Facturación (cobros)</option><option value="costos">Costos y reparto</option><option value="cortes">Cortes</option><option value="clientes">Clientes</option></select></label>
           <label class="az-field"><span>Desde</span><input id="rDesde" type="date" value="${hoy.slice(0, 8)}01"></label>
@@ -334,10 +349,10 @@
       const celda = (f, c) => (c[2] === 'L' ? Lf(f[c[0]]) : c[2] === 'f' ? (f[c[0]] ? fecha(f[c[0]]) : '—') : esc(texto(f, c)));
       const cargar = async () => {
         const tipo = $('rTipo').value;
-        const r = await api('reporte', { tipo: tipo === 'costos' ? 'costos' : tipo, desde: $('rDesde').value, hasta: $('rHasta').value, plataforma: $('rPlat').value, clienteId: $('rCli').value });
+        const r = await api('reporte', { tipo: tipo === 'costos' ? 'costos' : tipo, desde: $('rDesde').value, hasta: $('rHasta').value, plataforma: $('rPlat').value, clienteId: $('rCli').value }); if (yo !== navSeq) return;
         ult = { tipo, r, cols: COLS[tipo] };
         const tot = r.totales ? `<div class="az-fila az-total"><span>Totales · ${r.filas.length} filas${r.totales.sinCosto ? ` · ${r.totales.sinCosto} sin costo` : ''}</span><b>${tipo === 'cobros' ? Lf(r.totales.precio) : `${Lf(r.totales.precio)} · costo ${Lf(r.totales.costo)} · mi 50 % ${Lf(r.totales.diana)}`}</b></div>` : `<p class="az-nota">${r.filas.length} filas.</p>`;
-        $('rOut').innerHTML = `<div class="az-card az-scroll az-print"><div class="az-print-head"><img src="/assets/alianza/publinexthn-logo.jpg" alt="Publinexthn"><span>${esc($('rTipo').selectedOptions[0].text)} · ${fecha($('rDesde').value)} – ${fecha($('rHasta').value)}</span></div>
+        $('rOut').innerHTML = `<div class="az-card az-scroll az-print"><div class="az-print-head"><img src="${LOGO()}" alt="Publinexthn"><span>${esc($('rTipo').selectedOptions[0].text)} · ${fecha($('rDesde').value)} – ${fecha($('rHasta').value)}</span></div>
           ${r.filas.length ? `<table class="az-tabla"><thead><tr>${ult.cols.map((c) => `<th${c[2] === 'L' ? ' class="num"' : ''}>${c[1]}</th>`).join('')}</tr></thead><tbody>${r.filas.map((f) => `<tr>${ult.cols.map((c) => `<td${c[2] === 'L' ? ' class="num"' : ''}>${celda(f, c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${tot}` : '<div class="az-vacio">No hay datos con esos filtros.</div>'}</div>`;
       };
       $('rVer').addEventListener('click', (e) => enviar(e.currentTarget, cargar));
@@ -356,8 +371,8 @@
     },
 
     async entregas() {
-      cargando();
-      const l = await api('listar_pedidos');
+      cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
+      const l = await api('listar_pedidos'); if (yo !== navSeq) return;
       const GR = [['abiertos', 'Por atender', ['SOLICITADO', 'EN_PROCESO']], ['entregados', 'Entregados', ['ENTREGADO', 'RESUELTO']], ['incidencias', 'Incidencias', ['INCIDENCIA']], ['rechazados', 'Rechazados', ['RECHAZADO']]];
       let g = entregasTab;
       const pintar = () => {
@@ -373,8 +388,8 @@
     },
 
     async sorteos() {
-      cargando();
-      const [r, T] = await Promise.all([api('listar_sorteos'), cargarTemas()]);
+      cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
+      const [r, T] = await Promise.all([api('listar_sorteos'), cargarTemas()]); if (yo !== navSeq) return;
       const EST = { borrador: ['En revisión de Sublicuentas', 'az-chip-av'], rechazado: ['Necesita cambios', 'az-chip-rojo'], aprobado: ['Aprobado: listo para publicar', 'az-chip-ok'], activo: ['Publicado', 'az-chip-ok'], sorteado: ['Realizado', ''], anulado: ['Anulado', ''] };
       const hoy = hoyHN();
       const reglasTxt = (s) => `${[s.reglas.compra && 'compras', s.reglas.renovacion && 'renovaciones', s.reglas.combo && 'combos'].filter(Boolean).join(', ')} · ${s.reglas.boletosPorCobro} por cobro · máx. ${s.reglas.maxPorCliente} por cliente${s.reglas.montoMinimoCentavos ? ` · desde ${esc(s.reglas.montoMinimo)}` : ''}`;
@@ -400,10 +415,12 @@
     },
 
     async negocio() {
-      cargando();
-      const n = await api('mi_negocio'); const p = n.perfil;
+      cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
+      const n = await api('mi_negocio'); const p = n.perfil; if (yo !== navSeq) return;
       $('azVista').innerHTML = `<div class="az-grid az-g2">
-        <div class="az-card"><div class="az-negocio-head"><img src="/assets/alianza/publinexthn-personaje.jpg" alt=""><img src="/assets/alianza/publinexthn-logo.jpg" alt="Publinexthn" style="width:200px;border-radius:0"></div>
+        <div class="az-card"><div class="az-negocio-head"><img src="${PJF()}" alt="" data-marca="personaje"><img src="${LOGO()}" alt="Publinexthn" data-marca="logo" style="width:200px;border-radius:0"></div>
+          <div class="az-marca-btns"><label class="az-btn az-btn-chico"><i class="azi azi-upload" aria-hidden="true"></i> Cambiar logo<input type="file" accept="image/png,image/jpeg,image/webp" data-subir="logo" hidden></label><label class="az-btn az-btn-chico"><i class="azi azi-upload" aria-hidden="true"></i> Cambiar personaje<input type="file" accept="image/png,image/jpeg,image/webp" data-subir="personaje" hidden></label>${MARCA.logo || MARCA.personaje ? '<button class="az-btn az-btn-chico" type="button" id="azMarcaOrig">Volver al original</button>' : ''}</div>
+          <p class="az-nota" style="margin-top:6px">Su logo y su personaje salen en el menú, la portada, los reportes y en la ficha de cada cliente.</p>
           <div class="az-form">
             <label class="az-field"><span>Lema</span><input id="azLema" maxlength="80" value="${esc(p.lema)}"></label>
             <label class="az-field"><span>WhatsApp de contacto</span><input id="azContacto" inputmode="tel" placeholder="+504 9999-9999" value="${esc(p.contacto)}"></label>
@@ -428,6 +445,10 @@
         <label class="az-check" style="margin-top:10px"><input type="checkbox" id="azAutorizo"${n.mediosPago && n.mediosPago.autorizado ? ' checked' : ''}> Autorizo mostrar estas cuentas a mis clientes en sus fichas, incluidas las que están a nombre de otra persona.</label>
         <p class="az-nota">No escriba números de identidad: no se guardan.</p>
         <div class="az-acciones"><button class="az-btn az-btn-main az-btn-chico" type="button" id="azMediosOk">Guardar métodos de pago</button></div>`;
+      // R232 · subir logo / personaje: se achica en el teléfono (máx. 640 px) antes de enviarse
+      $('azVista').querySelectorAll('[data-subir]').forEach((inp) => inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; if (!f) return;
+        enviar(inp.closest('label'), async () => { const dato = await achicarImagen(f, 640); await api('guardar_marca', { [inp.dataset.subir]: dato }); await refrescarMarca(); toast(inp.dataset.subir === 'logo' ? 'Logo actualizado.' : 'Personaje actualizado.'); VISTAS.negocio(); }); }));
+      if ($('azMarcaOrig')) $('azMarcaOrig').addEventListener('click', (e) => enviar(e.currentTarget, async () => { if (!confirm('¿Volver al logo y personaje originales?')) return; await api('guardar_marca', { logo: null, personaje: null }); await refrescarMarca(); toast('Listo: imágenes originales.'); VISTAS.negocio(); }));
       $('azMedioMas').addEventListener('click', () => $('azMediosLista').insertAdjacentHTML('beforeend', filaMedio()));
       $('azMediosLista').addEventListener('change', (e) => { const sel = e.target.closest('[data-m="logo"]'); if (!sel) return; const f = sel.closest('.az-medio'), vis = f.querySelector('[data-m="vista"]'), nom = f.querySelector('[data-m="nombre"]');
         vis.className = `az-logo-banco logo-${sel.value}`; vis.textContent = sel.value === 'custom' ? '$' : ''; if (sel.value !== 'custom' && (!nom.value || BANCOS.some((x) => x[1] === nom.value))) nom.value = BANCOS.find((x) => x[0] === sel.value)[1]; });
@@ -637,6 +658,18 @@
   }
 
   let xlsxListo = null;
+  function achicarImagen(archivo, max) {
+    return new Promise((ok, mal) => {
+      if (!/^image\/(png|jpeg|webp)$/.test(archivo.type)) return mal(new Error('Use una imagen PNG, JPG o WEBP.'));
+      const img = new Image(), u = URL.createObjectURL(archivo);
+      img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        let d = c.toDataURL('image/webp', 0.86); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/png');
+        if (d.length > 420000) d = c.toDataURL('image/jpeg', 0.8);
+        if (d.length > 420000) return mal(new Error('La imagen es muy pesada. Pruebe con una más pequeña.')); ok(d); };
+      img.onerror = () => { URL.revokeObjectURL(u); mal(new Error('No se pudo leer la imagen.')); }; img.src = u;
+    });
+  }
   function cargarXlsx() {
     if (window.XLSX) return Promise.resolve();
     return xlsxListo || (xlsxListo = new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => { xlsxListo = null; mal(new Error('No se pudo cargar Excel. Revise la conexión.')); }; document.head.appendChild(s); }));
@@ -776,6 +809,7 @@
     $('azQuien').textContent = 'Publinexthn';
     ir((location.hash || '').slice(1) || 'inicio');
     precargar(); // R231
+    refrescarMarca(); // R232
   }
 
   // ------------------------------------------------------------------ R231 · efectos de mouse de la plantilla Eduna

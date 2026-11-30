@@ -138,3 +138,13 @@ html.tema-eduna:not(#eA):not(#eB):not(#eC):not(#eD) #login .login-card{border-ra
 html.tema-eduna:not(#eA):not(#eB):not(#eC):not(#eD) #login .login-card h2{font-family:var(--edu-font-t)!important;font-weight:800!important;letter-spacing:-.03em!important;color:var(--edu-ink)!important}
 html.tema-eduna:not(#eA):not(#eB):not(#eC):not(#eD) #login .login-card .field{border-radius:12px!important}
 html.tema-eduna:not(#eA):not(#eB):not(#eC):not(#eD) #login .login-card button#loginBtn,html.tema-eduna:not(#eA):not(#eB):not(#eC):not(#eD) #login .login-card .lic-login-submit,html.tema-eduna:not(#eA):not(#eB):not(#eC):not(#eD) #login .login-card button[type=submit]{border-radius:999px!important;background:var(--edu-red)!important;box-shadow:0 12px 26px rgba(226,35,26,.28)!important}
+/* R232 · bola pequeña que sigue al mouse y tarjetas 3D (solo tema Eduna, solo con mouse) */
+html.tema-eduna #eduCursor{position:fixed;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border:1px solid rgba(14,17,22,.22);border-radius:50%;pointer-events:none;z-index:99999;opacity:0;transition:opacity .3s,width .3s,height .3s,margin .3s,background-color .3s,border-color .3s}
+html.tema-eduna #eduCursor::after{content:"";position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;background:var(--theme-accent,#E2231A)}
+html.tema-eduna #eduCursor.on{opacity:1}
+html.tema-eduna #eduCursor.sobre{width:34px;height:34px;margin:-17px 0 0 -17px;background:rgba(226,35,26,.07);border-color:rgba(226,35,26,.3)}
+html.tema-eduna #eduCursor.sobre::after{opacity:0}
+html.tema-eduna #eduCursor.clic{width:16px;height:16px;margin:-8px 0 0 -8px}
+html.tema-eduna .edu-tilt{transition:transform .5s cubic-bezier(.215,.61,.355,1),box-shadow .35s;will-change:transform}
+html.tema-eduna .edu-deco{transition:translate .6s cubic-bezier(.2,.7,.2,1)}
+@media (prefers-reduced-motion:reduce){html.tema-eduna #eduCursor{display:none}}
