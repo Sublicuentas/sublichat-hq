@@ -29,7 +29,7 @@
     else if (sub === 'pedidos') p = api('listar_pedidos');
     else if (sub === 'ventas') p = Promise.all([api('listar_clientes'), api('listar_combos'), api('listar_cobros', { pendientes: true })]).then(function (r) { return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), combos: r[1].combos, pend: r[2].cobros }; });
     else if (sub === 'sorteos') p = api('listar_sorteos');
-    else if (sub === 'clientes') p = api('listar_clientes');
+    else if (sub === 'clientes') p = Promise.all([api('listar_clientes'), api('listar_lotes')]).then(function (r) { return { total: r[0].total, clientes: r[0].clientes, lotes: r[1].lotes }; });
     else p = Promise.all([api('listar_sesiones'), api('telegram_estado'), api('estado_alianza')]).then(function (r) { return { sesiones: r[0].sesiones, tg: r[1].vinculos, est: r[2] }; });
     p.then(function (r) { datos = r; }).catch(function (e) { error = e.message; }).then(pintar);
   }
@@ -131,9 +131,9 @@
       }).join('') : '<div class="fz-card fz-vacio">Aún no hay sorteos.</div>');
     }
     if (sub === 'clientes') {
-      return '<div class="fz-card"><h3>Clientes de Publinexthn <small>' + datos.total + '</small></h3>' + (datos.clientes.length ? '<table class="pw-t"><thead><tr><th>Código</th><th>Nombre</th><th>WhatsApp</th><th>Estado</th></tr></thead><tbody>' + datos.clientes.map(function (c) {
+      return importarHtml() + '<div class="fz-card"><h3>Clientes de Publinexthn <small>' + datos.total + '</small></h3>' + (datos.clientes.length ? '<table class="pw-t"><thead><tr><th>Código</th><th>Nombre</th><th>WhatsApp</th><th>Estado</th></tr></thead><tbody>' + datos.clientes.map(function (c) {
         return '<tr><td><b>' + esc(c.codigo) + '</b></td><td>' + esc(c.nombre) + '</td><td>' + esc(c.telefono || '—') + '</td><td>' + (c.estado === 'activo' ? '<span class="fz-pill ok">Activo</span>' : '<span class="fz-pill">Inactivo</span>') + '</td></tr>';
-      }).join('') + '</tbody></table>' : '<p class="fz-sub">Diana aún no tiene clientes.</p>') + '<p class="fz-sub">Solo consulta: los clientes los maneja Diana desde su portal.</p></div>';
+      }).join('') + '</tbody></table>' : '<p class="fz-sub">Diana aún no tiene clientes.</p>') + '</div>';
     }
     var est = datos.est || {};
     var switchHtml = '<div class="fz-card"><h3>Estado de la alianza</h3>' + (est.pausada
@@ -144,6 +144,31 @@
     }).join('') : '<p class="fz-sub">Nadie de la alianza tiene sesión abierta.</p>') + '<p class="fz-sub">Para quitar el acceso para siempre, retire al usuario en Permisos.</p></div>' +
       '<div class="fz-card"><h3>Telegram de la alianza</h3>' + (datos.tg.length ? datos.tg.map(function (v) { return '<div class="pw-row al-fila"><span><b>' + esc(v.usuario) + '</b>' + (v.nombre ? ' · ' + esc(v.nombre) : '') + ' · desde ' + fecha(v.desde) + '</span><button type="button" class="fz-btn sec" data-al-tgx="' + esc(v.id) + '">Desconectar</button></div>'; }).join('') : '<p class="fz-sub">Diana aún no conecta Telegram.</p>') + '<p class="fz-sub">En el bot, Sublicuentas usa /alianza para atender pedidos y ver lo pendiente de pago.</p></div>';
   }
+  // R223 · Sublicuentas sube el Excel de clientes de Diana (mismas reglas que en su portal: vista previa en el servidor,
+  // sin teléfonos, sin claves, sin filas de ejemplo; no crea cobros ni entra a cortes; se puede revertir).
+  var PLANTILLA = ['Codigo cliente', 'Nombre cliente', 'Servicio', 'Precio venta HNL', 'Correo cuenta administrada', 'Perfil o cupo', 'Fecha inicio AAAA-MM-DD', 'Fecha vencimiento AAAA-MM-DD', 'Observaciones'];
+  var imp = { filas: null, previa: null, error: '', leyendo: false };
+  function importarHtml() {
+    var p = imp.previa, lotes = (datos && datos.lotes) || [];
+    var errores = p ? p.avisos.filter(function (a) { return a.nivel === 'error'; }) : [], avisos = p ? p.avisos.filter(function (a) { return a.nivel !== 'error'; }) : [];
+    return '<div class="fz-card"><h3>Subir clientes de Diana desde Excel</h3>' +
+      '<p class="fz-sub">Primero sale una vista previa; nada se guarda hasta que toque «Importar». No se importan teléfonos, claves ni filas de ejemplo. Un mismo cliente con varios servicios queda como una sola persona. Lo importado no crea cobros ni entra a cortes.</p>' +
+      '<div class="fz-form in"><label>Archivo<input type="file" data-al-iarch accept=".xlsx,.xls,.csv"></label><button type="button" class="fz-btn sec" data-al-iplant>Descargar plantilla</button></div>' +
+      (imp.leyendo ? '<p class="fz-sub">Leyendo el archivo…</p>' : '') + (imp.error ? '<p class="pw-aviso">' + esc(imp.error) + '</p>' : '') +
+      (p ? '<div class="al-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + kpi('Personas', String(p.personas), '') + kpi('Servicios', String(p.servicios), p.omitidas ? p.omitidas + ' filas de ejemplo omitidas' : '') + kpi('Errores', String(p.errores), p.errores ? 'Corríjalos en el Excel y vuelva a subirlo' : 'Listo para importar') + '</div>' +
+        (errores.length ? '<p class="pw-aviso">' + errores.slice(0, 20).map(function (a) { return 'Fila ' + a.fila + ': ' + esc(a.texto); }).join('<br>') + '</p>' : '') +
+        (avisos.length ? '<p class="fz-sub">' + avisos.slice(0, 10).map(function (a) { return 'Fila ' + a.fila + ': ' + esc(a.texto); }).join('<br>') + '</p>' : '') +
+        (p.muestra.length ? '<table class="pw-t"><thead><tr><th>Fila</th><th>Cliente</th><th>Servicio</th><th>Precio</th><th>Vence</th><th>Cuenta</th></tr></thead><tbody>' + p.muestra.map(function (x) { return '<tr><td>' + x.fila + '</td><td>' + esc(x.cliente) + '</td><td>' + esc(x.servicio) + '</td><td>' + esc(x.precio || '—') + '</td><td>' + (x.vence ? fecha(x.vence) : '—') + '</td><td>' + esc(x.cuenta || '—') + '</td></tr>'; }).join('') + '</tbody></table>' + (p.servicios > p.muestra.length ? '<p class="fz-sub">Se muestran ' + p.muestra.length + ' de ' + p.servicios + ' servicios.</p>' : '') : '') +
+        '<button type="button" class="fz-btn" data-al-iok' + (p.listo ? '' : ' disabled') + '>Importar ' + p.servicios + ' servicio(s)</button>' : '') +
+      (lotes.length ? '<h3 style="margin-top:14px">Importaciones</h3>' + lotes.map(function (x) { return '<div class="pw-row al-fila"><span>' + fecha(x.creadoAt) + ' · ' + x.resumen.clientesNuevos + ' nuevos, ' + x.resumen.clientesExistentes + ' existentes, ' + x.resumen.servicios + ' servicios' + (x.estado === 'revertido' ? ' · <span class="fz-pill">Revertida</span>' : '') + '</span>' + (x.estado === 'aplicado' ? '<button type="button" class="fz-btn sec" data-al-irev="' + esc(x.loteId) + '">Revertir</button>' : '') + '</div>'; }).join('') : '') + '</div>';
+  }
+  function leerExcel(archivo) {
+    if (!window.XLSX) return Promise.reject(new Error('No cargó el lector de Excel. Recargue la página.'));
+    return archivo.arrayBuffer().then(function (buf) {
+      var wb = window.XLSX.read(buf, { type: 'array', cellDates: true }), ws = wb.Sheets[wb.SheetNames[0]];
+      return window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '' }).map(function (f) { return f.map(function (c) { return String(c == null ? '' : c).slice(0, 300); }); }).filter(function (f, i) { return i === 0 || f.some(function (c) { return String(c).trim(); }); });
+    });
+  }
   function kpi(t, v, s) { return '<div class="fz-card al-kpi"><small>' + esc(t) + '</small><strong>' + esc(v) + '</strong><span>' + esc(s) + '</span></div>'; }
 
   function pintar() {
@@ -153,10 +178,22 @@
 
   function accion(btn, fn) { btn.disabled = true; fn().then(cargar).catch(function (e) { alert(e.message); btn.disabled = false; }); }
 
-  function enCambio(e) { if (e.target.matches('[data-v="cli"]')) { var n = host.querySelector('[data-v-nuevo]'); if (n) n.hidden = e.target.value !== '__nuevo'; } }
+  function enCambio(e) {
+    if (e.target.matches('[data-al-iarch]')) {
+      var f = e.target.files && e.target.files[0]; if (!f) return;
+      imp = { filas: null, previa: null, error: '', leyendo: true }; pintar();
+      leerExcel(f).then(function (filas) { imp.filas = filas; return api('importar_previa', { filas: filas }); }).then(function (r) { imp.previa = r; }).catch(function (err) { imp.error = err.message; }).then(function () { imp.leyendo = false; pintar(); });
+      return;
+    }
+    enCambioVenta(e);
+  }
+  function enCambioVenta(e) { if (e.target.matches('[data-v="cli"]')) { var n = host.querySelector('[data-v-nuevo]'); if (n) n.hidden = e.target.value !== '__nuevo'; } }
   function enClick(e) {
     var b = e.target.closest('button'); if (!b || !host.contains(b)) return;
-    if (b.dataset.alSub) { sub = b.dataset.alSub; cargar(); return; }
+    if (b.dataset.alSub) { sub = b.dataset.alSub; imp = { filas: null, previa: null, error: '', leyendo: false }; cargar(); return; }
+    if (b.hasAttribute('data-al-iplant')) { if (!window.XLSX) { alert('No cargó el lector de Excel. Recargue la página.'); return; } var wsP = window.XLSX.utils.aoa_to_sheet([PLANTILLA]); wsP['!cols'] = PLANTILLA.map(function (h) { return { wch: h.length + 4 }; }); var wbP = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wbP, wsP, 'Clientes'); window.XLSX.writeFile(wbP, 'Plantilla_Publinexthn.xlsx'); return; }
+    if (b.hasAttribute('data-al-iok')) { if (!imp.previa || !imp.previa.listo) return; if (!confirm('¿Importar ' + imp.previa.servicios + ' servicio(s) de ' + imp.previa.personas + ' cliente(s) de Diana?')) return; accion(b, function () { return api('importar_confirmar', { filas: imp.filas, loteId: imp.previa.loteId }).then(function (r) { imp = { filas: null, previa: null, error: '', leyendo: false }; alert(r.duplicado ? 'Ese archivo ya estaba importado.' : 'Importado: ' + r.clientesNuevos + ' clientes nuevos y ' + r.servicios + ' servicios.'); }); }); return; }
+    if (b.dataset.alIrev) { var mI = prompt('Motivo para revertir la importación:', ''); if (!mI) return; accion(b, function () { return api('importar_revertir', { loteId: b.dataset.alIrev, motivo: mI }); }); return; }
     if (b.hasAttribute('data-al-re')) { cargar(); return; }
     if (b.hasAttribute('data-al-fijar')) { var pl = host.querySelector('[data-al-plat]').value, co = host.querySelector('[data-al-cos]').value.replace(/[L,\s]/gi, ''); accion(b, function () { return api('fijar_costo_plataforma', { plataforma: pl, costo: co }); }); return; }
     if (b.dataset.alEdit) {
