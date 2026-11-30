@@ -66,6 +66,7 @@ function directVendorGroup(value) {
   // (Abner, Geissel, Heber, Jimena, Lucy, Magdiel, Manuel, Wolfteam) se deja
   // exactamente como estaba, sin tocar.
   if (['sublicuentas', 'sublicuenta', 'naara', 'elizabeth'].includes(valueNorm)) return 'sublicuentas';
+  if (/^sublicuentas? ?\d{1,2}$/.test(valueNorm)) return 'sublicuentas'; // R228 · «Sublicuentas 1» y «Sublicuentas 2» (sus 3 números) ven Métodos de pago y Sorteos
   return valueNorm;
 }
 
