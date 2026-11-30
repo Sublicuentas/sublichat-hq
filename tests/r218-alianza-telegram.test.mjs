@@ -60,6 +60,7 @@ const ingresos = () => [...db.store.entries()].filter(([k, v]) => k.startsWith("
 
 
 import crypto from "node:crypto";
+process.env.ALIANZA_INICIO_PUBLINEXTHN = process.env.ALIANZA_INICIO_PUBLINEXTHN || '2000-01-01'; // R228 · estas pruebas no dependen de la fecha real de inicio (01/12/2026)
 const avisos = () => [...db.store.entries()].filter(([k]) => k.startsWith("alianza_avisos/")).map(([, v]) => v);
 test("enlace de Telegram: solo Diana lo genera, de un uso y se guarda solo su huella", async () => {
   await db.collection("sala_config").doc("telegram").set({ botUsername: "SublicuentasBot" });

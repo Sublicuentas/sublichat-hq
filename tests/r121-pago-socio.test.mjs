@@ -86,7 +86,7 @@ test('R121 web: opción "Ya pagó por Socios", cuadro de pago por encima de la f
   const app = fs.readFileSync(new URL('../sublichat-app.js', import.meta.url), 'utf8');
   assert.match(app, /🤝 Ya pagó por Socios/);
   assert.match(app, /if\(pago\.modo==="socio"\)return \{pagoSocio:\{movimientoId:pago\.movimientoId,productoIdx:pago\.productoIdx\},operationId,origen:"web"\}/);
-  assert.match(app, /permitirSocio:true\}\);/);
+  assert.match(app, /permitirSocio:true(?:,vendedor:fichaVendedorActual\(\))?\}\);/);
   const z = Number(/z-index:(\d+);background:rgba\(15,23,42,\.45\)/.exec(app)[1]), zFicha = Number(/\.ficha-overlay\{[^}]*z-index:(\d+)/.exec(app)[1]);
   assert.ok(z > zFicha, 'el cuadro de pago queda encima de la ficha (antes quedaba escondido detrás)');
   assert.match(app, /const appLink=num\?`whatsapp:\/\/send\?phone=\$\{num\}&text=\$\{enc\}`/);

@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import M from '../api/_alianza-motor.js';
+process.env.ALIANZA_INICIO_PUBLINEXTHN = process.env.ALIANZA_INICIO_PUBLINEXTHN || '2000-01-01'; // R228 · estas pruebas no dependen de la fecha real de inicio (01/12/2026)
 const L = M.aCentavos;
 const ren = (o) => M.calcularRenovacion({ clienteId: 'PUB-0001', cobroConfirmado: true, costoVerificado: true, fechaCobro: '2026-11-11', ...o });
 

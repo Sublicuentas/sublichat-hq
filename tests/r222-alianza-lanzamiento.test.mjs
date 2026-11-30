@@ -71,6 +71,7 @@ await db.collection("alianza_clientes").doc("otra-1").set({ codigo: "OTR-0001", 
 
 
 import { execFileSync } from "node:child_process";
+process.env.ALIANZA_INICIO_PUBLINEXTHN = process.env.ALIANZA_INICIO_PUBLINEXTHN || '2000-01-01'; // R228 · estas pruebas no dependen de la fecha real de inicio (01/12/2026)
 const H = (await import("node:crypto")).default;
 let tD;
 test("Sublicuentas crea un sorteo para Diana: queda aprobado, lo publica y lo edita aun publicado; Diana es avisada", async () => {
@@ -205,4 +206,28 @@ test("R223 · Plantilla nueva (Clave cuenta, lista de plataformas) + COSTO POR C
   assert.equal(db.store.get(`alianza_cobros/${v2.cobroId}`).costoOrigen, "tabla", "sin costo de cuenta usa el de la plataforma");
   const v3 = await alz("fb:naara", { accion: "registrar_cobro", allianceId: "publinexthn", clienteId: lucia[0].split("/")[1], plataforma: "HBO Max Platinum", tipo: "renovacion", precio: "130", operationId: "t-costo-3" });
   assert.equal(db.store.get(`alianza_cobros/${v3.cobroId}`).costoOrigen, "pendiente", "sin ningún costo queda por verificar (no cuenta como cero)");
+});
+
+test("R228 · la alianza cuenta desde su inicio: no hay corte antes; un cobro de antes no entra; pendientes sí; el primer corte es el del inicio", async () => {
+  const { hoyHN, periodoCorte } = await import("../api/_alianza-motor.js").then((m) => m.default || m);
+  const hoy = hoyHN(), per = periodoCorte(hoy);
+  const d = new Date(per.fin + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); const inicio = d.toISOString().slice(0, 10); // el próximo corte empieza «mañana»
+  const antes = process.env.ALIANZA_INICIO_PUBLINEXTHN; process.env.ALIANZA_INICIO_PUBLINEXTHN = inicio;
+  try {
+    const cli = [...db.store.entries()].find(([k, c]) => k.startsWith("alianza_clientes/") && c.allianceId === "publinexthn" && c.estado !== "inactivo");
+    const id = cli[0].split("/")[1];
+    const c = await alz("fb:naara", { accion: "ver_corte", allianceId: "publinexthn" });
+    assert.equal(c.periodoId, periodoCorte(inicio).id, "el corte «actual» antes del inicio es el primero"); assert.equal(c.inicioAlianza, inicio);
+    const v = await alz("fb:naara", { accion: "ver_corte", allianceId: "publinexthn", periodoId: per.id });
+    assert.equal(v.estado, "ANTES_DEL_INICIO"); assert.equal(v.resumen, null);
+    assert.equal((await alz(tD, { accion: "cerrar_corte", periodoId: per.id })).status, 400, "Diana no puede cerrar un corte de antes del inicio");
+    const r1 = await alz(tD, { accion: "registrar_cobro", clienteId: id, plataforma: "Netflix", tipo: "renovacion", precio: "150", cobrado: true, fechaCobro: hoy, operationId: "t-inicio-cobrado" });
+    assert.equal(r1.status, 400); assert.match(r1.error, /ya era de Diana/);
+    const r2 = await alz("fb:naara", { accion: "registrar_cobro", allianceId: "publinexthn", clienteId: id, plataforma: "Netflix", tipo: "renovacion", precio: "150", operationId: "t-inicio-pend" });
+    assert.ok(r2.cobroId, "una venta pendiente de pago Diana sí se registra; cuenta cuando se cobre desde el inicio");
+    assert.equal((await alz("fb:naara", { accion: "confirmar_cobros", allianceId: "publinexthn", ids: [r2.cobroId], fechaCobro: hoy })).status, 400);
+  } finally { process.env.ALIANZA_INICIO_PUBLINEXTHN = antes; }
+  const sesion = require("../api/_alianza-sesion.js"); delete process.env.ALIANZA_INICIO_PUBLINEXTHN;
+  assert.equal(sesion.inicioAlianza("publinexthn"), "2026-12-01", "en producción Publinexthn empieza el 01/12/2026");
+  process.env.ALIANZA_INICIO_PUBLINEXTHN = antes;
 });
