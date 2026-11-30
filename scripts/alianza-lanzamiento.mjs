@@ -24,7 +24,7 @@ const pregunta = async (t, oculta = false) => {
   rl._writeToOutput = antes; if (oculta && tty) process.stdout.write("\n");
   return String(value == null ? "" : value);
 };
-const usuario = String(await pregunta("Usuario de Diana (ej. diana): ")).trim().toLowerCase();
+const usuario = String(await pregunta("Usuario de la alianza (use: publinexthn): ")).trim().toLowerCase();
 if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) { console.log("Usuario no válido."); process.exit(1); }
 const c1 = await pregunta("Clave (mínimo 10 caracteres): ", true), c2 = await pregunta("Repita la clave: ", true);
 rl.close();
