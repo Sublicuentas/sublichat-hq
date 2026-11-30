@@ -125,3 +125,29 @@ test("R223 · ALIANZA_USERS_JSON: Diana entra sin tocar AUTH_USERS_JSON; esa var
   process.env.ALIANZA_USERS_JSON = "{roto"; assert.ok((await entrar("naara", "clave-sub-prueba")).token, "si la variable está mal, el login normal no se cae");
   delete process.env.ALIANZA_USERS_JSON;
 });
+
+test("R223 · Sublicuentas importa el Excel de Diana: vista previa, importa, no duplica, Diana lo ve, se revierte; sin teléfonos ni claves", async () => {
+  process.env.AUTH_USERS_JSON = JSON.stringify({ naara: { uid: "asesor-naara", role: "asesor", passwordHash: hash("clave-sub-prueba") }, diana: { role: "alianza_publinexthn", passwordHash: hash("clave-diana-prueba") } });
+  const filas = [
+    ["Codigo cliente", "Nombre cliente", "Servicio", "Precio venta HNL", "Correo cuenta administrada", "Perfil o cupo", "Fecha vencimiento AAAA-MM-DD", "Telefono", "Clave"],
+    ["X-1", "Cliente Importado Uno", "Netflix", "150", "cuenta.prueba@ejemplo.test", "Perfil 2", "2026-12-20", "+50499990000", "secreta123"],
+    ["X-1", "Cliente Importado Uno", "Disney+", "120", "otra.prueba@ejemplo.test", "Perfil 1", "2026-12-22", "", ""],
+    ["X-2", "Cliente Importado Dos", "HBO Max", "100", "hbo.prueba@ejemplo.test", "Perfil 4", "2026-12-25", "", ""],
+  ];
+  assert.equal((await alz("fb:naara", { accion: "importar_previa", filas })).status, 400, "Sublicuentas debe decir la alianza");
+  const p = await alz("fb:naara", { accion: "importar_previa", allianceId: "publinexthn", filas });
+  assert.equal(p.personas, 2); assert.equal(p.servicios, 3); assert.equal(p.listo, true);
+  const antes = [...db.store.values()].filter((x) => x.creadoPorLote).length;
+  const r = await alz("fb:naara", { accion: "importar_confirmar", allianceId: "publinexthn", filas, loteId: p.loteId });
+  assert.equal(r.clientesNuevos, 2); assert.equal(r.servicios, 3);
+  assert.equal((await alz("fb:naara", { accion: "importar_confirmar", allianceId: "publinexthn", filas, loteId: p.loteId })).duplicado, true, "doble clic no duplica");
+  const nuevos = [...db.store.values()].filter((x) => x.creadoPorLote === p.loteId);
+  assert.equal(nuevos.length, 2); assert.ok(nuevos.every((c) => c.allianceId === "publinexthn" && c.telefono === "" && /^PUB-\d{4}$/.test(c.codigo)));
+  const todo = JSON.stringify(nuevos); assert.doesNotMatch(todo, /secreta123|99990000|cuenta\.prueba@ejemplo\.test/, "ni clave, ni teléfono, ni correo completo");
+  const tD2 = (await entrar("diana", "clave-diana-prueba")).alianzaToken;
+  const vis = (await alz(tD2, { accion: "listar_clientes" })).clientes.map((c) => c.nombre); assert.ok(vis.includes("Cliente Importado Uno"), "Diana ve lo que subió Sublicuentas");
+  assert.equal((await alz(tD2, { accion: "importar_previa", allianceId: "otra", filas })).errores, 3, "Diana siempre importa a la suya (allianceId ajeno se ignora): todo sale duplicado");
+  const aud = [...db.store.values()].filter((a) => a.accion === "importar_confirmar").pop(); assert.equal(aud.allianceId, "publinexthn"); assert.equal(aud.actorTipo, "sublicuentas");
+  const rv = await alz("fb:naara", { accion: "importar_revertir", allianceId: "publinexthn", loteId: p.loteId, motivo: "Prueba" });
+  assert.equal(rv.serviciosQuitados, 3); assert.equal(antes + 2, [...db.store.values()].filter((x) => x.creadoPorLote).length, "revertir no borra en silencio: quedan inactivos");
+});

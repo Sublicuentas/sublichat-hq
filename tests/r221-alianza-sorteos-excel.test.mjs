@@ -131,7 +131,7 @@ test("importar: vista previa sin escribir; omite ejemplo, ignora teléfono y cla
   assert.equal(p.personas, 2); assert.equal(p.servicios, 3); assert.equal(p.omitidas, 1); assert.equal(p.listo, true);
   assert.ok(p.avisos.some((a) => /teléfono/.test(a.texto))); assert.ok(p.avisos.some((a) => /contraseñas/.test(a.texto)));
   lote = p.loteId;
-  assert.equal((await sub({ accion: "importar_previa", filas: FILAS })).status, 403);
+  assert.equal((await sub({ accion: "importar_previa", filas: FILAS })).servicios, 3, "R223 · Sublicuentas también puede subir el Excel de Diana (solo vista previa aquí)");
 });
 
 test("importar: confirma con el mismo cálculo del servidor, reutiliza clientes existentes, no duplica, sin teléfonos ni claves", async () => {
