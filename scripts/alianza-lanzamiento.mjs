@@ -32,6 +32,6 @@ if (c1 !== c2) { console.log("Las claves no coinciden."); process.exit(1); }
 if (String(c1).length < 10) { console.log("La clave es muy corta."); process.exit(1); }
 const salt = crypto.randomBytes(16).toString("hex"), iter = 120000;
 const hash = crypto.pbkdf2Sync(String(c1), salt, iter, 32, "sha256").toString("hex");
-console.log("\nAgregue esta entrada dentro de AUTH_USERS_JSON en Vercel (al lado de los demás usuarios):\n");
-console.log(JSON.stringify({ [usuario]: { role: "alianza_publinexthn", passwordHash: `pbkdf2$${iter}$${salt}$${hash}` } }).slice(1, -1));
+console.log("\nEn Vercel cree la variable ALIANZA_USERS_JSON con este valor completo (no toque AUTH_USERS_JSON):\n");
+console.log(JSON.stringify({ [usuario]: { role: "alianza_publinexthn", passwordHash: `pbkdf2$${iter}$${salt}$${hash}` } }));
 console.log("\nNo lleva uid: la alianza nunca recibe acceso de Firebase. Entregue la clave a Diana por un medio privado.\n");
