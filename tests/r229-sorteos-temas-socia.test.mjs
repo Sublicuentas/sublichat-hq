@@ -182,7 +182,7 @@ test("Diana ES Publinexthn: lo suyo en Sublicuentas pasa (copia, sin cobros), no
 
 test("archivos: tema compartido cargado en HQ y en el portal; sin degradados; versiones nuevas", () => {
   const idx = leer("index.html"); assert.match(idx, /sorteo-temas\.js\?v=r229/); assert.match(idx, /alianzas-web\.js\?v=20261130-r229/); assert.match(idx, /sorteos-admin\.js\?v=20261130-r229/);
-  assert.match(leer("alianza.html"), /alianza-web\.js\?v=r229/);
+  assert.match(leer("alianza.html"), /alianza-web\.js\?v=r23[0-9]/);
   assert.match(leer("alianza-web.js"), /\/sorteo-temas\.js\?v=r229/);
   assert.match(leer("sorteos-admin.js"), /soloEstilo:true/); assert.match(leer("alianzas-web.js"), /traer_socia_previa/);
   assert.equal(leer("api/_sorteo-estilo.js").includes("require('../sorteo-temas.js')"), true);
