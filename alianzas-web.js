@@ -24,7 +24,7 @@
     datos = null; error = ''; pintar();
     var p;
     if (sub === 'resumen') p = Promise.all([api('tablero'), api('ver_corte')]).then(function (r) { return { t: r[0], c: r[1] }; });
-    else if (sub === 'costos') p = Promise.all([api('mi_negocio'), api('listar_cobros'), api('listar_cargos')]).then(function (r) { return { n: r[0], cobros: r[1].cobros.filter(function (x) { return !x.corteId; }), cg: r[2] }; });
+    else if (sub === 'costos') p = Promise.all([api('mi_negocio'), api('listar_cobros'), api('listar_cargos'), api('listar_cuentas')]).then(function (r) { return { n: r[0], cobros: r[1].cobros.filter(function (x) { return !x.corteId; }), cg: r[2], ctas: r[3] }; });
     else if (sub === 'cortes') p = Promise.all([api('listar_cortes'), api('ver_corte', { periodoId: corteAnterior() }), api('ver_corte')]).then(function (r) { return { l: r[0], ant: r[1], act: r[2] }; });
     else if (sub === 'pedidos') p = api('listar_pedidos');
     else if (sub === 'ventas') p = Promise.all([api('listar_clientes'), api('listar_combos'), api('listar_cobros', { pendientes: true })]).then(function (r) { return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), combos: r[1].combos, pend: r[2].cobros }; });
@@ -51,7 +51,15 @@
     }
     if (sub === 'costos') {
       var sin = datos.cobros.filter(function (x) { return !x.costoVerificado; });
-      return '<div class="fz-card"><h3>Costo por plataforma</h3><p class="fz-sub">Se aplica a los cobros nuevos de Diana. Cada cambio queda en la bitácora.</p>' +
+      var ctas = datos.ctas.cuentas;
+      // R223 · costo de CADA cuenta que subió Diana: cada venta o renovación de un cliente de esa cuenta lo toma solo.
+      var htmlCtas = '<div class="fz-card"><h3>Costo de cada cuenta de Diana <small>' + ctas.length + '</small></h3><p class="fz-sub">Ponga el costo por cliente al mes de cada cuenta. Cada venta o renovación de un cliente de esa cuenta lo toma solo; si una cuenta no tiene costo, se usa el de su plataforma.' + (datos.ctas.sinCosto ? ' <b class="al-rojo">' + datos.ctas.sinCosto + ' sin costo.</b>' : '') + '</p>' +
+        (ctas.length ? '<table class="pw-t"><thead><tr><th>Plataforma</th><th>Cuenta</th><th>Clientes</th><th class="n">Costo</th><th></th></tr></thead><tbody>' + ctas.map(function (x) {
+          return '<tr><td>' + esc(x.plataforma) + '</td><td>' + esc(x.correo) + '</td><td>' + x.clientes.map(function (c) { return esc(c.nombre) + (c.vence ? ' <small>' + esc(c.vence) + '</small>' : ''); }).join('<br>') + '</td>' +
+            '<td class="n"><input data-al-ccosto="' + esc(x.id) + '" inputmode="decimal" style="width:90px" value="' + (x.costoValor != null ? esc(x.costoValor) : '') + '" placeholder="' + esc(x.costoPlataforma ? String(x.costoPlataforma).replace(/^L/, '') : 'L') + '"></td>' +
+            '<td><button type="button" class="fz-btn sm" data-al-gcosto="' + esc(x.id) + '">Guardar</button></td></tr>';
+        }).join('') + '</tbody></table>' : '<p class="fz-sub">Cuando Diana suba su Excel o usted le entregue servicios, aquí salen sus cuentas.</p>') + '</div>';
+      return htmlCtas + '<div class="fz-card"><h3>Costo por plataforma</h3><p class="fz-sub">Se aplica a los cobros nuevos de Diana. Cada cambio queda en la bitácora.</p>' +
         (datos.n.costos.length ? datos.n.costos.map(function (k) { return fila(esc(k.plataforma), esc(k.costo)); }).join('') : '<p class="fz-sub">Todavía no hay costos.</p>') +
         '<div class="fz-form in" style="margin-top:10px"><label>Plataforma<input data-al-plat placeholder="Netflix"></label><label>Costo por cupo<input data-al-cos inputmode="decimal" placeholder="75"></label><button type="button" class="fz-btn" data-al-fijar>Guardar costo</button></div></div>' +
         '<div class="fz-card"><h3>Costos fijos de Diana</h3><p class="fz-sub">Los paga completos en cada corte, venda o no venda (por ejemplo Netflix VIP). No se reparten.</p>' +
@@ -146,27 +154,32 @@
   }
   // R223 · Sublicuentas sube el Excel de clientes de Diana (mismas reglas que en su portal: vista previa en el servidor,
   // sin teléfonos, sin claves, sin filas de ejemplo; no crea cobros ni entra a cortes; se puede revertir).
-  var PLANTILLA = ['Codigo cliente', 'Nombre cliente', 'Servicio', 'Precio venta HNL', 'Correo cuenta administrada', 'Perfil o cupo', 'Fecha inicio AAAA-MM-DD', 'Fecha vencimiento AAAA-MM-DD', 'Observaciones'];
   var imp = { filas: null, previa: null, error: '', leyendo: false };
   function importarHtml() {
     var p = imp.previa, lotes = (datos && datos.lotes) || [];
     var errores = p ? p.avisos.filter(function (a) { return a.nivel === 'error'; }) : [], avisos = p ? p.avisos.filter(function (a) { return a.nivel !== 'error'; }) : [];
     return '<div class="fz-card"><h3>Subir clientes de Diana desde Excel</h3>' +
-      '<p class="fz-sub">Primero sale una vista previa; nada se guarda hasta que toque «Importar». No se importan teléfonos, claves ni filas de ejemplo. Un mismo cliente con varios servicios queda como una sola persona. Lo importado no crea cobros ni entra a cortes.</p>' +
+      '<p class="fz-sub">Use la plantilla de Publinexthn: una fila por servicio, con la plataforma elegida de la lista, correo y clave de la cuenta y fecha de renovación. Correo y clave van directo a la ficha de cada cliente. El mismo nombre en varias filas queda como un solo cliente con sus combos. No se importan teléfonos. Primero sale una vista previa; nada se guarda hasta que toque «Importar». Lo importado no crea cobros ni entra a cortes. Después ponga el costo de cada cuenta en Costos.</p>' +
       '<div class="fz-form in"><label>Archivo<input type="file" data-al-iarch accept=".xlsx,.xls,.csv"></label><button type="button" class="fz-btn sec" data-al-iplant>Descargar plantilla</button></div>' +
       (imp.leyendo ? '<p class="fz-sub">Leyendo el archivo…</p>' : '') + (imp.error ? '<p class="pw-aviso">' + esc(imp.error) + '</p>' : '') +
-      (p ? '<div class="al-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + kpi('Personas', String(p.personas), '') + kpi('Servicios', String(p.servicios), p.omitidas ? p.omitidas + ' filas de ejemplo omitidas' : '') + kpi('Errores', String(p.errores), p.errores ? 'Corríjalos en el Excel y vuelva a subirlo' : 'Listo para importar') + '</div>' +
-        (errores.length ? '<p class="pw-aviso">' + errores.slice(0, 20).map(function (a) { return 'Fila ' + a.fila + ': ' + esc(a.texto); }).join('<br>') + '</p>' : '') +
-        (avisos.length ? '<p class="fz-sub">' + avisos.slice(0, 10).map(function (a) { return 'Fila ' + a.fila + ': ' + esc(a.texto); }).join('<br>') + '</p>' : '') +
-        (p.muestra.length ? '<table class="pw-t"><thead><tr><th>Fila</th><th>Cliente</th><th>Servicio</th><th>Precio</th><th>Vence</th><th>Cuenta</th></tr></thead><tbody>' + p.muestra.map(function (x) { return '<tr><td>' + x.fila + '</td><td>' + esc(x.cliente) + '</td><td>' + esc(x.servicio) + '</td><td>' + esc(x.precio || '—') + '</td><td>' + (x.vence ? fecha(x.vence) : '—') + '</td><td>' + esc(x.cuenta || '—') + '</td></tr>'; }).join('') + '</tbody></table>' + (p.servicios > p.muestra.length ? '<p class="fz-sub">Se muestran ' + p.muestra.length + ' de ' + p.servicios + ' servicios.</p>' : '') : '') +
+      (p ? '<div class="al-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + kpi('Clientes', String(p.personas), p.cruzados.length ? p.cruzados.length + ' con 2 o más plataformas' : '') + kpi('Servicios', String(p.servicios), p.conAcceso + ' con acceso para la ficha' + (p.libres ? ' · ' + p.libres + ' cupos libres' : '')) + kpi('Errores', String(p.errores), p.errores ? 'Corríjalos en el Excel y vuelva a subirlo' : 'Listo para importar') + '</div>' +
+        (errores.length ? '<p class="pw-aviso">' + errores.slice(0, 20).map(function (a) { return donde(a) + ': ' + esc(a.texto); }).join('<br>') + '</p>' : '') +
+        (avisos.length ? '<p class="fz-sub">' + avisos.slice(0, 12).map(function (a) { return donde(a) + ': ' + esc(a.texto); }).join('<br>') + (avisos.length > 12 ? '<br>… y ' + (avisos.length - 12) + ' avisos más.' : '') + '</p>' : '') +
+        (p.cruzados.length ? '<p class="fz-sub"><b>Clientes en varias plataformas:</b> ' + p.cruzados.slice(0, 20).map(function (x) { return esc(x.nombre) + ' (' + x.plataformas.map(esc).join(' + ') + ')'; }).join(' · ') + '</p>' : '') +
+        (p.muestra.length ? '<table class="pw-t"><thead><tr><th>Cliente</th><th>Servicio</th><th>Precio</th><th>Renovación</th><th>Acceso</th></tr></thead><tbody>' + p.muestra.map(function (x) { return '<tr><td>' + esc(x.cliente) + '</td><td>' + esc(x.servicio) + '</td><td>' + esc(x.precio || '—') + '</td><td>' + (x.vence ? fecha(x.vence) : '—') + '</td><td>' + (x.conClave ? 'Correo y clave' : x.cuenta ? 'Solo correo' : '—') + '</td></tr>'; }).join('') + '</tbody></table>' + (p.servicios > p.muestra.length ? '<p class="fz-sub">Se muestran ' + p.muestra.length + ' de ' + p.servicios + ' servicios.</p>' : '') : '') +
         '<button type="button" class="fz-btn" data-al-iok' + (p.listo ? '' : ' disabled') + '>Importar ' + p.servicios + ' servicio(s)</button>' : '') +
       (lotes.length ? '<h3 style="margin-top:14px">Importaciones</h3>' + lotes.map(function (x) { return '<div class="pw-row al-fila"><span>' + fecha(x.creadoAt) + ' · ' + x.resumen.clientesNuevos + ' nuevos, ' + x.resumen.clientesExistentes + ' existentes, ' + x.resumen.servicios + ' servicios' + (x.estado === 'revertido' ? ' · <span class="fz-pill">Revertida</span>' : '') + '</span>' + (x.estado === 'aplicado' ? '<button type="button" class="fz-btn sec" data-al-irev="' + esc(x.loteId) + '">Revertir</button>' : '') + '</div>'; }).join('') : '') + '</div>';
   }
+  function donde(a) { return (a.hoja ? esc(a.hoja) + ' · ' : '') + 'fila ' + a.fila; }
   function leerExcel(archivo) {
     if (!window.XLSX) return Promise.reject(new Error('No cargó el lector de Excel. Recargue la página.'));
     return archivo.arrayBuffer().then(function (buf) {
-      var wb = window.XLSX.read(buf, { type: 'array', cellDates: true }), ws = wb.Sheets[wb.SheetNames[0]];
-      return window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '' }).map(function (f) { return f.map(function (c) { return String(c == null ? '' : c).slice(0, 300); }); }).filter(function (f, i) { return i === 0 || f.some(function (c) { return String(c).trim(); }); });
+      var wb = window.XLSX.read(buf, { type: 'array', cellDates: true });
+      var hojas = wb.SheetNames.slice(0, 40).map(function (n) {
+        return { nombre: String(n).slice(0, 60), filas: window.XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '' }).map(function (f) { return f.slice(0, 40).map(function (c) { return String(c == null ? '' : c).slice(0, 300); }); }).filter(function (f) { return f.some(function (c) { return String(c).trim(); }); }) };
+      }).filter(function (h) { return h.filas.length; });
+      var plana = hojas.filter(function (h) { var k = (h.filas[0] || []).map(function (x) { return String(x).toLowerCase().trim(); }); return k.indexOf('nombre cliente') >= 0 && k.indexOf('servicio') >= 0; })[0];
+      return plana ? { filas: plana.filas.slice(0, 2001) } : { hojas: hojas.filter(function (h) { return !/^instrucciones/i.test(h.nombre); }) };
     });
   }
   function kpi(t, v, s) { return '<div class="fz-card al-kpi"><small>' + esc(t) + '</small><strong>' + esc(v) + '</strong><span>' + esc(s) + '</span></div>'; }
@@ -182,7 +195,7 @@
     if (e.target.matches('[data-al-iarch]')) {
       var f = e.target.files && e.target.files[0]; if (!f) return;
       imp = { filas: null, previa: null, error: '', leyendo: true }; pintar();
-      leerExcel(f).then(function (filas) { imp.filas = filas; return api('importar_previa', { filas: filas }); }).then(function (r) { imp.previa = r; }).catch(function (err) { imp.error = err.message; }).then(function () { imp.leyendo = false; pintar(); });
+      leerExcel(f).then(function (carga) { imp.filas = carga; return api('importar_previa', carga); }).then(function (r) { imp.previa = r; }).catch(function (err) { imp.error = err.message; }).then(function () { imp.leyendo = false; pintar(); });
       return;
     }
     enCambioVenta(e);
@@ -191,8 +204,8 @@
   function enClick(e) {
     var b = e.target.closest('button'); if (!b || !host.contains(b)) return;
     if (b.dataset.alSub) { sub = b.dataset.alSub; imp = { filas: null, previa: null, error: '', leyendo: false }; cargar(); return; }
-    if (b.hasAttribute('data-al-iplant')) { if (!window.XLSX) { alert('No cargó el lector de Excel. Recargue la página.'); return; } var wsP = window.XLSX.utils.aoa_to_sheet([PLANTILLA]); wsP['!cols'] = PLANTILLA.map(function (h) { return { wch: h.length + 4 }; }); var wbP = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wbP, wsP, 'Clientes'); window.XLSX.writeFile(wbP, 'Plantilla_Publinexthn.xlsx'); return; }
-    if (b.hasAttribute('data-al-iok')) { if (!imp.previa || !imp.previa.listo) return; if (!confirm('¿Importar ' + imp.previa.servicios + ' servicio(s) de ' + imp.previa.personas + ' cliente(s) de Diana?')) return; accion(b, function () { return api('importar_confirmar', { filas: imp.filas, loteId: imp.previa.loteId }).then(function (r) { imp = { filas: null, previa: null, error: '', leyendo: false }; alert(r.duplicado ? 'Ese archivo ya estaba importado.' : 'Importado: ' + r.clientesNuevos + ' clientes nuevos y ' + r.servicios + ' servicios.'); }); }); return; }
+    if (b.hasAttribute('data-al-iplant')) { var aP = document.createElement('a'); aP.href = '/assets/alianza/Plantilla_Publinexthn.xlsx'; aP.download = 'Plantilla_Publinexthn.xlsx'; document.body.appendChild(aP); aP.click(); aP.remove(); return; }
+    if (b.hasAttribute('data-al-iok')) { if (!imp.previa || !imp.previa.listo) return; if (!confirm('¿Importar ' + imp.previa.servicios + ' servicio(s) de ' + imp.previa.personas + ' cliente(s) de Diana?')) return; accion(b, function () { return api('importar_confirmar', Object.assign({ loteId: imp.previa.loteId }, imp.filas)).then(function (r) { imp = { filas: null, previa: null, error: '', leyendo: false }; alert(r.duplicado ? 'Ese archivo ya estaba importado.' : 'Listo: ' + r.clientesNuevos + ' clientes nuevos, ' + r.servicios + ' servicios y ' + (r.fichas || 0) + ' fichas.'); }); }); return; }
     if (b.dataset.alIrev) { var mI = prompt('Motivo para revertir la importación:', ''); if (!mI) return; accion(b, function () { return api('importar_revertir', { loteId: b.dataset.alIrev, motivo: mI }); }); return; }
     if (b.hasAttribute('data-al-re')) { cargar(); return; }
     if (b.hasAttribute('data-al-fijar')) { var pl = host.querySelector('[data-al-plat]').value, co = host.querySelector('[data-al-cos]').value.replace(/[L,\s]/gi, ''); accion(b, function () { return api('fijar_costo_plataforma', { plataforma: pl, costo: co }); }); return; }
@@ -225,6 +238,7 @@
         });
       }); return;
     }
+    if (b.dataset.alGcosto) { var cta = (datos.ctas.cuentas || []).filter(function (x) { return x.id === b.dataset.alGcosto; })[0]; var vc = (host.querySelector('[data-al-ccosto="' + b.dataset.alGcosto + '"]') || {}).value || ''; vc = vc.replace(/[L,\s]/gi, ''); if (!cta || !vc) { alert('Escriba el costo.'); return; } accion(b, function () { return api('fijar_costo_cuenta', { plataforma: cta.plataforma, correo: cta.correo, costo: vc }); }); return; }
     if (b.hasAttribute('data-al-fijo')) { accion(b, function () { return api('guardar_fijo', { plataforma: host.querySelector('[data-al-fplat]').value, cuentaRef: host.querySelector('[data-al-fcta]').value, costo: host.querySelector('[data-al-fcos]').value.replace(/[L,\s]/gi, '') }); }); return; }
     if (b.dataset.alQfijo) { if (!confirm('¿Quitar este costo fijo? Deja de cobrarse desde hoy; los cortes pasados no cambian.')) return; accion(b, function () { return api('quitar_fijo', { id: b.dataset.alQfijo }); }); return; }
     if (b.hasAttribute('data-al-cupos')) { accion(b, function () { return api('agregar_cupos_vacios', { periodoId: datos.cg.periodoId, plataforma: host.querySelector('[data-al-cplat]').value, cuentaRef: host.querySelector('[data-al-ccta]').value, cupos: host.querySelector('[data-al-ccup]').value, costoCupo: host.querySelector('[data-al-ccos]').value.replace(/[L,\s]/gi, '') }); }); return; }

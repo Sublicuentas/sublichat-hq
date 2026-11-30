@@ -591,40 +591,44 @@
   }
 
   // Importar el Excel de Diana: el navegador solo lee las celdas; la vista previa y la importación las calcula el servidor.
-  const PLANTILLA = ['Codigo cliente', 'Nombre cliente', 'Servicio', 'Precio venta HNL', 'Correo cuenta administrada', 'Perfil o cupo', 'Fecha inicio AAAA-MM-DD', 'Fecha vencimiento AAAA-MM-DD', 'Observaciones'];
+  // R223 · Plantilla de Publinexthn (una hoja «Clientes»: Nombre cliente, Servicio de la lista, Precio, Correo, Clave cuenta, Fecha renovación,
+  // Dispositivo). La clave va directo a la ficha del cliente. También acepta un libro con una hoja por plataforma.
   async function leerExcel(archivo) {
     await cargarXlsx();
     const wb = window.XLSX.read(await archivo.arrayBuffer(), { type: 'array', cellDates: true });
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    return window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '' }).map((f) => f.map((c) => String(c == null ? '' : c).slice(0, 300))).filter((f, i) => i === 0 || f.some((c) => String(c).trim()));
+    const hojas = wb.SheetNames.slice(0, 40).map((n) => ({ nombre: String(n).slice(0, 60), filas: window.XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '' }).map((f) => f.slice(0, 40).map((c) => String(c == null ? '' : c).slice(0, 300))).filter((f) => f.some((c) => String(c).trim())) })).filter((h) => h.filas.length);
+    const plana = hojas.find((h) => { const k = (h.filas[0] || []).map((x) => String(x).toLowerCase().trim()); return k.includes('nombre cliente') && k.includes('servicio'); });
+    return plana ? { filas: plana.filas.slice(0, 2001) } : { hojas: hojas.filter((h) => !/^instrucciones/i.test(h.nombre)) };
   }
   async function bloqueImportar(host) {
     const l = await api('listar_lotes');
-    host.innerHTML = `<div class="az-card"><h2>Importar mi Excel de clientes <small>vista previa antes de guardar</small></h2>
-      <p class="az-nota" style="margin:0 0 10px">No se importan teléfonos, claves ni filas de ejemplo. Un mismo cliente con varios servicios queda como una sola persona. Lo importado no crea cobros ni entra a cortes.</p>
+    host.innerHTML = `<div class="az-card"><h2>Subir mis clientes desde Excel <small>vista previa antes de guardar</small></h2>
+      <p class="az-nota" style="margin:0 0 10px">Descargue la plantilla, llene una fila por servicio (elija la plataforma de la lista) y súbala. Correo y clave van directo a la ficha de cada cliente. El mismo nombre en varias filas queda como un solo cliente con sus combos. No se importan teléfonos. Lo importado no crea cobros ni entra a cortes.</p>
       <div class="az-barra"><input type="file" id="iArch" accept=".xlsx,.xls,.csv"><button class="az-btn az-btn-chico" type="button" id="iPlant">Descargar plantilla</button></div>
       <div id="iPrev"></div>
       ${l.lotes.length ? `<h2 style="margin-top:14px">Importaciones</h2>${l.lotes.map((x) => `<div class="az-fila"><span>${fecha(x.creadoAt)} · ${x.resumen.clientesNuevos} nuevos, ${x.resumen.clientesExistentes} existentes, ${x.resumen.servicios} servicios${x.estado === 'revertido' ? ' · <span class="az-chip">Revertida</span>' : ''}</span>${x.estado === 'aplicado' ? `<button class="az-btn az-btn-chico" type="button" data-irev="${esc(x.loteId)}">Revertir</button>` : ''}</div>`).join('')}` : ''}</div>`;
     let filas = null, previa = null;
     host.querySelector('#iPlant').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
-      await cargarXlsx(); const ws = window.XLSX.utils.aoa_to_sheet([PLANTILLA]); ws['!cols'] = PLANTILLA.map((h) => ({ wch: h.length + 4 }));
-      const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'Clientes');
-      if (CFG.guardarArchivo) await CFG.guardarArchivo('Plantilla_Publinexthn.xlsx', new Uint8Array(window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' })), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      else window.XLSX.writeFile(wb, 'Plantilla_Publinexthn.xlsx');
+      const r = await fetch(BASE + '/assets/alianza/Plantilla_Publinexthn.xlsx'); if (!r.ok) throw new Error('No se pudo descargar la plantilla.'); const bytes = new Uint8Array(await r.arrayBuffer());
+      const tipo = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      if (CFG.guardarArchivo) await CFG.guardarArchivo('Plantilla_Publinexthn.xlsx', bytes, tipo);
+      else { const u = URL.createObjectURL(new Blob([bytes], { type: tipo })), a = document.createElement('a'); a.href = u; a.download = 'Plantilla_Publinexthn.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
     }));
     host.querySelector('#iArch').addEventListener('change', async (e) => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
       const box = host.querySelector('#iPrev'); box.innerHTML = '<p class="az-nota">Leyendo el archivo…</p>';
       try {
-        filas = await leerExcel(f); previa = await api('importar_previa', { filas });
+        filas = await leerExcel(f); previa = await api('importar_previa', filas);
         const errores = previa.avisos.filter((a) => a.nivel === 'error'), avisos = previa.avisos.filter((a) => a.nivel !== 'error');
-        box.innerHTML = `<div class="az-grid az-g3" style="margin:10px 0">${kpi('Personas', String(previa.personas), '')}${kpi('Servicios', String(previa.servicios), previa.omitidas ? `${previa.omitidas} filas de ejemplo omitidas` : '')}${kpi('Errores', String(previa.errores), previa.errores ? 'Corríjalos en el Excel y vuelva a subirlo' : 'Listo para importar', !!previa.errores)}</div>
-          ${errores.length ? `<div class="az-aviso">${errores.slice(0, 15).map((a) => `Fila ${a.fila}: ${esc(a.texto)}`).join('<br>')}</div>` : ''}
-          ${avisos.length ? `<p class="az-nota">${avisos.slice(0, 10).map((a) => `Fila ${a.fila}: ${esc(a.texto)}`).join('<br>')}</p>` : ''}
-          ${previa.muestra.length ? `<div class="az-scroll"><table class="az-tabla"><thead><tr><th>Fila</th><th>Cliente</th><th>Servicio</th><th class="num">Precio</th><th>Vence</th></tr></thead><tbody>${previa.muestra.map((x) => `<tr><td>${x.fila}</td><td>${esc(x.cliente)}</td><td>${esc(x.servicio)}</td><td class="num">${esc(x.precio || '—')}</td><td>${x.vence ? fecha(x.vence) : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        const donde = (a) => `${a.hoja ? esc(a.hoja) + ' · ' : ''}fila ${a.fila}`;
+        box.innerHTML = `<div class="az-grid az-g3" style="margin:10px 0">${kpi('Clientes', String(previa.personas), previa.cruzados.length ? `${previa.cruzados.length} con 2 o más plataformas` : '')}${kpi('Servicios', String(previa.servicios), `${previa.conAcceso} con acceso para la ficha${previa.libres ? ` · ${previa.libres} cupos libres` : ''}`)}${kpi('Errores', String(previa.errores), previa.errores ? 'Corríjalos en el Excel y vuelva a subirlo' : 'Listo para importar', !!previa.errores)}</div>
+          ${errores.length ? `<div class="az-aviso">${errores.slice(0, 20).map((a) => `${donde(a)}: ${esc(a.texto)}`).join('<br>')}</div>` : ''}
+          ${avisos.length ? `<p class="az-nota">${avisos.slice(0, 12).map((a) => `${donde(a)}: ${esc(a.texto)}`).join('<br>')}${avisos.length > 12 ? `<br>… y ${avisos.length - 12} avisos más.` : ''}</p>` : ''}
+          ${previa.cruzados.length ? `<p class="az-nota"><b>Clientes en varias plataformas:</b> ${previa.cruzados.slice(0, 15).map((x) => `${esc(x.nombre)} (${x.plataformas.map(esc).join(' + ')})`).join(' · ')}</p>` : ''}
+          ${previa.muestra.length ? `<div class="az-scroll"><table class="az-tabla"><thead><tr><th>Cliente</th><th>Servicio</th><th class="num">Precio</th><th>Renovación</th><th>Acceso</th></tr></thead><tbody>${previa.muestra.map((x) => `<tr><td>${esc(x.cliente)}</td><td>${esc(x.servicio)}</td><td class="num">${esc(x.precio || '—')}</td><td>${x.vence ? fecha(x.vence) : '—'}</td><td>${x.conClave ? 'Correo y clave' : x.cuenta ? 'Solo correo' : '—'}</td></tr>`).join('')}</tbody></table></div>${previa.servicios > previa.muestra.length ? `<p class="az-nota">Se muestran ${previa.muestra.length} de ${previa.servicios}.</p>` : ''}` : ''}
           <div class="az-acciones"><button class="az-btn az-btn-main" type="button" id="iOk"${previa.listo ? '' : ' disabled'}>Importar ${previa.servicios} servicio(s)</button></div>`;
         const ok = box.querySelector('#iOk');
-        ok.addEventListener('click', () => enviar(ok, async () => { const r = await api('importar_confirmar', { filas, loteId: previa.loteId }); toast(r.duplicado ? 'Ese archivo ya estaba importado.' : `Importado: ${r.clientesNuevos} clientes nuevos y ${r.servicios} servicios.`); cacheClientes = null; bloqueImportar(host); }));
+        ok.addEventListener('click', () => enviar(ok, async () => { const r = await api('importar_confirmar', { ...filas, loteId: previa.loteId }); toast(r.duplicado ? 'Ese archivo ya estaba importado.' : `Listo: ${r.clientesNuevos} clientes nuevos, ${r.servicios} servicios y ${r.fichas || 0} fichas.`); cacheClientes = null; bloqueImportar(host); }));
       } catch (err) { box.innerHTML = `<div class="az-aviso">${esc(err.message)}</div>`; }
     });
     host.querySelectorAll('[data-irev]').forEach((b) => b.addEventListener('click', () => enviar(b, async () => { const m = prompt('Motivo para revertir la importación:'); if (!m) return; const r = await api('importar_revertir', { loteId: b.dataset.irev, motivo: m }); toast(`Revertida: ${r.serviciosQuitados} servicios quitados.`); cacheClientes = null; bloqueImportar(host); })));
