@@ -19,7 +19,24 @@
 
   function toast(msg) { const t = $('azToast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 3200); }
 
+  // R231 · Lo leído queda en memoria 90 s (y se precarga): ir de una sección a otra o de Hoy a Semana es inmediato,
+  // sin volver a pedirlo. Cualquier acción que cambie algo borra la memoria para que todo salga al día.
+  const LECTURA = /^(listar_|ver_|tablero$|mi_negocio$|telegram_estado$|analitica$|reporte$|ficha_cliente$)/;
+  const memoria = new Map();
+  const copiar = (x) => (typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)));
   async function api(accion, datos = {}) {
+    if (!LECTURA.test(accion)) { const r = await apiRed(accion, datos); memoria.clear(); return r; }
+    const k = accion + '|' + JSON.stringify(datos), m = memoria.get(k);
+    if (m && Date.now() - m.t < 90000) return copiar(await m.p);
+    const p = apiRed(accion, datos); memoria.set(k, { t: Date.now(), p }); p.catch(() => memoria.delete(k));
+    return copiar(await p);
+  }
+  function precargar() { // en segundo plano, una a la vez, para que cada sección abra al instante
+    const lista = [['tablero'], ['ver_corte'], ['listar_clientes'], ['listar_pedidos'], ['listar_cobros', { pendientes: true }], ['listar_combos'], ['analitica'], ['listar_cobros'], ['listar_cortes'], ['listar_sorteos'], ['mi_negocio']];
+    let i = 0; const sig = () => { if (i >= lista.length || !leerSesion()) return; const [a, d] = lista[i++]; api(a, d).catch(() => {}).then(() => setTimeout(sig, 120)); };
+    setTimeout(sig, 600);
+  }
+  async function apiRed(accion, datos = {}) {
     const s = leerSesion();
     if (!s) { salir(true); throw new Error('Sesión vencida.'); }
     const r = await fetch(BASE + '/api/alianza', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.token }, body: JSON.stringify({ accion, ...datos }) });
@@ -29,29 +46,15 @@
     return j;
   }
 
-  // ------------------------------------------------------------------ iconos propios (trazo)
-  const I = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  const ICON = {
-    inicio: I('<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/>'),
-    clientes: I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.8 3.1 2.5 3.5 5.2"/>'),
-    renovaciones: I('<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4.5h-4.5"/><path d="M12 8v4l2.5 2"/>'),
-    mejores: I('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>'),
-    ganancias: I('<path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l3.5-4 3 2.5L19 8"/>'),
-    cortes: I('<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
-    pedidos: I('<path d="M5 7h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 7a3 3 0 0 1 6 0"/>'),
-    combos: I('<rect x="3.5" y="9" width="17" height="11" rx="2"/><path d="M12 9v11M3.5 13h17"/><path d="M12 9c-1.5-3.5-5.5-4-5.5-1.5S10 9 12 9zm0 0c1.5-3.5 5.5-4 5.5-1.5S14 9 12 9z"/>'),
-    analitica: I('<path d="M5 20V11M10 20V5M15 20v-6M20 20V8"/>'),
-    reportes: I('<path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20z"/><path d="M14 3.5V8h4"/><path d="M9 13l2 2.5 4-5"/>'),
-    entregas: I('<path d="M3.5 7.5 12 3.5l8.5 4v9l-8.5 4-8.5-4z"/><path d="M3.5 7.5 12 11.5l8.5-4M12 11.5v9"/>'),
-    sorteos: I('<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M9 7v10" stroke-dasharray="2 2"/><path d="M13 10.5h4M13 13.5h3"/>'),
-    negocio: I('<path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5 11.5V20h14v-8.5"/><path d="M10 20v-5h4v5"/>'),
-  };
+  // ------------------------------------------------------------------ R231 · íconos de la plantilla Eduna (UIcons; sólidos en la sección activa)
+  const ICONO = { inicio: 'home', clientes: 'users', pedidos: 'shopping-bag', renovaciones: 'refresh', combos: 'gift', analitica: 'chart-histogram', mejores: 'crown', ganancias: 'chart-line-up', cortes: 'receipt', reportes: 'file-excel', entregas: 'box-open', sorteos: 'ticket', negocio: 'shop' };
+  const ico = (n, solido) => `<i class="azi azi-${n}${solido ? ' azi-s' : ''}" aria-hidden="true"></i>`;
   const SECCIONES = [['inicio', 'Inicio'], ['clientes', 'Mis clientes'], ['pedidos', 'Ventas y pedidos'], ['renovaciones', 'Renovaciones'], ['combos', 'Combos'], ['analitica', 'Analítica'], ['mejores', 'Mejores clientes'], ['ganancias', 'Mis ganancias'], ['cortes', 'Cortes'], ['reportes', 'Excel y reportes'], ['entregas', 'Entregas'], ['sorteos', 'Sorteos'], ['negocio', 'Mi negocio']];
   let actual = 'inicio';
   let cacheClientes = null;
 
   function pintarNav() {
-    const html = SECCIONES.map(([k, t]) => `<button type="button" data-sec="${k}"${k === actual ? ' aria-current="page"' : ''}>${ICON[k]}<span>${t}</span></button>`).join('');
+    const html = SECCIONES.map(([k, t]) => `<button type="button" data-sec="${k}"${k === actual ? ' aria-current="page"' : ''}>${ico(ICONO[k])}<span>${t}</span></button>`).join('');
     $('azNav').innerHTML = html; $('azNavMovil').innerHTML = html;
   }
   function ir(sec) {
@@ -62,7 +65,8 @@
     window.scrollTo(0, 0);
     VISTAS[actual]().catch((e) => { $('azVista').innerHTML = `<div class="az-card az-vacio">${esc(e.message)}</div>`; });
   }
-  const cargando = () => { $('azVista').innerHTML = '<div class="az-card az-vacio">Cargando…</div>'; };
+  const cargando = () => { const v = $('azVista'), antes = v.firstElementChild; clearTimeout(cargando._t);
+    cargando._t = setTimeout(() => { if (v.firstElementChild === antes) v.innerHTML = '<div class="az-esq"><i></i><i></i><i></i><i></i></div><div class="az-esq az-esq-2"><i></i><i></i></div>'; }, 140); };
 
   // ------------------------------------------------------------------ modal
   function modal(html, alAbrir) {
@@ -76,7 +80,9 @@
   async function enviar(btn, fn) { btn.disabled = true; try { await fn(); } catch (e) { toast(e.message); } finally { btn.disabled = false; } }
 
   // ------------------------------------------------------------------ vistas
-  const kpi = (l, v, s, rojo) => `<div class="az-card${rojo ? ' az-kpi-rojo' : ''}"><div class="az-kpi-l">${esc(l)}</div><div class="az-kpi-v">${esc(v)}</div>${s ? `<div class="az-kpi-s">${esc(s)}</div>` : ''}</div>`;
+  const ICONO_KPI = [[/cobrad|ingres|vend[ií]/i, 'money-bill-wave', 1], [/ganancia|utilidad/i, 'hand-holding-usd', 3], [/cuota|pagar|liquid|costo/i, 'wallet', 2], [/renov|ventas/i, 'refresh', 4], [/client/i, 'users', 4], [/pendient|venc/i, 'time-past', 2], [/ticket|promedio/i, 'receipt', 1], [/combo/i, 'gift', 3]];
+  const kpiIco = (l) => { const x = ICONO_KPI.find(([re]) => re.test(l)) || [0, 'sparkles', 1]; return `<span class="az-kpi-ico az-bg-${x[2]}">${ico(x[1], true)}</span>`; };
+  const kpi = (l, v, s, rojo) => `<div class="az-card az-kpi az-tilt${rojo ? ' az-kpi-rojo' : ''}">${kpiIco(l)}<div class="az-kpi-l">${esc(l)}</div><div class="az-kpi-v">${esc(v)}</div>${s ? `<div class="az-kpi-s">${esc(s)}</div>` : ''}</div>`;
   // R227 · Portada estilo Eduna (fondo pastel liso, ola blanca, formas y el personaje de Publinexthn). Solo piel visual.
   const PJ = '/assets/alianza/publinexthn-personaje.jpg'; // local en la web y en la APK
   const heroHtml = (etq, titulo, texto) => `<section class="az-hero" aria-label="${esc(titulo)}"><div class="az-hero-txt"><span class="az-etq">${esc(etq)}</span><h2>${esc(titulo)}</h2><p>${esc(texto)}</p></div>
@@ -88,13 +94,32 @@
   // R227 · las tarjetas aparecen suave al entrar a cada sección (una vez por pintado; respeta «reducir movimiento»).
   const quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!quieto) document.documentElement.classList.add('az-anim');
+  let secAnimada = '';
+  const verObs = 'IntersectionObserver' in window ? new IntersectionObserver((xs) => xs.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('az-in'); verObs.unobserve(x.target); } }), { rootMargin: '0px 0px -40px 0px' }) : null;
   function animar() {
-    if (quieto) return;
-    const cards = [...$('azVista').querySelectorAll('.az-card')].filter((c) => !c.classList.contains('az-rv')).slice(0, 24);
-    cards.forEach((c, i) => { c.classList.add('az-rv'); c.style.transitionDelay = Math.min(i * 60, 480) + 'ms'; });
-    requestAnimationFrame(() => requestAnimationFrame(() => cards.forEach((c) => c.classList.add('az-in'))));
+    if (quieto || !$('azVista').firstElementChild || $('azVista').querySelector('.az-esq')) return;
+    const entrada = secAnimada !== actual; secAnimada = actual;
+    if (!entrada) return; // mismo lugar (Hoy → Semana, pestañas): cambia al instante, sin repetir la entrada
+    const cards = [...$('azVista').querySelectorAll('.az-card, .az-hero, .sst-card, .az-seg')].slice(0, 40);
+    cards.forEach((c, i) => { c.classList.add('az-rv'); c.style.transitionDelay = Math.min((i % 8) * 70, 490) + 'ms'; if (verObs) verObs.observe(c); else c.classList.add('az-in'); });
+    partirTitulo($('azVista').querySelector('.az-hero h2')); contarNumeros($('azVista'));
   }
-  if ('MutationObserver' in window) new MutationObserver(() => animar()).observe($('azVista'), { childList: true });
+  // Título letra por letra (como el texto dividido de la plantilla)
+  function partirTitulo(h) {
+    if (!h || h.dataset.partido) return; h.dataset.partido = '1'; let n = 0;
+    h.innerHTML = h.textContent.split(/(\s+)/).map((w) => /^\s+$/.test(w) ? w : `<span class="az-pal">${[...w].map((ch) => `<span class="az-letra" style="animation-delay:${(n++) * 28}ms">${esc(ch)}</span>`).join('')}</span>`).join('');
+  }
+  // Números que suben desde cero al entrar (L1,250.00 · 12 · 3 / 5)
+  function contarNumeros(raiz) {
+    raiz.querySelectorAll('.az-kpi-v').forEach((el) => {
+      const txt = el.textContent, partes = txt.match(/\d[\d,]*(\.\d+)?/g); if (!partes) return;
+      const metas = partes.map((p) => ({ p, v: Number(p.replace(/,/g, '')), dec: (p.split('.')[1] || '').length, mil: p.includes(',') || Number(p.replace(/,/g, '')) >= 1000 }));
+      const fmt = (m, x) => m.mil ? x.toLocaleString('en-US', { minimumFractionDigits: m.dec, maximumFractionDigits: m.dec }) : x.toFixed(m.dec);
+      const t0 = performance.now(), dur = 1100;
+      const paso = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); let i = 0; el.textContent = txt.replace(/\d[\d,]*(\.\d+)?/g, () => { const m = metas[i++]; return fmt(m, m.v * e); }); if (k < 1 && el.isConnected) requestAnimationFrame(paso); else el.textContent = txt; };
+      requestAnimationFrame(paso);
+    });
+  }
   const PERIODOS = [['hoy', 'Hoy'], ['semana', 'Semana'], ['quincena', 'Quincena'], ['mes', 'Mes'], ['anio', 'Año']];
   let periodoInicio = 'quincena';
   const listaVence = (xs, vacio) => xs.length ? `<table class="az-tabla"><tbody>${xs.slice(0, 8).map((v) => `<tr><td><span class="az-cod">${esc(v.codigo)}</span> ${esc(v.nombre)}<div class="az-kpi-s">${esc(v.plataforma)}</div></td><td class="num">${fecha(v.vence)}</td></tr>`).join('')}</tbody></table>` : `<div class="az-vacio">${vacio}</div>`;
@@ -708,7 +733,7 @@
   async function salir(silencioso) {
     const s = leerSesion();
     if (s && !silencioso) { try { await fetch(BASE + '/api/alianza', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.token }, body: JSON.stringify({ accion: 'salir' }) }); } catch (_) {} }
-    borrarSesion(); cacheClientes = null;
+    borrarSesion(); cacheClientes = null; memoria.clear(); // R231
     if (CFG.salir) { CFG.salir(); return; } // APK: vuelve a su propio login
     $('azApp').hidden = true; $('azLogin').hidden = false; $('azPass').value = '';
     cargarTurnstile();
@@ -750,7 +775,42 @@
     $('azLogin').hidden = true; $('azApp').hidden = false;
     $('azQuien').textContent = 'Publinexthn';
     ir((location.hash || '').slice(1) || 'inicio');
+    precargar(); // R231
   }
+
+  // ------------------------------------------------------------------ R231 · efectos de mouse de la plantilla Eduna
+  // Bola que sigue al mouse (crece sobre botones), tarjetas que se inclinan en 3D, portada con capas que se mueven con el
+  // mouse y botones con flecha. Solo con mouse (PC); en el celular y la APK no se activan. Respeta «reducir movimiento».
+  (function efectosMouse() {
+    const fino = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!fino || quieto) return;
+    document.documentElement.classList.add('az-mouse');
+    const bola = document.createElement('div'); bola.id = 'azCursor'; bola.setAttribute('aria-hidden', 'true'); document.body.appendChild(bola);
+    const obj = { x: -100, y: -100 }, pos = { x: -100, y: -100 }; let vivo = false;
+    document.addEventListener('mousemove', (e) => { obj.x = e.clientX; obj.y = e.clientY; if (!vivo) { vivo = true; pos.x = obj.x; pos.y = obj.y; bola.classList.add('on'); } }, { passive: true });
+    document.addEventListener('mouseleave', () => { bola.classList.remove('on'); vivo = false; });
+    const SOBRE = 'a, button, [data-sec], tr[data-id], tr[data-ped], select, label.az-check, .sst-pick button';
+    document.addEventListener('mouseover', (e) => bola.classList.toggle('sobre', !!e.target.closest(SOBRE)), { passive: true });
+    document.addEventListener('mousedown', () => bola.classList.add('clic')); document.addEventListener('mouseup', () => bola.classList.remove('clic'));
+    (function mover() { pos.x += (obj.x - pos.x) * 0.2; pos.y += (obj.y - pos.y) * 0.2; bola.style.transform = `translate3d(${pos.x}px,${pos.y}px,0)`; requestAnimationFrame(mover); })();
+    // Inclinación 3D (como .ed-hobble): ±8° según dónde esté el mouse
+    let activa = null;
+    document.addEventListener('mousemove', (e) => {
+      const c = e.target.closest && e.target.closest('.az-tilt, .sst-card');
+      if (activa && activa !== c) { activa.style.transform = ''; activa = null; }
+      if (!c) return; activa = c;
+      const r = c.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width - 0.5, dy = (e.clientY - r.top) / r.height - 0.5;
+      c.style.transform = `perspective(800px) rotateX(${(-dy * 8).toFixed(2)}deg) rotateY(${(dx * 8).toFixed(2)}deg) translateY(-4px)`;
+    }, { passive: true });
+    // Portada: las formas y el personaje se mueven con el mouse en capas (paralaje)
+    document.addEventListener('mousemove', (e) => {
+      const h = e.target.closest && e.target.closest('.az-hero, .az-login-hero'); if (!h) return;
+      const r = h.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+      h.querySelectorAll('.az-dec').forEach((d, i) => { const k = (i % 3 + 1) / 70; d.style.translate = `${(x * k).toFixed(1)}px ${(y * k).toFixed(1)}px`; });
+      const pj = h.querySelector('.az-hero-pj'); if (pj) pj.style.translate = `${(-x / 90).toFixed(1)}px ${(-y / 90).toFixed(1)}px`;
+      const ci = h.querySelector('.az-hero-circ'); if (ci) ci.style.translate = `${(x / 120).toFixed(1)}px ${(y / 120).toFixed(1)}px`;
+    }, { passive: true });
+  })();
 
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-sec]'); if (b) ir(b.dataset.sec); });
   $('azEntrar').addEventListener('click', entrar);

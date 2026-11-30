@@ -230,3 +230,105 @@ html,body{font-family:var(--az-f)}
 .az-medio .az-buscar,.az-medio select{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--az-ln);border-radius:12px;padding:10px 12px;background:#fff;font:inherit;font-size:14px;font-weight:500;color:var(--az-tx)}
 .az-msg-prev{font-weight:500}
 .az-logo-banco:not(.logo-custom):before{left:5px;width:62px;border-radius:8px;background-position-x:-38px}
+/* R231 · ÍCONOS DE LA PLANTILLA EDUNA (Flaticon UIcons, regular y sólido redondeado), solo los que usa el portal (≈10 KB). */
+@font-face{font-family:azi-rr;src:url('/assets/alianza/iconos/uicons-rr.woff2') format('woff2');font-display:block}
+@font-face{font-family:azi-sr;src:url('/assets/alianza/iconos/uicons-sr.woff2') format('woff2');font-display:block}
+.azi{display:inline-flex;align-items:center;justify-content:center;font-style:normal;line-height:1;width:1.15em;height:1.15em;flex:0 0 auto}
+.azi:before{font-family:azi-rr!important;font-weight:normal!important;font-style:normal;speak:never;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;line-height:1}
+.azi.azi-s:before,[aria-current="page"]>.azi:before{font-family:azi-sr!important}
+.azi-home:before{content:"\f6a4"}.azi-s.azi-home:before,[aria-current="page"]>.azi-home:before{content:"\f6a8"}
+.azi-users:before{content:"\fbf4"}.azi-s.azi-users:before,[aria-current="page"]>.azi-users:before{content:"\fbf4"}
+.azi-shopping-bag:before{content:"\f9d3"}.azi-s.azi-shopping-bag:before,[aria-current="page"]>.azi-shopping-bag:before{content:"\f9d3"}
+.azi-refresh:before{content:"\f93c"}.azi-s.azi-refresh:before,[aria-current="page"]>.azi-refresh:before{content:"\f93b"}
+.azi-time-past:before{content:"\fb40"}.azi-s.azi-time-past:before,[aria-current="page"]>.azi-time-past:before{content:"\fb40"}
+.azi-gift:before{content:"\f605"}.azi-s.azi-gift:before,[aria-current="page"]>.azi-gift:before{content:"\f608"}
+.azi-chart-histogram:before{content:"\f333"}.azi-s.azi-chart-histogram:before,[aria-current="page"]>.azi-chart-histogram:before{content:"\f334"}
+.azi-star:before{content:"\fa9f"}.azi-s.azi-star:before,[aria-current="page"]>.azi-star:before{content:"\fa9d"}
+.azi-chart-line-up:before{content:"\f334"}.azi-s.azi-chart-line-up:before,[aria-current="page"]>.azi-chart-line-up:before{content:"\f335"}
+.azi-receipt:before{content:"\f925"}.azi-s.azi-receipt:before,[aria-current="page"]>.azi-receipt:before{content:"\f924"}
+.azi-file-excel:before{content:"\f584"}.azi-s.azi-file-excel:before,[aria-current="page"]>.azi-file-excel:before{content:"\f586"}
+.azi-box-open:before{content:"\f260"}.azi-s.azi-box-open:before,[aria-current="page"]>.azi-box-open:before{content:"\f261"}
+.azi-ticket:before{content:"\fb34"}.azi-s.azi-ticket:before,[aria-current="page"]>.azi-ticket:before{content:"\fb34"}
+.azi-shop:before{content:"\f9d1"}.azi-s.azi-shop:before,[aria-current="page"]>.azi-shop:before{content:"\f9d1"}
+.azi-sign-out-alt:before{content:"\f9e7"}.azi-s.azi-sign-out-alt:before,[aria-current="page"]>.azi-sign-out-alt:before{content:"\f9e7"}
+.azi-money-bill-wave:before{content:"\f7ee"}.azi-s.azi-money-bill-wave:before,[aria-current="page"]>.azi-money-bill-wave:before{content:"\f7ef"}
+.azi-wallet:before{content:"\fc21"}.azi-s.azi-wallet:before,[aria-current="page"]>.azi-wallet:before{content:"\fc21"}
+.azi-calendar-clock:before{content:"\f2c6"}.azi-s.azi-calendar-clock:before,[aria-current="page"]>.azi-calendar-clock:before{content:"\f2c7"}
+.azi-users-alt:before{content:"\fbf0"}.azi-s.azi-users-alt:before,[aria-current="page"]>.azi-users-alt:before{content:"\fbf0"}
+.azi-hand-holding-usd:before{content:"\f65c"}.azi-s.azi-hand-holding-usd:before,[aria-current="page"]>.azi-hand-holding-usd:before{content:"\f660"}
+.azi-coins:before{content:"\f405"}.azi-s.azi-coins:before,[aria-current="page"]>.azi-coins:before{content:"\f407"}
+.azi-arrow-right:before{content:"\f17d"}.azi-s.azi-arrow-right:before,[aria-current="page"]>.azi-arrow-right:before{content:"\f17e"}
+.azi-arrow-up-right:before{content:"\f194"}.azi-s.azi-arrow-up-right:before,[aria-current="page"]>.azi-arrow-up-right:before{content:"\f195"}
+.azi-badge-percent:before{content:"\f1c3"}.azi-s.azi-badge-percent:before,[aria-current="page"]>.azi-badge-percent:before{content:"\f1c4"}
+.azi-search:before{content:"\f9a2"}.azi-s.azi-search:before,[aria-current="page"]>.azi-search:before{content:"\f9a2"}
+.azi-plus:before{content:"\f8d8"}.azi-s.azi-plus:before,[aria-current="page"]>.azi-plus:before{content:"\f8d8"}
+.azi-user-add:before{content:"\fbcf"}.azi-s.azi-user-add:before,[aria-current="page"]>.azi-user-add:before{content:"\fbcf"}
+.azi-bell:before{content:"\f1ff"}.azi-s.azi-bell:before,[aria-current="page"]>.azi-bell:before{content:"\f1ff"}
+.azi-crown:before{content:"\f45a"}.azi-s.azi-crown:before,[aria-current="page"]>.azi-crown:before{content:"\f45c"}
+.azi-sparkles:before{content:"\fa47"}.azi-s.azi-sparkles:before,[aria-current="page"]>.azi-sparkles:before{content:"\fa46"}
+.azi-trophy:before{content:"\fb9e"}.azi-s.azi-trophy:before,[aria-current="page"]>.azi-trophy:before{content:"\fb9e"}
+.azi-settings:before{content:"\f9b3"}.azi-s.azi-settings:before,[aria-current="page"]>.azi-settings:before{content:"\f9b3"}
+.azi-angle-small-right:before{content:"\f13e"}.azi-s.azi-angle-small-right:before,[aria-current="page"]>.azi-angle-small-right:before{content:"\f13f"}
+.azi-check:before{content:"\f34b"}.azi-s.azi-check:before,[aria-current="page"]>.azi-check:before{content:"\f34c"}
+.azi-cross-small:before{content:"\f457"}.azi-s.azi-cross-small:before,[aria-current="page"]>.azi-cross-small:before{content:"\f459"}
+.azi-edit:before{content:"\f4fa"}.azi-s.azi-edit:before,[aria-current="page"]>.azi-edit:before{content:"\f4fb"}
+.azi-trash:before{content:"\fb8f"}.azi-s.azi-trash:before,[aria-current="page"]>.azi-trash:before{content:"\fb8f"}
+.azi-eye:before{content:"\f523"}.azi-s.azi-eye:before,[aria-current="page"]>.azi-eye:before{content:"\f525"}
+.azi-download:before{content:"\f4d5"}.azi-s.azi-download:before,[aria-current="page"]>.azi-download:before{content:"\f4d6"}
+.azi-upload:before{content:"\fbca"}.azi-s.azi-upload:before,[aria-current="page"]>.azi-upload:before{content:"\fbca"}
+.azi-copy:before{content:"\f446"}.azi-s.azi-copy:before,[aria-current="page"]>.azi-copy:before{content:"\f448"}
+.azi-link:before{content:"\f766"}.azi-s.azi-link:before,[aria-current="page"]>.azi-link:before{content:"\f769"}
+.azi-play:before{content:"\f8cf"}.azi-s.azi-play:before,[aria-current="page"]>.azi-play:before{content:"\f8d0"}
+.azi-pause:before{content:"\f868"}.azi-s.azi-pause:before,[aria-current="page"]>.azi-pause:before{content:"\f86a"}
+.azi-time-check:before{content:"\fb38"}.azi-s.azi-time-check:before,[aria-current="page"]>.azi-time-check:before{content:"\fb38"}
+.azi-exclamation:before{content:"\f518"}.azi-s.azi-exclamation:before,[aria-current="page"]>.azi-exclamation:before{content:"\f51b"}
+.azi-info:before{content:"\f6ea"}.azi-s.azi-info:before,[aria-current="page"]>.azi-info:before{content:"\f6ed"}
+
+/* =====================================================================================================
+   R231 · EFECTOS DE LA PLANTILLA EDUNA en Publinexthn: íconos UIcons, bola que sigue al mouse, tarjetas 3D,
+   botones con flecha, títulos letra por letra, números que suben y aparecer al bajar. Sin degradados.
+   ===================================================================================================== */
+/* Menú con los íconos de la plantilla */
+.az-nav button .azi{font-size:19px;width:24px;height:24px;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.az-nav button:hover .azi{transform:scale(1.15) rotate(-6deg)}
+.az-nav button[aria-current="page"] .azi{color:var(--az-rojo)}
+.az-nav button svg{display:none}
+/* KPI como las tarjetas contadoras de la plantilla: ícono en círculo pastel */
+.az-kpi{position:relative;transform-style:preserve-3d;will-change:transform}
+.az-kpi-ico{float:right;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;font-size:22px;margin:-2px 0 6px 10px;transition:transform .5s cubic-bezier(.215,.61,.355,1)}
+.az-kpi:hover .az-kpi-ico{transform:translateZ(30px) rotate(-10deg) scale(1.08)}
+.az-bg-1{background:#FCEEEE;color:#D10000}.az-bg-2{background:#FFF6DB;color:#C98A00}.az-bg-3{background:#EEF7F2;color:#239B63}.az-bg-4{background:#F0EEFD;color:#5B47D6}
+.az-tilt{transition:transform .5s cubic-bezier(.215,.61,.355,1),box-shadow .35s,border-color .35s}
+/* Botón principal como .ed-btn: color que cambia y flecha que entra */
+.az-btn-main,.az-btn-rojo{position:relative;transition:background-color .4s ease,color .4s,transform .25s,box-shadow .25s,padding .4s}
+.az-btn-main::after,.az-btn-rojo::after{font-family:azi-rr;content:"\f17d";display:inline-block;width:0;margin-left:0;opacity:0;overflow:hidden;vertical-align:-2px;transition:width .35s,margin .35s,opacity .3s}
+.az-btn-main:not([disabled]):hover::after,.az-btn-rojo:not([disabled]):hover::after{width:1em;margin-left:8px;opacity:1}
+.az-btn-main:not([disabled]):hover{background:var(--az-rojo);border-color:var(--az-rojo)}
+.az-btn-rojo:not([disabled]):hover{background:var(--az-ink);border-color:var(--az-ink)}
+/* Bola que sigue al mouse (#cursor-ball de la plantilla) */
+#azCursor{position:fixed;left:0;top:0;width:40px;height:40px;margin:-20px 0 0 -20px;border:1px solid rgba(14,17,22,.18);border-radius:50%;pointer-events:none;z-index:99999;opacity:0;transition:opacity .3s,width .3s,height .3s,margin .3s,background-color .3s,border-color .3s}
+#azCursor::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--az-rojo);transition:opacity .2s}
+#azCursor.on{opacity:1}
+#azCursor.sobre{width:68px;height:68px;margin:-34px 0 0 -34px;background:rgba(209,0,0,.08);border-color:rgba(209,0,0,.25)}
+#azCursor.sobre::after{opacity:0}
+#azCursor.clic{width:30px;height:30px;margin:-15px 0 0 -15px}
+/* Título letra por letra */
+.az-pal{display:inline-block;white-space:nowrap}
+.az-letra{display:inline-block;opacity:0;transform:translateY(.45em) rotate(4deg);animation:azLetra .55s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes azLetra{to{opacity:1;transform:none}}
+/* Portada: las capas se mueven suaves con el mouse */
+.az-hero .az-dec,.az-login-hero .az-dec,.az-hero-pj,.az-hero-circ{transition:translate .6s cubic-bezier(.2,.7,.2,1)}
+/* Cargando: esqueleto que respira (sin texto ni degradados) */
+.az-esq{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.az-esq.az-esq-2{grid-template-columns:2fr 1fr}
+.az-esq i{display:block;height:118px;border-radius:18px;background:#F4F2F0;animation:azRespira 1.2s ease-in-out infinite}
+.az-esq.az-esq-2 i{height:220px}
+@keyframes azRespira{50%{opacity:.45}}
+@media (max-width:760px){.az-esq{grid-template-columns:1fr 1fr}.az-esq.az-esq-2{grid-template-columns:1fr}}
+/* Cambiar Hoy/Semana o pestañas: el contenido entra suave, sin recargar */
+.az-seg button{transition:background-color .3s,color .3s,transform .2s}
+.az-seg button:active{transform:scale(.95)}
+@media (prefers-reduced-motion:reduce){.az-letra{opacity:1;transform:none;animation:none}#azCursor{display:none}}
+.az-kpi-ico{float:none;position:absolute;right:16px;top:16px;margin:0}
+.az-kpi .az-kpi-l{padding-right:60px;min-height:34px}
+@media (max-width:760px){.az-kpi-ico{width:40px;height:40px;font-size:17px;right:12px;top:12px}.az-kpi .az-kpi-l{padding-right:44px;min-height:40px}}
