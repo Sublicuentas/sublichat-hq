@@ -70,8 +70,51 @@ function filaCuenta(c, cfg = null, lotes = [], tarjeta = null, hoy = "") {
     costo: conCosto ? { fecha: ult.fecha, moneda: ult.moneda, montoMoneda: ult.costoTotalMoneda, costoHnl: ult.costoTotalHnl, tasa: ult.tasa, duracionDias: Number(ult.duracionDias) || 0, loteId: ult.id || ult.compraId } : null,
     estadoCosto: conCosto ? "con_costo" : "pendiente", compras: lotes.length, ultimaCompra: ult ? ult.fecha : "", proximoPago: proximo,
     pronto: !!(proximo && hoy && proximo <= en7), vencido: !!(proximo && hoy && proximo < hoy),
-    ...(plat === "primevideo" ? giftcardsDe(cfg, hoy) : {}), // R200i · gift cards SAR de Prime Video
+    ...(plat === "primevideo" ? primeConSaldo(giftcardsDe(cfg, hoy), hoy) : {}), // R200i · gift cards SAR de Prime Video
   };
+}
+// R225 · Con saldo SAR: la próxima renovación es la que sale del saldo, y «pronto» = el sistema avisa porque el saldo no alcanza.
+function primeConSaldo(g, hoy) {
+  if (!g.alertaSar && !g.proximaRenovacionSar) return g;
+  const out = { ...g };
+  if (g.proximaRenovacionSar) out.proximoPago = g.proximaRenovacionSar;
+  if (["fallo", "no_alcanza", "ultimo"].includes(g.alertaSar)) { out.pronto = true; out.vencido = g.alertaSar === "fallo"; }
+  else if (g.proximaRenovacionSar) { out.pronto = false; out.vencido = false; }
+  return out;
+}
+
+// R225 · Prime Video con gift card: Amazon DEBITA la cuota (15 SAR al mes por defecto) del saldo en cada renovación.
+// El saldo que se ve es el CALCULADO: lo último que se anotó (saldoSar al saldoAl) menos una cuota por cada renovación
+// que ya pasó desde entonces. Si el saldo no alcanza para una cuota, esa renovación queda sin pagar y se avisa.
+const CUOTA_SAR_MENSUAL = 15;
+function ultimoDia(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
+function sumarMeses(ymd, n, diaAncla) {
+  const [y, m] = ymd.split("-").map(Number); const t = (m - 1) + n, yy = y + Math.floor(t / 12), mm = (t % 12 + 12) % 12 + 1;
+  const d = Math.min(diaAncla || Number(ymd.slice(8, 10)), ultimoDia(yy, mm));
+  return `${yy}-${String(mm).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+function saldoPrime(cfg, hoy) {
+  if (!cfg || cfg.saldoSar == null || !hoy) return null;
+  const anual = cfg.planRenovacion === "anual", paso = anual ? 12 : 1;
+  const cuota = Number(cfg.cuotaSar) > 0 ? Number(cfg.cuotaSar) : anual ? 0 : CUOTA_SAR_MENSUAL;
+  const base = Number(cfg.saldoSar) || 0, al = cfg.saldoAl || hoy, ancla = /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.proximoPago || "")) ? cfg.proximoPago : "";
+  const r2 = (v) => Math.round(v * 100) / 100;
+  if (!ancla) return { cuotaSar: cuota, saldoEfectivo: r2(base), cobros: 0, proximaRenovacion: "", mesesCubiertos: cuota ? Math.floor(base / cuota + 1e-9) : null, alcanzaHasta: "", alertaSar: "sin_fecha", alertaTexto: "Anote la próxima renovación para que el sistema descuente la cuota sola." };
+  if (!cuota) return { cuotaSar: 0, saldoEfectivo: r2(base), cobros: 0, proximaRenovacion: ancla, mesesCubiertos: null, alcanzaHasta: "", alertaSar: "sin_cuota", alertaTexto: "Plan anual: escriba cuánto cobra Amazon por año (SAR)." };
+  const dia = Number(cfg.diaRenovacion) || Number(ancla.slice(8, 10));
+  let d = ancla, saldo = base, cobros = 0, fallo = "", vueltas = 0;
+  while (d <= hoy && vueltas++ < 600) {
+    if (d >= al) { if (saldo + 1e-9 >= cuota) { saldo -= cuota; cobros++; } else { fallo = d; break; } }
+    d = sumarMeses(d, paso, dia);
+  }
+  const proxima = fallo || d, meses = Math.floor(saldo / cuota + 1e-9);
+  const alcanzaHasta = meses > 0 ? sumarMeses(proxima, paso * (meses - 1), dia) : "";
+  const falta = r2(cuota - saldo);
+  let alertaSar = "", alertaTexto = "";
+  if (fallo) { alertaSar = "fallo"; alertaTexto = `La renovación del ${fallo.split("-").reverse().join("/")} no alcanzó (faltan ${falta} SAR): recargue o la cuenta se suspende.`; }
+  else if (meses === 0) { alertaSar = "no_alcanza"; alertaTexto = `No alcanza para la renovación del ${proxima.split("-").reverse().join("/")}: faltan ${falta} SAR.`; }
+  else if (meses === 1) { alertaSar = "ultimo"; alertaTexto = `Solo alcanza para la renovación del ${proxima.split("-").reverse().join("/")}. Recargue antes de la siguiente (${sumarMeses(proxima, paso, dia).split("-").reverse().join("/")}).`; }
+  return { cuotaSar: cuota, saldoEfectivo: r2(saldo), cobros, proximaRenovacion: proxima, mesesCubiertos: meses, alcanzaHasta, alertaSar, alertaTexto };
 }
 
 // R200i · Prime Video con gift card: saldo actual en SAR, plan de renovación (mensual/anual) con su fecha, y cada gift card
@@ -81,7 +124,10 @@ function giftcardsDe(cfg, hoy = "") {
   const vigentes = g.filter((x) => x.vence && (!hoy || x.vence >= hoy)).sort((a, b) => String(a.vence).localeCompare(String(b.vence)));
   const vence = vigentes.length ? vigentes[0].vence : g.length ? g.map((x) => x.vence || "").sort().pop() : "";
   const en30 = sumarDias(hoy, 30);
-  return { saldoSar: cfg && cfg.saldoSar != null ? Number(cfg.saldoSar) : null, saldoAl: (cfg && cfg.saldoAl) || "", planRenovacion: (cfg && cfg.planRenovacion) || "", giftcards: g.slice(0, 24),
+  const sp = saldoPrime(cfg, hoy); // R225 · saldo calculado (lo anotado menos las cuotas ya debitadas)
+  return { saldoSar: sp ? sp.saldoEfectivo : cfg && cfg.saldoSar != null ? Number(cfg.saldoSar) : null, saldoAnotado: cfg && cfg.saldoSar != null ? Number(cfg.saldoSar) : null, saldoAl: (cfg && cfg.saldoAl) || "", planRenovacion: (cfg && cfg.planRenovacion) || "",
+    cuotaSar: sp ? sp.cuotaSar : (cfg && Number(cfg.cuotaSar) > 0 ? Number(cfg.cuotaSar) : CUOTA_SAR_MENSUAL), cobrosSar: sp ? sp.cobros : 0, mesesCubiertos: sp ? sp.mesesCubiertos : null, alcanzaHasta: sp ? sp.alcanzaHasta : "",
+    proximaRenovacionSar: sp ? sp.proximaRenovacion : "", alertaSar: sp ? sp.alertaSar : "", alertaTexto: sp ? sp.alertaTexto : "", giftcards: g.slice(0, 24),
     giftcardVence: vence || "", giftcardVencePronto: !!(vence && hoy && vence <= en30 && vence >= hoy), giftcardVencida: !!(vence && hoy && vence < hoy) };
 }
 function limpiarGiftcard(b = {}, hoy = "") {
@@ -111,8 +157,9 @@ function limpiarConfig(plat, b = {}) {
   if (plat === "primevideo") { // R200i · saldo SAR y plan de renovación
     if (b.saldoSar !== undefined && b.saldoSar !== "" && b.saldoSar !== null) { const sv = Math.round(Number(b.saldoSar) * 100) / 100; if (!(sv >= 0 && sv < 100000)) return { error: "Saldo en SAR inválido." }; extra.saldoSar = sv; }
     if (b.planRenovacion) { if (!["mensual", "anual"].includes(b.planRenovacion)) return { error: "Plan de renovación: mensual o anual." }; extra.planRenovacion = b.planRenovacion; }
+    if (b.cuotaSar !== undefined && b.cuotaSar !== "" && b.cuotaSar !== null) { const cv = Math.round(Number(b.cuotaSar) * 100) / 100; if (!(cv > 0 && cv < 10000)) return { error: "Cuota de renovación en SAR inválida." }; extra.cuotaSar = cv; }
   }
   return { config: { modalidad, moneda, frecuencia, proximoPago: prox, notas: String(b.notas || "").replace(/[<>]/g, "").slice(0, 200), ...extra } };
 }
 
-module.exports = { PLATAFORMAS, MODALIDADES, FRECUENCIAS, plataformaDe, filaCuenta, limpiarConfig, limpiarGiftcard, giftcardsDe, sumarDias, activa };
+module.exports = { PLATAFORMAS, MODALIDADES, FRECUENCIAS, plataformaDe, filaCuenta, limpiarConfig, limpiarGiftcard, giftcardsDe, sumarDias, activa, saldoPrime, sumarMeses, CUOTA_SAR_MENSUAL };

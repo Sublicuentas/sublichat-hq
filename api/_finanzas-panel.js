@@ -968,6 +968,11 @@ export async function handlePanel(db, accion, body, identity, authUser, res, d) 
         } else if (tarjetaId) { const ts = await tx.get(col("fin_tarjetas").doc(tarjetaId)); if (!ts.exists) throw errUsuario("Esa tarjeta ya no existe."); }
         if (lc.config.modalidad === "tarjeta" && !tarjetaId) throw errUsuario("Elija o agregue la tarjeta (banco, titular y últimos 4).");
         const n = { ...lc.config, tarjetaId: lc.config.modalidad === "tarjeta" ? tarjetaId : "", ...(lc.config.saldoSar !== undefined ? { saldoAl: hoy } : {}), ...(lc.config.proximoPago !== (a.proximoPago || "") ? { proximoPagoAt: ahora } : {}) }; // R201 · cuándo se anotó a mano
+        if (plat === "primevideo") { // R225 · sin corregir el saldo, se guarda el saldo CALCULADO de hoy para no perder las cuotas ya debitadas
+          const sp = finCuentas.saldoPrime(a, hoy);
+          if (lc.config.saldoSar === undefined && sp) { n.saldoSar = sp.saldoEfectivo; n.saldoAl = hoy; if (!lc.config.proximoPago || lc.config.proximoPago === (a.proximoPago || "")) n.proximoPago = sp.proximaRenovacion || lc.config.proximoPago; }
+          if (n.proximoPago && n.proximoPago !== (a.proximoPago || "") && !(sp && n.proximoPago === sp.proximaRenovacion)) n.diaRenovacion = Number(n.proximoPago.slice(8, 10));
+        }
         const antes = { modalidad: a.modalidad || "", moneda: a.moneda || "", frecuencia: a.frecuencia || "", tarjetaId: a.tarjetaId || "", proximoPago: a.proximoPago || "" };
         tx.set(ref, { ...a, ...n, cuentaId: cid, plataforma: plat, correo: String((sc.data() || {}).correo || "").toLowerCase(), actualizadoAt: ahora, actualizadoPor: actor, ...(s.exists ? {} : { creadoAt: ahora, creadoPor: actor }),
           historial: [...(a.historial || []), { at: ahora, por: actor, antes, despues: n }].slice(-30) });
@@ -993,8 +998,12 @@ export async function handlePanel(db, accion, body, identity, authUser, res, d) 
         const g = { ...lg.giftcard, id: txt(body.operationId, 80) || `gc_${Date.now()}`, por: actor, at: ahora };
         if (lista.some((x) => x.id === g.id || (g.loteId && x.loteId === g.loteId))) return { duplicado: true };
         const sumar = body.sumarSaldo !== false;
-        const saldo = sumar ? Math.round(((Number(a.saldoSar) || 0) + g.montoSar) * 100) / 100 : a.saldoSar ?? null;
-        tx.set(ref, { ...a, cuentaId: cid, plataforma: "primevideo", correo: String((sc.data() || {}).correo || "").toLowerCase(), giftcards: [...lista, g].slice(-60), ...(sumar ? { saldoSar: saldo, saldoAl: hoy } : {}), actualizadoAt: ahora, actualizadoPor: actor,
+        // R225 · se suma al saldo CALCULADO de hoy (ya con las cuotas debitadas) y se fija de nuevo el punto de partida.
+        const sp = finCuentas.saldoPrime(a, hoy);
+        const baseHoy = sp ? sp.saldoEfectivo : (Number(a.saldoSar) || 0);
+        const saldo = sumar ? Math.round((baseHoy + g.montoSar) * 100) / 100 : a.saldoSar ?? null;
+        const ancla = sumar && sp && sp.proximaRenovacion ? { proximoPago: sp.proximaRenovacion, diaRenovacion: Number(a.diaRenovacion) || Number(String(a.proximoPago || sp.proximaRenovacion).slice(8, 10)) } : {};
+        tx.set(ref, { ...a, cuentaId: cid, plataforma: "primevideo", correo: String((sc.data() || {}).correo || "").toLowerCase(), giftcards: [...lista, g].slice(-60), ...(sumar ? { saldoSar: saldo, saldoAl: hoy, ...ancla } : {}), actualizadoAt: ahora, actualizadoPor: actor,
           historial: [...(a.historial || []), { at: ahora, por: actor, accion: "giftcard", despues: { montoSar: g.montoSar, vence: g.vence, saldoSar: saldo } }].slice(-30) });
         audit(tx, { accion: "prime_giftcard", targetType: "fin_cuenta", targetId: cid, before: { saldoSar: a.saldoSar ?? null }, after: { montoSar: g.montoSar, costoUsd: g.costoUsd, cargoHnl: g.cargoHnl, vence: g.vence, saldoSar: saldo, loteId: g.loteId } });
         return { cuentaId: cid, saldoSar: saldo, giftcard: g };
