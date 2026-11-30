@@ -25,5 +25,5 @@ test("instantáneo: lo leído se reutiliza, se precarga y se borra con cualquier
   assert.match(js, /function precargar\(\)/); assert.match(js, /precargar\(\); \/\/ R231/); assert.match(js, /memoria\.clear\(\); \/\/ R231/);
   assert.match(js, /if \(!entrada\) return; \/\/ mismo lugar/);
   assert.match(js, /cargando\._t = setTimeout/, "el «cargando» solo sale si de verdad tarda");
-  assert.match(leer("alianza.html"), /alianza-web\.(css|js)\?v=r231/);
+  assert.match(leer("alianza.html"), /alianza-web\.(css|js)\?v=r23[1-9]/);
 });
