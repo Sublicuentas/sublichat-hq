@@ -80,7 +80,9 @@ test("sorteo: Diana lo arma, Sublicuentas revisa condiciones; sin aprobación no
   assert.equal((await sub({ accion: "revisar_sorteo", id: sid, aprobar: false })).status, 400, "pedir cambios exige nota");
   assert.equal((await sub({ accion: "revisar_sorteo", id: sid, aprobar: true, nota: "Condiciones claras" })).estado, "aprobado");
   assert.equal((await diana({ accion: "publicar_sorteo", id: sid })).estado, "activo");
-  assert.equal((await diana({ accion: "guardar_sorteo", id: sid, titulo: "x", condiciones: COND, premio: { nombre: "y" }, fechaInicio: dia(-10), fechaFin: dia(-1) })).status, 409, "publicado no se cambia");
+  assert.equal((await diana({ accion: "guardar_sorteo", id: sid, titulo: "x", condiciones: COND, premio: { nombre: "y" }, fechaInicio: dia(-10), fechaFin: dia(-1), reglas: { boletosPorCobro: 2, maxPorCliente: 3 } })).status, 409, "R229 · ya terminó: el fondo no se cambia");
+  const forma = await diana({ accion: "guardar_sorteo", id: sid, titulo: "🎄 Navidad (prueba)", tema: "navidad", emoji: "🎄", condiciones: COND, premio: { nombre: "1 mes de Netflix" }, fechaInicio: dia(-10), fechaFin: dia(-1), reglas: { boletosPorCobro: 2, maxPorCliente: 3 } });
+  assert.equal(forma.estado, "activo", "R229 · título, tema y emoji se cambian sin volver a revisión"); assert.equal(forma.soloForma, true);
 });
 
 test("boletos: salen de cobros confirmados, respetan reglas y tope; pendientes y anulados no cuentan", async () => {

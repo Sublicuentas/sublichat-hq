@@ -83,11 +83,13 @@ test("Sublicuentas crea un sorteo para Diana: queda aprobado, lo publica y lo ed
   assert.equal((await alz("fb:naara", { accion: "publicar_sorteo", allianceId: "publinexthn", id: s.id })).estado, "activo");
   const e = await alz("fb:naara", { accion: "guardar_sorteo", allianceId: "publinexthn", id: s.id, titulo: "Diciembre (prueba) v2", condiciones: COND, premio: { nombre: "2 meses de Netflix" }, fechaInicio: "2026-12-01", fechaFin: "2026-12-24" });
   assert.equal(e.estado, "activo", "editado por Sublicuentas sigue publicado");
-  assert.equal((await alz(tD, { accion: "guardar_sorteo", id: s.id, titulo: "x", condiciones: COND, premio: { nombre: "y" }, fechaInicio: "2026-12-01", fechaFin: "2026-12-24" })).status, 409, "Diana no edita uno publicado");
   const l = await alz(tD, { accion: "listar_sorteos" }); assert.equal(l.sorteos[0].titulo, "Diciembre (prueba) v2"); assert.equal(l.sorteos[0].premio.nombre, "2 meses de Netflix");
   const av = [...db.store.values()].filter((a) => a.tipo === "sorteo_revision" && a.para === "alianza");
   assert.equal(av.length, 2); assert.match(av[1].texto, /Sublicuentas editó/);
   const aud = [...db.store.values()].filter((a) => a.accion === "guardar_sorteo").pop(); assert.equal(aud.antes.fechaFin, "2026-12-20", "la bitácora guarda cómo estaba");
+  // R229 · Diana SIEMPRE puede editar: un cambio de fondo en uno publicado vuelve a revisión (se oculta hasta que lo aprueben)
+  const d = await alz(tD, { accion: "guardar_sorteo", id: s.id, titulo: "x", condiciones: COND, premio: { nombre: "y" }, fechaInicio: "2026-12-01", fechaFin: "2026-12-24" });
+  assert.equal(d.status, 200); assert.equal(d.estado, "borrador");
 });
 
 test("pausa: Diana deja de entrar (login, sesión abierta) y vuelve al reanudar; solo Sublicuentas la controla", async () => {
