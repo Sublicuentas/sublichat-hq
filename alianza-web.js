@@ -407,7 +407,7 @@
       $('azMediosLista').addEventListener('change', (e) => { const sel = e.target.closest('[data-m="logo"]'); if (!sel) return; const f = sel.closest('.az-medio'), vis = f.querySelector('[data-m="vista"]'), nom = f.querySelector('[data-m="nombre"]');
         vis.className = `az-logo-banco logo-${sel.value}`; vis.textContent = sel.value === 'custom' ? '$' : ''; if (sel.value !== 'custom' && (!nom.value || BANCOS.some((x) => x[1] === nom.value))) nom.value = BANCOS.find((x) => x[0] === sel.value)[1]; });
       $('azMediosOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
-        const lista = [...document.querySelectorAll('.az-medio')].map((f) => ({ logoKey: f.querySelector('[data-m="logo"]').value, nombre: f.querySelector('[data-m="nombre"]').value, cuenta: f.querySelector('[data-m="cuenta"]').value, titular: f.querySelector('[data-m="titular"]').value, terceros: f.querySelector('[data-m="terceros"]').checked }));
+        const lista = [...document.querySelectorAll('.az-medio')].map((f) => ({ logoKey: f.querySelector('[data-m="logo"]').value, nombre: f.querySelector('[data-m="nombre"]').value, cuenta: f.querySelector('[data-m="cuenta"]').value, titular: f.querySelector('[data-m="titular"]').value, terceros: f.querySelector('[data-m="terceros"]').checked })).filter((x) => String(x.cuenta).trim() || String(x.titular).trim()); // R230 · una fila nueva sin número no cuenta
         const r = await api('guardar_medios_pago', { medios: lista, autorizo: $('azAutorizo').checked });
         toast(r.autorizado ? 'Guardado. Sus clientes ya ven estos métodos en su ficha.' : 'Guardado. Sin métodos publicados.');
       }));

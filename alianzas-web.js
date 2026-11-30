@@ -30,7 +30,7 @@
     else if (sub === 'ventas') p = Promise.all([api('listar_clientes'), api('listar_combos'), api('listar_cobros', { pendientes: true })]).then(function (r) { return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), combos: r[1].combos, pend: r[2].cobros }; });
     else if (sub === 'sorteos') p = api('listar_sorteos');
     else if (sub === 'clientes') p = Promise.all([api('listar_clientes'), api('listar_lotes')]).then(function (r) { return { total: r[0].total, clientes: r[0].clientes, lotes: r[1].lotes }; });
-    else p = Promise.all([api('listar_sesiones'), api('telegram_estado'), api('estado_alianza')]).then(function (r) { return { sesiones: r[0].sesiones, tg: r[1].vinculos, est: r[2] }; });
+    else p = Promise.all([api('listar_sesiones'), api('telegram_estado'), api('estado_alianza'), api('estado_usuario_alianza').catch(function () { return null; })]).then(function (r) { return { sesiones: r[0].sesiones, tg: r[1].vinculos, est: r[2], usr: r[3] }; });
     p.then(function (r) { datos = r; }).catch(function (e) { error = e.message; }).then(pintar);
   }
 
@@ -145,7 +145,15 @@
       }).join('') + '</tbody></table>' : '<p class="fz-sub">Diana aún no tiene clientes.</p>') + '</div>';
     }
     var est = datos.est || {};
-    var switchHtml = '<div class="fz-card"><h3>Estado de la alianza</h3>' + (est.pausada
+    // R230 · ¿Diana puede entrar? Revisión del usuario sin mostrar claves ni huellas.
+    var u = datos.usr, si = function (b) { return b ? '✅' : '❌'; };
+    var usrHtml = '<div class="fz-card"><h3>Usuario de Publinexthn para entrar</h3>' + (!u ? '<p class="fz-sub">No se pudo revisar.</p>' :
+      '<p class="pw-aviso">' + esc(u.consejo) + '</p>' + (u.usuarios.length ? '<table class="pw-t"><thead><tr><th>Usuario</th><th>Dónde</th><th>Rol de alianza</th><th>Huella de clave</th><th>No choca con otro usuario</th><th>En minúsculas</th><th></th></tr></thead><tbody>' + u.usuarios.map(function (x) {
+        return '<tr><td><b>' + esc(x.usuario) + '</b></td><td>' + esc(x.origen || '') + '</td><td>' + si(x.rolOk) + ' ' + esc(x.alianza) + '</td><td>' + si(x.huellaOk) + '</td><td>' + si(!x.chocaConAuth) + '</td><td>' + si(x.minusculas) + '</td><td>' + (x.listo ? '<span class="fz-pill ok">Listo</span>' : '<span class="fz-pill">Revisar</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
+      '<p class="fz-sub">Si «choca con otro usuario», ese nombre ya existe en AUTH_USERS_JSON (por ejemplo, la vendedora «diana») y el login usa ese otro: cree el de la alianza con el usuario <b>publinexthn</b>.</p>') +
+      '<div class="fz-form in"><label>Usuario<input data-al-uusr value="publinexthn" autocomplete="off" autocapitalize="none"></label><label>Clave nueva<input data-al-uclave type="password" autocomplete="new-password" placeholder="Mín. 10, letras y números"></label><label>Repetir clave<input data-al-uclave2 type="password" autocomplete="new-password"></label><button type="button" class="fz-btn" data-al-uok>Crear o cambiar clave</button></div>' +
+      '<p class="fz-sub">Solo se guarda la huella de la clave (no la clave). Al cambiarla se cierran las sesiones abiertas y se quita el bloqueo por intentos. Déle la clave a Diana en persona o por llamada, no por chat.</p></div>';
+    var switchHtml = usrHtml + '<div class="fz-card"><h3>Estado de la alianza</h3>' + (est.pausada
       ? '<p class="pw-aviso">En pausa: Diana no entra a Web, APK ni bot. Motivo: ' + esc((est.pausa || {}).motivo || '') + '</p><button type="button" class="fz-btn" data-al-reanudar>Reanudar acceso</button>'
       : '<p class="fz-sub">Activa. Si algo falla en el lanzamiento, ponga la alianza en pausa: Diana deja de entrar y sus datos quedan intactos.</p><div class="fz-form in"><label>Motivo<input data-al-pmot placeholder="Ej.: revisión antes del lanzamiento"></label><button type="button" class="fz-btn sec" data-al-pausar>Poner en pausa</button></div>') + '</div>';
     return switchHtml + '<div class="fz-card"><h3>Accesos abiertos de la alianza</h3>' + (datos.sesiones.length ? datos.sesiones.map(function (s) {
@@ -268,6 +276,9 @@
     if (b.dataset.alQfijo) { if (!confirm('¿Quitar este costo fijo? Deja de cobrarse desde hoy; los cortes pasados no cambian.')) return; accion(b, function () { return api('quitar_fijo', { id: b.dataset.alQfijo }); }); return; }
     if (b.hasAttribute('data-al-cupos')) { accion(b, function () { return api('agregar_cupos_vacios', { periodoId: datos.cg.periodoId, plataforma: host.querySelector('[data-al-cplat]').value, cuentaRef: host.querySelector('[data-al-ccta]').value, cupos: host.querySelector('[data-al-ccup]').value, costoCupo: host.querySelector('[data-al-ccos]').value.replace(/[L,\s]/gi, '') }); }); return; }
     if (b.dataset.alQcargo) { accion(b, function () { return api('quitar_cargo', { id: b.dataset.alQcargo, periodoId: datos.cg.periodoId }); }); return; }
+    if (b.hasAttribute('data-al-uok')) { var uu = host.querySelector('[data-al-uusr]').value.trim().toLowerCase(), c1 = host.querySelector('[data-al-uclave]').value, c2 = host.querySelector('[data-al-uclave2]').value;
+      if (c1 !== c2) { alert('Las dos claves no son iguales.'); return; }
+      accion(b, function () { return api('fijar_clave_alianza', { usuario: uu, clave: c1 }).then(function (r) { alert('Listo: «' + r.usuario + '» ' + (r.nuevo ? 'creado' : 'con clave nueva') + '. Sesiones cerradas: ' + r.sesionesCerradas + '.'); }); }); return; }
     if (b.hasAttribute('data-al-socia-previa')) { socia = { previa: null, error: '', cargando: true, hecho: null }; pintar(); api('traer_socia_previa').then(function (r) { socia.previa = r; }).catch(function (e2) { socia.error = e2.message; }).then(function () { socia.cargando = false; pintar(); }); return; }
     if (b.hasAttribute('data-al-socia-cancelar')) { socia = { previa: null, error: '', cargando: false, hecho: null }; pintar(); return; }
     if (b.dataset.alSociaOk) { if (!confirm('¿Pasar a Publinexthn lo de Diana? Desde ahora lo nuevo pasa solo.')) return; var lote = b.dataset.alSociaOk; accion(b, function () { return api('traer_socia_confirmar', { loteId: lote }).then(function (r) { socia = { previa: null, error: '', cargando: false, hecho: r }; }); }); return; }
