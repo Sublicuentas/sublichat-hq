@@ -8,15 +8,30 @@
 <title>Publinexthn · Mi negocio</title>
 <link rel="icon" href="/assets/alianza/publinexthn-personaje.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/alianza-web.css?v=r224">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/alianza-web.css?v=r227">
 </head>
 <body>
 <!-- R215 · ETAPA D Publinexthn — portal propio de la alianza. Solo habla con /api/login y /api/alianza. -->
 <main id="azLogin" class="az-login" hidden>
+  <section class="az-login-hero" aria-hidden="true">
+    <span class="az-etq">Bienvenida a Publinexthn</span>
+    <h1>Tu pantalla,<br>tu <b>mundo</b></h1>
+    <p>Tus clientes, ventas, renovaciones y ganancias en un solo lugar.</p>
+    <div class="az-dec az-puntos" style="left:44%;top:48px"></div>
+    <div class="az-dec az-aro" style="right:40%;bottom:30%"></div>
+    <svg class="az-dec az-cruces" style="left:8%;bottom:14%" viewBox="0 0 70 80"><g stroke="#F7941D" stroke-width="4" stroke-linecap="round"><path d="M14 8v14M7 15h14"/><path d="M46 2v14M39 9h14"/><path d="M34 30v14M27 37h14"/><path d="M58 34v14M51 41h14"/><path d="M10 46v14M3 53h14"/><path d="M40 62v14M33 69h14"/></g></svg>
+    <svg class="az-dec az-garabato" style="right:10%;top:12%" viewBox="0 0 44 34"><path d="M3 10c4-8 10-8 9 1s6 12 10 3 10-9 10 1 6 11 9 4" fill="none" stroke="#0E1116" stroke-width="2.6" stroke-linecap="round"/></svg>
+    <div class="az-dec az-circulo" style="left:52%;bottom:22%"></div>
+    <div class="az-hero-circ"></div>
+    <img src="/assets/alianza/publinexthn-personaje.jpg" alt="" class="az-hero-pj">
+    <svg class="az-hero-ola" viewBox="0 0 1440 110" preserveAspectRatio="none"><path d="M0 64 C 260 6 520 8 760 54 S 1200 120 1440 34 V110 H0Z"/></svg>
+  </section>
   <div class="az-login-card">
     <img src="/assets/alianza/publinexthn-personaje.jpg" alt="" class="az-login-pj">
     <img src="/assets/alianza/publinexthn-logo.jpg" alt="Publinexthn · Tu pantalla, tu mundo" class="az-login-logo">
+    <h2>Entrar a mi negocio</h2>
+    <p class="az-login-sub">Escriba su usuario y su clave</p>
     <label class="az-field"><span>Usuario</span><input id="azUser" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
     <label class="az-field"><span>Clave</span><input id="azPass" type="password" autocomplete="current-password"></label>
     <div id="azTs" hidden class="az-ts"></div>
@@ -43,6 +58,6 @@
 
 <div id="azModal" class="az-modal" hidden><div class="az-modal-card" role="dialog" aria-modal="true"><div id="azModalBody"></div></div></div>
 <div id="azToast" class="az-toast" hidden></div>
-<script src="/alianza-web.js?v=r224" defer></script>
+<script src="/alianza-web.js?v=r227" defer></script>
 </body>
 </html>

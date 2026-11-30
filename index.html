@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es" class="ui-v2">
 <head>
+<script>/* R227 · Tema Eduna predeterminado: se pone antes de pintar para que no parpadee (Mi perfil puede elegir Ejecutivo o Lego). */
+(function(){try{var u=(localStorage.getItem('sublichat_user')||localStorage.getItem('sublichat_role')||'usuario').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();var p=JSON.parse(localStorage.getItem('sublichat_profile_'+u)||'{}')||{};if(p.temaUi!=='ejecutivo'&&p.temaUi!=='lego')document.documentElement.classList.add('tema-eduna');}catch(e){document.documentElement.classList.add('tema-eduna');}})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
 <title>Sublichat</title>
@@ -5852,6 +5854,8 @@ body.theme-light #screen-inicio #quoteCard .home-greeting{font-family:'Nunito',s
 </script>
 
 
+<link rel="stylesheet" href="./ui-eduna.css?v=20261130-r227"><!-- R227 · Tema Eduna (predeterminado; va al final para mandar sobre los demás) -->
+<script defer src="./ui-eduna.js?v=20261130-r227"></script>
 </body>
 </html>
 

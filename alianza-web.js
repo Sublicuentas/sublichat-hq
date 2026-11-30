@@ -77,6 +77,24 @@
 
   // ------------------------------------------------------------------ vistas
   const kpi = (l, v, s, rojo) => `<div class="az-card${rojo ? ' az-kpi-rojo' : ''}"><div class="az-kpi-l">${esc(l)}</div><div class="az-kpi-v">${esc(v)}</div>${s ? `<div class="az-kpi-s">${esc(s)}</div>` : ''}</div>`;
+  // R227 · Portada estilo Eduna (fondo pastel liso, ola blanca, formas y el personaje de Publinexthn). Solo piel visual.
+  const PJ = '/assets/alianza/publinexthn-personaje.jpg'; // local en la web y en la APK
+  const heroHtml = (etq, titulo, texto) => `<section class="az-hero" aria-label="${esc(titulo)}"><div class="az-hero-txt"><span class="az-etq">${esc(etq)}</span><h2>${esc(titulo)}</h2><p>${esc(texto)}</p></div>
+    <div class="az-dec az-puntos" style="left:46%;top:18px"></div><div class="az-dec az-circulo" style="right:380px;bottom:54px"></div>
+    <svg class="az-dec az-cruces" style="left:57%;bottom:22px" viewBox="0 0 70 80" aria-hidden="true"><g stroke="#F7941D" stroke-width="4" stroke-linecap="round"><path d="M14 8v14M7 15h14"/><path d="M46 2v14M39 9h14"/><path d="M34 30v14M27 37h14"/><path d="M58 34v14M51 41h14"/><path d="M10 46v14M3 53h14"/><path d="M40 62v14M33 69h14"/></g></svg>
+    <svg class="az-dec az-garabato" style="right:320px;top:22px" viewBox="0 0 44 34" aria-hidden="true"><path d="M3 10c4-8 10-8 9 1s6 12 10 3 10-9 10 1 6 11 9 4" fill="none" stroke="#0E1116" stroke-width="2.6" stroke-linecap="round"/></svg>
+    <div class="az-dec az-aro" style="right:296px;top:52px"></div><div class="az-hero-circ"></div><img class="az-hero-pj" src="${PJ}" alt="" aria-hidden="true">
+    <svg class="az-hero-ola" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 44 C 240 6 520 8 760 40 S 1200 82 1440 22 V70 H0Z"/></svg></section>`;
+  // R227 · las tarjetas aparecen suave al entrar a cada sección (una vez por pintado; respeta «reducir movimiento»).
+  const quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!quieto) document.documentElement.classList.add('az-anim');
+  function animar() {
+    if (quieto) return;
+    const cards = [...$('azVista').querySelectorAll('.az-card')].filter((c) => !c.classList.contains('az-rv')).slice(0, 24);
+    cards.forEach((c, i) => { c.classList.add('az-rv'); c.style.transitionDelay = Math.min(i * 60, 480) + 'ms'; });
+    requestAnimationFrame(() => requestAnimationFrame(() => cards.forEach((c) => c.classList.add('az-in'))));
+  }
+  if ('MutationObserver' in window) new MutationObserver(() => animar()).observe($('azVista'), { childList: true });
   const PERIODOS = [['hoy', 'Hoy'], ['semana', 'Semana'], ['quincena', 'Quincena'], ['mes', 'Mes'], ['anio', 'Año']];
   let periodoInicio = 'quincena';
   const listaVence = (xs, vacio) => xs.length ? `<table class="az-tabla"><tbody>${xs.slice(0, 8).map((v) => `<tr><td><span class="az-cod">${esc(v.codigo)}</span> ${esc(v.nombre)}<div class="az-kpi-s">${esc(v.plataforma)}</div></td><td class="num">${fecha(v.vence)}</td></tr>`).join('')}</tbody></table>` : `<div class="az-vacio">${vacio}</div>`;
@@ -88,6 +106,7 @@
       const p = t.periodos[periodoInicio];
       const r = c.resumen || {};
       $('azVista').innerHTML = `
+        ${heroHtml('Bienvenida a Publinexthn', 'Tu pantalla, tu mundo', `Así va tu negocio: ${t.clientes.activos} clientes activos y ${p.ventas + p.renovaciones} cobros en este periodo.`)}
         <div class="az-seg" role="group">${PERIODOS.map(([k, n]) => `<button type="button" data-per="${k}" aria-pressed="${k === periodoInicio}">${n}</button>`).join('')}</div>
         <div class="az-grid az-g4">
           ${kpi('Cobrado', p.cobrado, `${p.ventas + p.renovaciones} cobros · ticket ${p.ticket}`)}
