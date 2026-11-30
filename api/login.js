@@ -1,7 +1,7 @@
 // api/login.js
 // Backend seguro para Sublichat: usuario + clave sin exponer correos ni contraseñas en el HTML.
 // Requiere variables de entorno en Vercel:
-// FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY, AUTH_USERS_JSON
+// FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY, AUTH_USERS_JSON (+ opcional ALIANZA_USERS_JSON, solo roles de alianza)
 //
 // AUTH_USERS_JSON ejemplo:
 // {"libni":{"uid":"asesor-libni","role":"asesor","passwordHash":"pbkdf2$120000$SAL$HASH"},"naara":{"uid":"asesor-naara","role":"asesor","passwordHash":"pbkdf2$120000$SAL$HASH"}}
@@ -165,6 +165,15 @@ module.exports = async function handler(req, res){
 
     const users = JSON.parse(process.env.AUTH_USERS_JSON || "{}");
     let record = users[key] || users[enteredKey];
+    // R223 · Usuarios de la alianza en variable aparte (ALIANZA_USERS_JSON) para no tocar AUTH_USERS_JSON.
+    // Solo se aceptan roles de alianza: esta variable nunca puede crear un usuario con acceso a Firebase.
+    if(!record){
+      try {
+        const az = JSON.parse(process.env.ALIANZA_USERS_JSON || "{}");
+        const r = az[key] || az[enteredKey];
+        if(r && ALIANZA.esRolAlianza(r.role) && r.passwordHash) record = { role:r.role, passwordHash:r.passwordHash };
+      } catch(e){ console.error("ALIANZA_USERS_JSON inválido"); }
+    }
 
     // Geisell usa un rol administrativo limitado en Sublichat. Puede vivir
     // dentro de AUTH_USERS_JSON como cualquier otro usuario o, para facilitar
