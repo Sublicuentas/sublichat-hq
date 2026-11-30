@@ -108,3 +108,20 @@ test("herramienta de lanzamiento: genera secreto; la huella de clave que crea la
   process.env.AUTH_USERS_JSON = JSON.stringify({ diana2: { role: "alianza_publinexthn", passwordHash: `pbkdf2$120000$${salt}$${hash}` } });
   assert.ok((await entrar("diana2", "clave-larga-prueba")).alianzaToken);
 });
+
+test("R223 · ALIANZA_USERS_JSON: Diana entra sin tocar AUTH_USERS_JSON; esa variable nunca da acceso de Firebase", async () => {
+  const salt = "cd34", h = (c) => `pbkdf2$120000$${salt}$${H.pbkdf2Sync(c, salt, 120000, 32, "sha256").toString("hex")}`;
+  process.env.AUTH_USERS_JSON = JSON.stringify({ naara: { uid: "asesor-naara", role: "asesor", passwordHash: h("clave-sub-prueba") } });
+  process.env.ALIANZA_USERS_JSON = JSON.stringify({
+    diana3: { role: "alianza_publinexthn", passwordHash: h("clave-diana3-prueba") },
+    intruso: { uid: "asesor-libni", role: "asesor", passwordHash: h("clave-intruso-prueba") },
+    naara: { role: "alianza_publinexthn", passwordHash: h("otra-clave-prueba") },
+  });
+  const d = await entrar("diana3", "clave-diana3-prueba"); assert.ok(d.alianzaToken); assert.equal(d.token, undefined);
+  assert.equal((await entrar("diana3", "clave-mala-prueba")).status, 401);
+  const i = await entrar("intruso", "clave-intruso-prueba"); assert.equal(i.status, 401, "un rol que no es de alianza se ignora"); assert.equal(i.token, undefined);
+  assert.equal((await entrar("naara", "otra-clave-prueba")).status, 401, "no puede reemplazar a un usuario de AUTH_USERS_JSON");
+  assert.ok((await entrar("naara", "clave-sub-prueba")).token, "los usuarios de siempre siguen entrando");
+  process.env.ALIANZA_USERS_JSON = "{roto"; assert.ok((await entrar("naara", "clave-sub-prueba")).token, "si la variable está mal, el login normal no se cae");
+  delete process.env.ALIANZA_USERS_JSON;
+});
