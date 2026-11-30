@@ -282,3 +282,5 @@
   .sr-wheel div{width:66px;height:66px}
 }
 @media(max-width:850px){.sr-sheet.sr-wheel-sheet{width:min(620px,96vw)}.sr-wheel-layout{grid-template-columns:1fr}.sr-wheel-visual{min-height:350px}.sr-wheel-sheet .sr-wheel{width:min(310px,74vw);height:min(310px,74vw)}.sr-wheel-sheet .sr-wheel div{width:94px;height:94px}.sr-wheel-sheet .sr-wheel div b{font-size:28px}.sr-participant-list{max-height:190px}}
+/* R229 · tema y emoji del sorteo */
+.sr-sst .srT-campo{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;margin-bottom:10px}

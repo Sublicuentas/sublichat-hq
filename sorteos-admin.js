@@ -271,7 +271,7 @@
     const cardColor=safeHex(draw.color,themeAccent());
     return `<article class="sr-draw-card" style="--sr-item-accent:${esc(cardColor)}">
       <header><div><span class="sr-state ${esc(draw.estado||'borrador')}">${esc(ESTADOS[draw.estado]||draw.estado)}</span><span class="sr-scope">${esc(ALCANCES[draw.alcance]||draw.alcance)}</span></div><b class="sr-ticket-total">${Number(draw.totalBoletos)||0} <small>boletos</small></b></header>
-      <h4>${esc(draw.titulo||'Sorteo')}</h4><p>${esc(draw.descripcion||'Los clientes participan automáticamente con sus compras y renovaciones.')}</p>
+      <h4>${draw.emoji?esc(draw.emoji)+' ':''}${esc(draw.titulo||'Sorteo')}</h4><p>${esc(draw.descripcion||'Los clientes participan automáticamente con sus compras y renovaciones.')}</p>
       <div class="sr-draw-meta"><span>◎ ${esc(CATEGORIAS[draw.categoria]||draw.categoria)}</span><span>⌛ ${dateText(draw.fechaFin)}</span></div>
       <div class="sr-prize-pills">${prizes.map(name=>`<span>🎁 ${esc(name)}</span>`).join('')||'<span>Sin premios visibles</span>'}</div>
       ${winner?`<div class="sr-winner-mini"><span>🏆</span><div><small>GANADOR</small><b>${esc(winner.clienteNombre||'Cliente')}</b><em>${esc(winner.codigo||'')}</em></div></div>`:''}
@@ -412,6 +412,7 @@
         <label class="sr-field">Cierre<input id="srDrawEnd" type="datetime-local" required value="${esc(localInput(draw.fechaFin)||draw.fechaFin||defaultLocal(7))}"></label>
         <label class="sr-field">Publicación<select id="srDrawState"><option value="activo" ${draw.estado==='activo'?'selected':''}>Publicar ahora</option><option value="borrador" ${draw.estado==='borrador'?'selected':''}>Guardar borrador</option></select></label>
         <label class="sr-field color">Color<input id="srDrawColor" type="color" value="${esc(safeHex(draw.color,accent))}"></label>
+        ${window.SubliSorteoTemas?`<div class="sr-form-section"><b>Tema y emoji</b><span>Así se ve en la ficha del cliente: fondo blanco, color del tema y emojis.</span></div><div class="wide sr-sst">${window.SubliSorteoTemas.controlesHtml(draw,'srT',{soloEstilo:true})}</div>`:''}
         <div class="sr-form-section"><b>Boletos automáticos</b><span>La misma compra o renovación nunca se cuenta dos veces.</span></div>
         <label class="sr-field">Compra nueva<input id="srRuleBuy" type="number" value="1" disabled></label>
         <label class="sr-field">Renovación puntual<input id="srRuleRenew" type="number" value="2" disabled></label>
@@ -424,6 +425,8 @@
         <div class="sr-prize-picker wide">${state.premios.filter(item=>item.activo!==false||(draw.premioIds||[]).includes(item.id)).map(prize=>`<label><input type="checkbox" data-sr-prize-choice value="${esc(prize.id)}" ${(draw.premioIds||[]).includes(prize.id)?'checked':''}><span class="sr-picker-icon">${(TIPO_PREMIO[prize.tipo]||TIPO_PREMIO.personalizado)[0]}</span><b>${esc(prize.nombre)}</b><small>${esc(stockText(prize))}</small></label>`).join('')}</div>
       </div><div class="sr-modal-actions"><span id="srDrawHint">Elija entre 1 y 5 premios.</span><button type="button" class="sr-btn ghost" id="srDrawCancel">Cancelar</button><button type="submit" class="sr-btn primary">Guardar sorteo</button></div></form>`;
     modal.querySelector('.sr-close').onclick=closeModal;byId('srDrawCancel').onclick=closeModal;
+    let estiloCtl=null; // R229 · al elegir tema, el color del sorteo toma el del tema (se puede cambiar después)
+    if(window.SubliSorteoTemas&&modal.querySelector('.sr-sst .sst-ctl')){window.SubliSorteoTemas.ponerCss();let primera=true;estiloCtl=window.SubliSorteoTemas.conectar(modal.querySelector('.sr-sst .sst-ctl'),'srT',look=>{if(!primera&&look)byId('srDrawColor').value=look.color;primera=false;});}
     byId('srDrawCategory').addEventListener('change',event=>{byId('srVipConditions').hidden=event.target.value!=='club_vip';});
     const choices=[...modal.querySelectorAll('[data-sr-prize-choice]')];
     choices.forEach(choice=>choice.addEventListener('change',()=>{
@@ -438,7 +441,7 @@
       const startValue=byId('srDrawStart').value,endValue=byId('srDrawEnd').value;
       const payload={titulo:byId('srDrawTitle').value.trim(),descripcion:byId('srDrawDesc').value.trim(),categoria:byId('srDrawCategory').value,
         alcance:byId('srDrawScope').value,estado:byId('srDrawState').value,fechaInicio:startValue?new Date(startValue).toISOString():'',fechaFin:endValue?new Date(endValue).toISOString():'',
-        color:byId('srDrawColor').value,premioIds:selected,reglas:{compra:1,renovacion:2,
+        color:byId('srDrawColor').value,...(estiloCtl?{tema:estiloCtl.valores().tema,emoji:estiloCtl.valores().emoji}:{}),premioIds:selected,reglas:{compra:1,renovacion:2,
           bonoNivel:false,limitePorCliente:Number(byId('srRuleLimit').value)}};
       try{await api({accion:'guardar_sorteo',id:current?.id||'',sorteo:payload});closeModal();await load(true);state.tab='sorteos';render();status('Sorteo guardado. Los próximos eventos válidos generarán boletos automáticamente.','good');}
       catch(error){status(error.message,'bad');if(button)button.disabled=false;}

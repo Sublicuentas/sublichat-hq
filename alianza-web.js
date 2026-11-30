@@ -349,23 +349,24 @@
 
     async sorteos() {
       cargando();
-      const r = await api('listar_sorteos');
+      const [r, T] = await Promise.all([api('listar_sorteos'), cargarTemas()]);
       const EST = { borrador: ['En revisión de Sublicuentas', 'az-chip-av'], rechazado: ['Necesita cambios', 'az-chip-rojo'], aprobado: ['Aprobado: listo para publicar', 'az-chip-ok'], activo: ['Publicado', 'az-chip-ok'], sorteado: ['Realizado', ''], anulado: ['Anulado', ''] };
       const hoy = hoyHN();
-      $('azVista').innerHTML = `<div class="az-barra"><button class="az-btn az-btn-main" id="azNuevoSorteo" type="button">Nuevo sorteo</button></div>
-        ${r.sorteos.length ? `<div class="az-grid az-g2">${r.sorteos.map((s) => `<div class="az-card"><h2>${esc(s.titulo)} <span class="az-chip ${EST[s.estado][1]}">${EST[s.estado][0]}</span></h2>
-          <div class="az-kpi-s" style="margin-bottom:8px">${fecha(s.fechaInicio)} – ${fecha(s.fechaFin)} · Premio: <b>${esc(s.premio.nombre)}</b></div>
-          <div class="az-fila"><span>Boletos</span><b>${s.totalBoletos}</b></div><div class="az-fila"><span>Participantes</span><b>${s.participantes}</b></div>
-          <div class="az-fila"><span>Reglas</span><b>${[s.reglas.compra && 'compras', s.reglas.renovacion && 'renovaciones', s.reglas.combo && 'combos'].filter(Boolean).join(', ')} · ${s.reglas.boletosPorCobro} por cobro · máx. ${s.reglas.maxPorCliente} por cliente${s.reglas.montoMinimoCentavos ? ` · desde ${esc(s.reglas.montoMinimo)}` : ''}</b></div>
+      const reglasTxt = (s) => `${[s.reglas.compra && 'compras', s.reglas.renovacion && 'renovaciones', s.reglas.combo && 'combos'].filter(Boolean).join(', ')} · ${s.reglas.boletosPorCobro} por cobro · máx. ${s.reglas.maxPorCliente} por cliente${s.reglas.montoMinimoCentavos ? ` · desde ${esc(s.reglas.montoMinimo)}` : ''}`;
+      // R229 · cada sorteo se ve como lo verá el cliente (tema, emoji y premio) y SIEMPRE se puede editar mientras no se realice.
+      $('azVista').innerHTML = `<div class="az-barra"><button class="az-btn az-btn-main" id="azNuevoSorteo" type="button">🎟️ Nuevo sorteo</button></div>
+        ${r.sorteos.length ? `<div class="az-grid az-g2">${r.sorteos.map((s) => T.tarjetaHtml(s, { fecha, etiqueta: EST[s.estado][0], pie: `
+          <div class="az-fila" style="margin-top:10px"><span>Boletos</span><b>${s.totalBoletos}</b></div><div class="az-fila"><span>Participantes</span><b>${s.participantes}</b></div>
+          <div class="az-fila"><span>Reglas</span><b>${reglasTxt(s)}</b></div>
           ${s.aprobacion && s.aprobacion.nota ? `<p class="az-nota">Sublicuentas: ${esc(s.aprobacion.nota)}</p>` : ''}
-          ${s.ganador ? `<div class="az-fila az-total"><span>Ganador</span><b>${esc(s.ganador.clienteCodigo)} ${esc(s.ganador.clienteNombre)} · ${esc(s.ganador.codigo)}</b></div><p class="az-nota">Huella de la lista: ${esc(String(s.auditoria && s.auditoria.huellaLista || '').slice(0, 16))}… · ${s.auditoria ? s.auditoria.totalBoletos : 0} boletos</p>` : ''}
+          ${s.ganador ? `<div class="az-fila az-total"><span>🏆 Ganador</span><b>${esc(s.ganador.clienteCodigo)} ${esc(s.ganador.clienteNombre)} · ${esc(s.ganador.codigo)}</b></div><p class="az-nota">Huella de la lista: ${esc(String(s.auditoria && s.auditoria.huellaLista || '').slice(0, 16))}… · ${s.auditoria ? s.auditoria.totalBoletos : 0} boletos</p>` : ''}
           <div class="az-acciones" style="flex-wrap:wrap">
-            ${['borrador', 'rechazado'].includes(s.estado) ? `<button class="az-btn az-btn-chico" type="button" data-sedit="${esc(s.id)}">Editar</button>` : ''}
+            ${!['sorteado', 'anulado'].includes(s.estado) ? `<button class="az-btn az-btn-chico" type="button" data-sedit="${esc(s.id)}">✏️ Editar</button>` : ''}
             ${s.estado === 'aprobado' ? `<button class="az-btn az-btn-main az-btn-chico" type="button" data-spub="${esc(s.id)}">Publicar</button>` : ''}
-            ${s.estado === 'activo' && hoy > s.fechaFin ? `<button class="az-btn az-btn-rojo az-btn-chico" type="button" data-ssort="${esc(s.id)}">Realizar sorteo</button>` : ''}
+            ${s.estado === 'activo' && hoy > s.fechaFin ? `<button class="az-btn az-btn-rojo az-btn-chico" type="button" data-ssort="${esc(s.id)}">🎲 Realizar sorteo</button>` : ''}
             ${!['sorteado', 'anulado'].includes(s.estado) ? `<button class="az-btn az-btn-chico" type="button" data-sanu="${esc(s.id)}">Anular</button>` : ''}
-          </div></div>`).join('')}</div>` : '<div class="az-card az-vacio">Aún no tiene sorteos. Arme uno: Sublicuentas revisa las condiciones antes de publicarlo.</div>'}
-        <p class="az-nota">Los boletos salen solos de los cobros confirmados que cumplen las reglas; un cobro nunca da boletos dos veces. Sus clientes ven sus boletos en su ficha.</p>`;
+          </div>` })).join('')}</div>` : '<div class="az-card az-vacio">Aún no tiene sorteos. Arme uno con su tema y emoji: Sublicuentas revisa las condiciones antes de publicarlo.</div>'}
+        <p class="az-nota">Premios de todo tipo: cuentas o perfiles de cualquier plataforma, descuentos, días extra o combos. Los boletos salen solos de los cobros confirmados que cumplen las reglas; un cobro nunca da boletos dos veces. Sus clientes ven sus boletos en su ficha.</p>`;
       $('azNuevoSorteo').addEventListener('click', () => formSorteo());
       $('azVista').querySelectorAll('[data-sedit]').forEach((b) => b.addEventListener('click', () => formSorteo(r.sorteos.find((s) => s.id === b.dataset.sedit))));
       $('azVista').querySelectorAll('[data-spub]').forEach((b) => b.addEventListener('click', () => enviar(b, async () => { await api('publicar_sorteo', { id: b.dataset.spub }); toast('Sorteo publicado: ya aparece en las fichas de sus clientes.'); VISTAS.sorteos(); })));
@@ -391,15 +392,22 @@
           <h2 style="margin-top:18px">Métodos de pago en sus fichas</h2><div id="azMedios"></div></div>
       </div>`;
       const medios = (n.mediosPago && n.mediosPago.lista) || [];
-      const filaMedio = (m = {}) => `<div class="az-form-2 az-medio" style="grid-template-columns:1fr 1fr;margin-bottom:8px"><input class="az-buscar" data-m="nombre" placeholder="Banco o billetera (ej. Tigo Money)" value="${esc(m.nombre || '')}"><input class="az-buscar" data-m="cuenta" inputmode="numeric" placeholder="Número de cuenta" value="${esc(m.cuenta || '')}"><input class="az-buscar" data-m="titular" placeholder="A nombre de" value="${esc(m.titular || '')}"><label class="az-check"><input type="checkbox" data-m="terceros"${m.terceros ? ' checked' : ''}> A nombre de otra persona</label></div>`;
+      // R229 · mismos logos de bancos y billeteras que Sublicuentas; el cliente los ve en su ficha con el logo de Publinexthn.
+      const BANCOS = [['tigo', 'Tigo Money'], ['atlantida', 'Banco Atlántida'], ['bac', 'BAC Credomatic'], ['ficohsa', 'Ficohsa'], ['davivienda', 'Davivienda'], ['banpais', 'Banpaís'], ['tengo', 'Tengo'], ['occidente', 'Banco de Occidente'], ['custom', 'Otro']];
+      const filaMedio = (m = {}) => { const k = BANCOS.some((x) => x[0] === m.logoKey) ? m.logoKey : (m.nombre ? 'custom' : 'tigo'); return `<div class="az-medio"><span class="az-logo-banco logo-${k}" data-m="vista">${k === 'custom' ? esc(String(m.nombre || '$').slice(0, 2).toUpperCase()) : ''}</span><div class="az-form-2" style="grid-template-columns:1fr 1fr;margin:0">
+        <select class="az-buscar" data-m="logo">${BANCOS.map(([v, n]) => `<option value="${v}"${v === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><input class="az-buscar" data-m="nombre" placeholder="Nombre que ve el cliente" value="${esc(m.nombre || (k !== 'custom' ? BANCOS.find((x) => x[0] === k)[1] : ''))}">
+        <input class="az-buscar" data-m="cuenta" inputmode="numeric" placeholder="Número de cuenta" value="${esc(m.cuenta || '')}"><input class="az-buscar" data-m="titular" placeholder="A nombre de" value="${esc(m.titular || '')}">
+        <label class="az-check" style="grid-column:1/-1"><input type="checkbox" data-m="terceros"${m.terceros ? ' checked' : ''}> A nombre de otra persona</label></div></div>`; };
       $('azMedios').innerHTML = `<div id="azMediosLista">${(medios.length ? medios : [{}]).map(filaMedio).join('')}</div>
         <button class="az-btn az-btn-chico" type="button" id="azMedioMas">+ Agregar otro</button>
         <label class="az-check" style="margin-top:10px"><input type="checkbox" id="azAutorizo"${n.mediosPago && n.mediosPago.autorizado ? ' checked' : ''}> Autorizo mostrar estas cuentas a mis clientes en sus fichas, incluidas las que están a nombre de otra persona.</label>
         <p class="az-nota">No escriba números de identidad: no se guardan.</p>
         <div class="az-acciones"><button class="az-btn az-btn-main az-btn-chico" type="button" id="azMediosOk">Guardar métodos de pago</button></div>`;
       $('azMedioMas').addEventListener('click', () => $('azMediosLista').insertAdjacentHTML('beforeend', filaMedio()));
+      $('azMediosLista').addEventListener('change', (e) => { const sel = e.target.closest('[data-m="logo"]'); if (!sel) return; const f = sel.closest('.az-medio'), vis = f.querySelector('[data-m="vista"]'), nom = f.querySelector('[data-m="nombre"]');
+        vis.className = `az-logo-banco logo-${sel.value}`; vis.textContent = sel.value === 'custom' ? '$' : ''; if (sel.value !== 'custom' && (!nom.value || BANCOS.some((x) => x[1] === nom.value))) nom.value = BANCOS.find((x) => x[0] === sel.value)[1]; });
       $('azMediosOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
-        const lista = [...document.querySelectorAll('.az-medio')].map((f) => ({ nombre: f.querySelector('[data-m="nombre"]').value, cuenta: f.querySelector('[data-m="cuenta"]').value, titular: f.querySelector('[data-m="titular"]').value, terceros: f.querySelector('[data-m="terceros"]').checked }));
+        const lista = [...document.querySelectorAll('.az-medio')].map((f) => ({ logoKey: f.querySelector('[data-m="logo"]').value, nombre: f.querySelector('[data-m="nombre"]').value, cuenta: f.querySelector('[data-m="cuenta"]').value, titular: f.querySelector('[data-m="titular"]').value, terceros: f.querySelector('[data-m="terceros"]').checked }));
         const r = await api('guardar_medios_pago', { medios: lista, autorizo: $('azAutorizo').checked });
         toast(r.autorizado ? 'Guardado. Sus clientes ya ven estos métodos en su ficha.' : 'Guardado. Sin métodos publicados.');
       }));
@@ -439,6 +447,21 @@
     });
   }
 
+  // R229 · Las 6 plantillas de entrega de Publinexthn: iguales a las de Sublicuentas (cortas, garantía pequeña dentro),
+  // con la firma de Publinexthn. Nunca llevan claves: el enlace abre la ficha con su logo y sus métodos de pago.
+  const MENSAJES_FICHA = [
+    '🚀 Hola, *{nombre}*. Su acceso a *{servicio}* ya está listo.\n\n👉 Vea su acceso aquí:\n{link}',
+    '🎬 ¡Listo, *{nombre}*! Ya puede disfrutar *{servicio}*.\n\n🔑 Sus datos de acceso:\n{link}',
+    '✅ Acceso confirmado, *{nombre}*.\n\n📲 *{servicio}*:\n{link}',
+    '🍿 *{nombre}*, *{servicio}* ya está activo.\n\n👉 Toque su enlace personal:\n{link}',
+    '🌟 Bienvenido(a), *{nombre}*.\n\n🔐 Su acceso a *{servicio}*:\n{link}',
+    '🎉 ¡Todo listo, *{nombre}*!\n\n👉 *{servicio}*:\n{link}'
+  ];
+  const FIRMA_FICHA = '*Publinexthn · Tu pantalla, tu mundo*';
+  function mensajeFicha(variante, nombre, servicio, link) {
+    const t = MENSAJES_FICHA[Math.max(0, Math.min(MENSAJES_FICHA.length - 1, Number(variante) || 0))];
+    return (t + '\n\n_⚠️ Garantía válida al cumplir las reglas._\n' + FIRMA_FICHA).replace(/\{nombre\}/g, nombre || 'Cliente').replace(/\{servicio\}/g, servicio || 'su servicio').replace(/\{link\}/g, link || '');
+  }
   const urlFicha = (token) => `${BASE || location.origin}/c/${token}`;
   const abrirUrl = (u) => (CFG.abrir ? CFG.abrir(u) : window.open(u, '_blank', 'noopener'));
   async function fichaCliente(id) {
@@ -447,7 +470,8 @@
     const x = c.cliente;
     const fichaHtml = f && f.token ? `<h3 style="margin-top:16px;font-size:15px">Ficha con su marca</h3>
       ${f.servicios.map((s) => `<div class="az-fila"><span>${esc(s.plataforma)}${s.conAcceso ? '' : ' <span class="az-chip">sin acceso</span>'}</span><b>vence ${esc(s.vence || '—')}</b></div>`).join('')}
-      <div class="az-acciones" style="justify-content:flex-start;flex-wrap:wrap"><button class="az-btn az-btn-main az-btn-chico" type="button" id="fWa">Enviar por WhatsApp</button><button class="az-btn az-btn-chico" type="button" id="fCopiar">Copiar enlace</button><button class="az-btn az-btn-chico" type="button" id="fRevocar">Cambiar enlace</button></div>
+      <div class="az-field" style="margin-top:10px"><span>Mensaje para el cliente <small>(6 plantillas cortas, como las de Sublicuentas)</small></span><div class="az-seg az-variantes" role="group">${MENSAJES_FICHA.map((_, i) => `<button type="button" data-var="${i}" aria-pressed="${i === 0}">${i + 1}</button>`).join('')}</div><pre class="az-msg-prev" id="fMsg"></pre></div>
+      <div class="az-acciones" style="justify-content:flex-start;flex-wrap:wrap"><button class="az-btn az-btn-main az-btn-chico" type="button" id="fWa">Enviar por WhatsApp</button><button class="az-btn az-btn-chico" type="button" id="fCopMsg">Copiar mensaje</button><button class="az-btn az-btn-chico" type="button" id="fCopiar">Copiar enlace</button><button class="az-btn az-btn-chico" type="button" id="fRevocar">Cambiar enlace</button></div>
       <p class="az-nota">El cliente ve sus accesos con el logo de Publinexthn. Las claves solo se ven en la ficha, nunca en mensajes.</p>`
       : '<p class="az-nota" style="margin-top:14px">La ficha con su marca aparece cuando Sublicuentas entregue el primer pedido de este cliente con su acceso.</p>';
     modal(`<h3><span class="az-cod">${esc(x.codigo)}</span> ${esc(x.nombre)}</h3>
@@ -461,8 +485,12 @@
       m.querySelector('#fEdit').addEventListener('click', () => formCliente(x));
       if (f && f.token) {
         const tel = String(x.telefono || '').replace(/\D/g, '');
-        const texto = `Hola ${x.nombre}, aquí está su acceso de Publinexthn: ${urlFicha(f.token)}\nGuarde este enlace: ahí verá sus cuentas y la fecha de renovación.`;
-        m.querySelector('#fWa').addEventListener('click', () => abrirUrl(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`));
+        const servicio = [...new Set(f.servicios.map((sv) => sv.plataforma))].join(' + ') || 'su servicio';
+        let variante = 0; const texto = () => mensajeFicha(variante, x.nombre, servicio, urlFicha(f.token));
+        const verMsg = () => { m.querySelector('#fMsg').textContent = texto(); m.querySelectorAll('[data-var]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.var) === variante))); };
+        m.querySelectorAll('[data-var]').forEach((b) => b.addEventListener('click', () => { variante = Number(b.dataset.var); verMsg(); })); verMsg();
+        m.querySelector('#fWa').addEventListener('click', () => abrirUrl(`https://wa.me/${tel}?text=${encodeURIComponent(texto())}`));
+        m.querySelector('#fCopMsg').addEventListener('click', async () => { try { await navigator.clipboard.writeText(texto()); toast('Mensaje copiado.'); } catch (_) { toast('No se pudo copiar.'); } });
         m.querySelector('#fCopiar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(urlFicha(f.token)); toast('Enlace copiado.'); } catch (_) { toast(urlFicha(f.token)); } });
         m.querySelector('#fRevocar').addEventListener('click', (e) => enviar(e.currentTarget, async () => { if (!confirm('¿Cambiar el enlace? El anterior deja de abrir.')) return; await api('revocar_ficha', { id: x.id }); toast('Enlace cambiado. Envíe el nuevo al cliente.'); fichaCliente(x.id); }));
       }
@@ -589,22 +617,45 @@
     return xlsxListo || (xlsxListo = new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => { xlsxListo = null; mal(new Error('No se pudo cargar Excel. Revise la conexión.')); }; document.head.appendChild(s); }));
   }
 
-  function formSorteo(s) {
+  // R229 · temas, emojis y premios de todo tipo (archivo compartido con Sublichat HQ y la ficha del cliente)
+  let temasListo = null;
+  function cargarTemas() {
+    if (window.SubliSorteoTemas) { window.SubliSorteoTemas.ponerCss(); return Promise.resolve(window.SubliSorteoTemas); }
+    return temasListo || (temasListo = new Promise((ok, mal) => { const sc = document.createElement('script'); sc.src = '/sorteo-temas.js?v=r229'; sc.onload = () => { window.SubliSorteoTemas.ponerCss(); ok(window.SubliSorteoTemas); }; sc.onerror = () => { temasListo = null; mal(new Error('No se pudieron cargar los temas. Revise la conexión.')); }; document.head.appendChild(sc); }));
+  }
+
+  async function formSorteo(s) {
+    const T = await cargarTemas().catch((e) => { toast(e.message); return null; }); if (!T) return;
     const hoy = hoyHN(), r = (s && s.reglas) || { compra: true, renovacion: true, combo: true, boletosPorCobro: 1, maxPorCliente: 10 };
-    modal(`<h3>${s ? 'Editar sorteo' : 'Nuevo sorteo'}</h3><div class="az-form">
-      <label class="az-field"><span>Título</span><input id="sTit" maxlength="100" value="${esc(s ? s.titulo : '')}" placeholder="Sorteo de diciembre"></label>
-      <div class="az-form-2"><label class="az-field"><span>Premio</span><input id="sPre" maxlength="100" value="${esc(s ? s.premio.nombre : '')}" placeholder="1 mes de Netflix gratis"></label><label class="az-field"><span>Detalle del premio</span><input id="sPreD" maxlength="300" value="${esc(s ? s.premio.descripcion || '' : '')}"></label></div>
-      <div class="az-form-2"><label class="az-field"><span>Desde</span><input id="sIni" type="date" value="${esc(s ? s.fechaInicio : hoy)}"></label><label class="az-field"><span>Hasta</span><input id="sFin" type="date" value="${esc(s ? s.fechaFin : '')}"></label></div>
-      <div class="az-field"><span>Dan boletos</span><div style="display:flex;gap:14px;flex-wrap:wrap"><label class="az-check"><input type="checkbox" id="sCom"${r.compra ? ' checked' : ''}> Compras nuevas</label><label class="az-check"><input type="checkbox" id="sRen"${r.renovacion ? ' checked' : ''}> Renovaciones</label><label class="az-check"><input type="checkbox" id="sCmb"${r.combo ? ' checked' : ''}> Combos</label></div></div>
-      <div class="az-form-2" style="grid-template-columns:1fr 1fr 1fr"><label class="az-field"><span>Boletos por cobro</span><input id="sBpc" type="number" min="1" max="5" value="${r.boletosPorCobro}"></label><label class="az-field"><span>Máx. por cliente</span><input id="sMax" type="number" min="1" max="50" value="${r.maxPorCliente}"></label><label class="az-field"><span>Compra mínima</span><input id="sMin" inputmode="decimal" placeholder="0" value="${esc(r.montoMinimoCentavos ? String(r.montoMinimoCentavos / 100) : '')}"></label></div>
-      <label class="az-field"><span>Descripción para sus clientes</span><textarea id="sDes" rows="2" maxlength="600">${esc(s ? s.descripcion : '')}</textarea></label>
+    const conBoletos = !!(s && s.estado === 'activo' && s.totalBoletos);
+    const aviso = !s ? 'Sublicuentas revisa las condiciones antes de publicarlo.'
+      : ['aprobado', 'activo'].includes(s.estado) ? 'Título, emoji, tema y descripción se cambian al instante. Si cambia premio, fechas, reglas o condiciones, vuelve a revisión de Sublicuentas' + (s.estado === 'activo' ? ' y se oculta hasta que lo aprueben.' : '.') : '';
+    modal(`<h3>${s ? '✏️ Editar sorteo' : '🎟️ Nuevo sorteo'}</h3><div class="az-sorteo-form"><div class="az-form">
+      <label class="az-field"><span>Título</span><input id="sTit" maxlength="100" value="${esc(s ? s.titulo : '')}" placeholder="🎄 Gran sorteo navideño"></label>
+      ${T.controlesHtml(s || {}, 'sx')}
+      <div class="az-form-2"><label class="az-field"><span>Nombre del premio <small>(se arma solo si lo deja vacío)</small></span><input id="sPre" maxlength="100" value="${esc(s ? s.premio.nombre : '')}" placeholder="1 mes de Netflix VIP"></label><label class="az-field"><span>Detalle del premio</span><input id="sPreD" maxlength="300" value="${esc(s ? s.premio.descripcion || '' : '')}" placeholder="Perfil en TV o celular"></label></div>
+      <div class="az-form-2"><label class="az-field"><span>Desde</span><input id="sIni" type="date" value="${esc(s ? s.fechaInicio : hoy)}"${conBoletos ? ' disabled' : ''}></label><label class="az-field"><span>Hasta</span><input id="sFin" type="date" value="${esc(s ? s.fechaFin : '')}"></label></div>
+      <div class="az-field"><span>Dan boletos</span><div style="display:flex;gap:14px;flex-wrap:wrap"><label class="az-check"><input type="checkbox" id="sCom"${r.compra ? ' checked' : ''}${conBoletos ? ' disabled' : ''}> 🛍️ Compras nuevas</label><label class="az-check"><input type="checkbox" id="sRen"${r.renovacion ? ' checked' : ''}${conBoletos ? ' disabled' : ''}> 🔄 Renovaciones</label><label class="az-check"><input type="checkbox" id="sCmb"${r.combo ? ' checked' : ''}${conBoletos ? ' disabled' : ''}> 🎁 Combos</label></div></div>
+      <div class="az-form-2" style="grid-template-columns:1fr 1fr 1fr"><label class="az-field"><span>Boletos por cobro</span><input id="sBpc" type="number" min="1" max="5" value="${r.boletosPorCobro}"${conBoletos ? ' disabled' : ''}></label><label class="az-field"><span>Máx. por cliente</span><input id="sMax" type="number" min="1" max="50" value="${r.maxPorCliente}"${conBoletos ? ' disabled' : ''}></label><label class="az-field"><span>Compra mínima</span><input id="sMin" inputmode="decimal" placeholder="0" value="${esc(r.montoMinimoCentavos ? String(r.montoMinimoCentavos / 100) : '')}"${conBoletos ? ' disabled' : ''}></label></div>
+      ${conBoletos ? '<p class="az-nota" style="margin:0">Ya hay boletos: las reglas y la fecha de inicio quedan fijas para ser justos.</p>' : ''}
+      <label class="az-field"><span>Descripción para sus clientes <small>(puede usar emojis 🎉)</small></span><textarea id="sDes" rows="2" maxlength="600">${esc(s ? s.descripcion : '')}</textarea></label>
       <label class="az-field"><span>Condiciones (las revisa Sublicuentas antes de publicar)</span><textarea id="sCon" rows="5" maxlength="2000" placeholder="Quién participa, cómo se ganan boletos, fechas, cómo se elige y entrega el premio, y qué pasa si el ganador no responde.">${esc(s ? s.condiciones : '')}</textarea></label>
-      <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="sOk" type="button">Enviar a revisión</button></div></div>`, (m, cerrar) => {
+      ${aviso ? `<p class="az-nota" style="margin:0">${esc(aviso)}</p>` : ''}
+      <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="sOk" type="button">${s && ['aprobado', 'activo'].includes(s.estado) ? 'Guardar cambios' : 'Enviar a revisión'}</button></div></div>
+      <aside class="az-sorteo-prev"><span class="az-kpi-l">Así lo ve su cliente</span><div id="sPrev"></div></aside></div>`, (m, cerrar) => {
+      const v = (id) => m.querySelector('#' + id).value;
+      let ctl = null;
+      const datos = () => { const c = ctl.valores(); return { titulo: v('sTit'), descripcion: v('sDes'), tema: c.tema, emoji: c.emoji, premio: { ...c.premio, nombre: v('sPre'), descripcion: v('sPreD') }, fechaInicio: v('sIni'), fechaFin: v('sFin') }; };
+      const prev = () => { if (ctl) m.querySelector('#sPrev').innerHTML = T.tarjetaHtml(datos(), { fecha }); };
+      ctl = T.conectar(m.querySelector('.sst-ctl'), 'sx', prev);
+      ['sTit', 'sDes', 'sPre', 'sPreD', 'sIni', 'sFin'].forEach((id) => m.querySelector('#' + id).addEventListener('input', prev));
+      prev();
       m.querySelector('#sOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
-        await api('guardar_sorteo', { id: s ? s.id : undefined, titulo: m.querySelector('#sTit').value, premio: { nombre: m.querySelector('#sPre').value, descripcion: m.querySelector('#sPreD').value }, fechaInicio: m.querySelector('#sIni').value, fechaFin: m.querySelector('#sFin').value,
-          reglas: { compra: m.querySelector('#sCom').checked, renovacion: m.querySelector('#sRen').checked, combo: m.querySelector('#sCmb').checked, boletosPorCobro: m.querySelector('#sBpc').value, maxPorCliente: m.querySelector('#sMax').value }, montoMinimo: m.querySelector('#sMin').value.replace(/[L,\s]/gi, '') || undefined,
-          descripcion: m.querySelector('#sDes').value, condiciones: m.querySelector('#sCon').value });
-        toast('Enviado: Sublicuentas revisa las condiciones.'); cerrar(); VISTAS.sorteos();
+        const d = datos();
+        const x = await api('guardar_sorteo', { id: s ? s.id : undefined, ...d,
+          reglas: { compra: m.querySelector('#sCom').checked, renovacion: m.querySelector('#sRen').checked, combo: m.querySelector('#sCmb').checked, boletosPorCobro: v('sBpc'), maxPorCliente: v('sMax') }, montoMinimo: v('sMin').replace(/[L,\s]/gi, '') || undefined,
+          condiciones: v('sCon') });
+        toast(x.soloForma ? 'Cambios guardados.' : 'Enviado: Sublicuentas revisa las condiciones.'); cerrar(); VISTAS.sorteos();
       }));
     });
   }

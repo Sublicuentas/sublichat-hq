@@ -261,3 +261,9 @@ html.fz-tv .fz-dash.tv .fz-sub{font-size:13.5px}
 @media (max-width:900px){.al-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .al-venta label[hidden]{display:none}
 .al-cond{border:1px solid #E6EAF0;border-radius:10px;padding:10px 12px;font-size:13px;color:#2A303A;margin:6px 0 10px;max-height:180px;overflow:auto}
+/* R229 · sorteos de Publinexthn con tema y emoji (Finanzas › Alianzas › Sorteos) */
+.al-sst{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.al-sst .hs-campo{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.al-sst .hs-campo select,.al-sst .hs-campo input{border:1px solid #E6EAF0;border-radius:10px;padding:9px 10px;font:inherit;background:#fff}
+.al-sst .sst-ctl{display:grid;grid-template-columns:1fr 1fr;gap:10px}.al-sst .sst-ctl>.hs-campo:nth-child(-n+2){grid-column:1/-1}
+@media (max-width:820px){.al-sst{grid-template-columns:1fr}}

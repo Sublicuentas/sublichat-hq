@@ -384,6 +384,10 @@
     return Number.isNaN(date.getTime())?'Fecha por confirmar':date.toLocaleString('es-HN',{dateStyle:'medium',timeStyle:'short'});
   }
 
+  // R229 · temas de sorteo (color sólido + emojis; sin degradados). Misma lista que /sorteo-temas.js.
+  const RAFFLE_TEMAS={clasico:['🎟️',['🎟️','✨','🎁']],navidad:['🎄',['🎄','🎅','❄️']],fiesta:['🎉',['🎉','🎊','🥳']],cine:['🍿',['🍿','🎬','📺']],vip:['👑',['👑','💎','⭐']],verano:['🏖️',['🏖️','☀️','🌴']],futbol:['⚽',['⚽','🏆','🥅']],amor:['💝',['💝','💖','🌹']],halloween:['🎃',['🎃','👻','🦇']],anio_nuevo:['🥂',['🥂','🎆','🕛']]};
+  function raffleTheme(draw){const id=String(draw&&draw.tema||'');const t=RAFFLE_TEMAS[id];return t?{id,emoji:t[0],adornos:t[1]}:null;}
+
   function raffleCategory(value){
     return {general:'Todos participan',compras:'Compras nuevas',renovaciones:'Renovaciones',oro:'👑 Club VIP',club_vip:'👑 Club VIP'}[value]||'Sorteo especial';
   }
@@ -530,8 +534,9 @@
   function raffleResultCard(draw){
     const prizes=Array.isArray(draw.premios)?draw.premios:[];
     const card=element('article',`portal-raffle-result ${draw.ganadorActual?'is-mine':''}`);card.style.setProperty('--raffle-color',safeColor(draw.color));
+    const temaR=raffleTheme(draw);if(temaR)card.classList.add(`raffle-tema-${temaR.id}`);
     const head=element('header','portal-raffle-result-head');
-    const titleText=String(draw.titulo||'Sorteo').trim();const words=titleText.split(/\s+/);
+    const titleText=`${draw.emoji?draw.emoji+' ':''}${String(draw.titulo||'Sorteo').trim()}`;const words=titleText.split(/\s+/);
     const h3=element('h3','portal-raffle-result-title');
     if(words.length>2){h3.append(element('span','',words.slice(0,2).join(' ')+' '),element('em','',words.slice(2).join(' ')));}else h3.textContent=titleText;
     head.append(element('span','portal-raffle-result-tag','✅ Sorteo finalizado'),h3);
@@ -555,11 +560,13 @@
     const prizes=Array.isArray(draw.premios)?draw.premios:[];
     const firstPrize=prizes[0]||null;
     const card=element('article','portal-raffle-showcase');card.style.setProperty('--raffle-color',safeColor(draw.color));
+    const tema=raffleTheme(draw);if(tema)card.classList.add(`raffle-tema-${tema.id}`);
     const layout=element('div','portal-raffle-layout');
 
     const feature=element('section','portal-raffle-feature');
-    const tag=element('span','portal-raffle-feature-tag',raffleCategory(draw.categoria));
-    const title=element('h3','',draw.titulo||'Sorteo especial');
+    const tag=element('span','portal-raffle-feature-tag',tema?`${tema.emoji} ${raffleCategory(draw.categoria)}`:raffleCategory(draw.categoria));
+    const title=element('h3','',`${draw.emoji?draw.emoji+' ':''}${draw.titulo||'Sorteo especial'}`);
+    if(tema){const ad=element('div','portal-raffle-adornos');ad.setAttribute('aria-hidden','true');tema.adornos.slice(0,3).forEach(a=>ad.append(element('span','',a)));feature.append(ad);}
     const date=element('div','portal-raffle-feature-date',`▣ ${raffleStatus(draw)}`);
     const gift=element('img','portal-raffle-feature-gift');gift.src=PORTAL_ICONS.sorteos;gift.alt='Premio del sorteo';gift.loading='lazy';gift.decoding='async';
     const ticketBox=element('div','portal-raffle-ticket-preview');
@@ -589,7 +596,9 @@
     prize.append(prizeRow);
 
     const how=element('section','portal-raffle-how');
-    how.append(
+    if(Array.isArray(draw.reglasTexto)&&draw.reglasTexto.length){ // R229 · reglas propias (sorteos de Publinexthn)
+      how.append(element('h4','','¿Cómo obtiene más boletos?'),...draw.reglasTexto.map(t=>element('div','portal-raffle-rule',t)));
+    }else how.append(
       element('h4','','¿Cómo obtiene más boletos?'),
       element('div','portal-raffle-rule','🛍️ Compra nueva = 1 boleto'),
       element('div','portal-raffle-rule','🔄 Renovación = 2 boletos'),

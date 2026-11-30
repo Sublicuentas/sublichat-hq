@@ -443,3 +443,8 @@ body.portal-ready .portal-account-panel .terms li{font-size:12.5px!important}
 .portal-brand.marca-alianza .portal-mascot-wrap{bottom:4px;right:10px;width:140px;height:140px}
 .portal-brand.marca-alianza .portal-mascot{filter:none}
 @media (max-width:420px){.portal-brand.marca-alianza{min-height:128px}.portal-brand.marca-alianza .portal-mascot-wrap{width:112px;height:112px}}
+/* R229 · Sorteos con tema: fondo blanco liso, franja del color del tema y emojis (sin degradados) */
+.portal-raffle-showcase[class*="raffle-tema-"] .portal-raffle-feature{background:#fff;border:1px solid #ECE7E1;border-top:6px solid var(--raffle-color)}
+.portal-raffle-showcase[class*="raffle-tema-"] .portal-raffle-feature-tag{background:#fff;color:var(--raffle-color);border:1px solid var(--raffle-color)}
+.portal-raffle-adornos{position:absolute;right:14px;top:12px;z-index:3;display:flex;gap:4px;font-size:18px;pointer-events:none}
+.portal-raffle-result[class*="raffle-tema-"]{background:#fff;border-top:6px solid var(--raffle-color)}

@@ -118,16 +118,17 @@
       var ES = { borrador: 'Por revisar', rechazado: 'Devuelto con cambios', aprobado: 'Aprobado (sin publicar)', activo: 'Publicado', sorteado: 'Realizado', anulado: 'Anulado' };
       var hoyS = hoyHN();
       var formS = function (x) { x = x || { reglas: { compra: true, renovacion: true, combo: true, boletosPorCobro: 1, maxPorCliente: 10 }, premio: {} };
-        return '<div class="fz-form al-sorteo" data-al-sform="' + esc(x.id || '') + '"><label>Título<input data-s="tit" value="' + esc(x.titulo || '') + '"></label><label>Premio<input data-s="pre" value="' + esc(x.premio.nombre || '') + '"></label>' +
+        return '<div class="fz-form al-sorteo" data-al-sform="' + esc(x.id || '') + '"><label>Título<input data-s="tit" value="' + esc(x.titulo || '') + '"></label><label>Nombre del premio (opcional)<input data-s="pre" value="' + esc(x.premio.nombre || '') + '"></label>' +
           '<label>Detalle del premio<input data-s="pred" value="' + esc(x.premio.descripcion || '') + '"></label><label>Desde<input type="date" data-s="ini" value="' + esc(x.fechaInicio || hoyS) + '"></label><label>Hasta<input type="date" data-s="fin" value="' + esc(x.fechaFin || '') + '"></label>' +
           '<label>Boletos por cobro<input type="number" min="1" max="5" data-s="bpc" value="' + x.reglas.boletosPorCobro + '"></label><label>Máx. por cliente<input type="number" min="1" max="50" data-s="max" value="' + x.reglas.maxPorCliente + '"></label><label>Compra mínima<input data-s="min" inputmode="decimal" value="' + (x.reglas.montoMinimoCentavos ? x.reglas.montoMinimoCentavos / 100 : '') + '"></label>' +
           '<label class="fz-check"><input type="checkbox" data-s="com"' + (x.reglas.compra ? ' checked' : '') + '> Compras</label><label class="fz-check"><input type="checkbox" data-s="ren"' + (x.reglas.renovacion ? ' checked' : '') + '> Renovaciones</label><label class="fz-check"><input type="checkbox" data-s="cmb"' + (x.reglas.combo ? ' checked' : '') + '> Combos</label>' +
-          '<label class="w2">Descripción<input data-s="des" value="' + esc(x.descripcion || '') + '"></label><label class="w2">Condiciones<textarea data-s="con" rows="4">' + esc(x.condiciones || '') + '</textarea></label>' +
+          (window.SubliSorteoTemas ? '<div class="w2 al-sst">' + window.SubliSorteoTemas.controlesHtml(x, 'hs') + '<div class="al-sst-prev" data-al-sprev></div></div>' : '') +
+          '<label class="w2">Descripción (puede usar emojis 🎉)<input data-s="des" value="' + esc(x.descripcion || '') + '"></label><label class="w2">Condiciones<textarea data-s="con" rows="4">' + esc(x.condiciones || '') + '</textarea></label>' +
           '<div class="w2"><button type="button" class="fz-btn" data-al-sguardar="' + esc(x.id || '') + '">Guardar sorteo</button> <button type="button" class="fz-btn sec" data-al-scerrarf>Cancelar</button></div>' + (x.estado === 'activo' ? '<p class="fz-sub w2">Está publicado: si cambia reglas o fechas, los boletos se recalculan para todos los clientes.</p>' : '') + '</div>'; };
       var abierto = host.dataset.alSform;
       return '<div class="fz-card"><h3>Sorteos de Publinexthn</h3><p class="fz-sub">Sublicuentas puede crear y editar los sorteos de Diana (quedan aprobados). Los que arma Diana llegan aquí para revisión.</p>' + (abierto === 'nuevo' ? formS() : '<button type="button" class="fz-btn" data-al-snuevo>Nuevo sorteo para Diana</button>') + '</div>' +
       (datos.sorteos.length ? datos.sorteos.map(function (x) {
-        return '<div class="fz-card"><h3>' + esc(x.titulo) + ' <span class="fz-pill' + (x.estado === 'borrador' ? '' : ' ok') + '">' + ES[x.estado] + '</span></h3><p class="fz-sub">' + fecha(x.fechaInicio) + ' – ' + fecha(x.fechaFin) + ' · Premio: ' + esc(x.premio.nombre) + ' · ' + x.totalBoletos + ' boletos de ' + x.participantes + ' clientes</p>' +
+        return '<div class="fz-card"><h3>' + (x.emoji ? x.emoji + ' ' : '') + esc(x.titulo) + ' <span class="fz-pill' + (x.estado === 'borrador' ? '' : ' ok') + '">' + ES[x.estado] + '</span></h3><p class="fz-sub">' + fecha(x.fechaInicio) + ' – ' + fecha(x.fechaFin) + ' · Premio: ' + esc(x.premio.nombre) + ' · ' + x.totalBoletos + ' boletos de ' + x.participantes + ' clientes</p>' +
           '<div class="al-cond">' + esc(x.condiciones).replace(/\n/g, '<br>') + '</div>' +
           (x.ganador ? '<p class="fz-sub"><b>Ganador:</b> ' + esc(x.ganador.clienteCodigo) + ' ' + esc(x.ganador.clienteNombre) + ' · boleto ' + esc(x.ganador.codigo) + ' · huella ' + esc(String((x.auditoria || {}).huellaLista || '').slice(0, 16)) + '…</p>' : '') +
           (x.estado === 'borrador' ? '<div class="fz-form in"><label>Nota<input data-al-snota="' + esc(x.id) + '" placeholder="Obligatoria si pide cambios"></label><button type="button" class="fz-btn" data-al-saprobar="' + esc(x.id) + '">Aprobar condiciones</button><button type="button" class="fz-btn sec" data-al-scambios="' + esc(x.id) + '">Pedir cambios</button></div>' : '') +
@@ -139,7 +140,7 @@
       }).join('') : '<div class="fz-card fz-vacio">Aún no hay sorteos.</div>');
     }
     if (sub === 'clientes') {
-      return importarHtml() + '<div class="fz-card"><h3>Clientes de Publinexthn <small>' + datos.total + '</small></h3>' + (datos.clientes.length ? '<table class="pw-t"><thead><tr><th>Código</th><th>Nombre</th><th>WhatsApp</th><th>Estado</th></tr></thead><tbody>' + datos.clientes.map(function (c) {
+      return sociaHtml() + importarHtml() + '<div class="fz-card"><h3>Clientes de Publinexthn <small>' + datos.total + '</small></h3>' + (datos.clientes.length ? '<table class="pw-t"><thead><tr><th>Código</th><th>Nombre</th><th>WhatsApp</th><th>Estado</th></tr></thead><tbody>' + datos.clientes.map(function (c) {
         return '<tr><td><b>' + esc(c.codigo) + '</b></td><td>' + esc(c.nombre) + '</td><td>' + esc(c.telefono || '—') + '</td><td>' + (c.estado === 'activo' ? '<span class="fz-pill ok">Activo</span>' : '<span class="fz-pill">Inactivo</span>') + '</td></tr>';
       }).join('') + '</tbody></table>' : '<p class="fz-sub">Diana aún no tiene clientes.</p>') + '</div>';
     }
@@ -184,9 +185,33 @@
   }
   function kpi(t, v, s) { return '<div class="fz-card al-kpi"><small>' + esc(t) + '</small><strong>' + esc(v) + '</strong><span>' + esc(s) + '</span></div>'; }
 
+  // R229 · Diana ES Publinexthn: lo que en Sublicuentas está a nombre de Diana pasa a su cartera (se copia; nada se borra).
+  var socia = { previa: null, error: '', cargando: false, hecho: null };
+  function sociaHtml() {
+    var p = socia.previa;
+    return '<div class="fz-card"><h3>🤝 Lo de Diana en Sublicuentas → Publinexthn</h3><p class="fz-sub">Los clientes y servicios que en Sublicuentas tienen vendedor <b>Diana</b> pasan a la cartera de Publinexthn con su ficha (correo y clave solo en la ficha). No se crean cobros ni entran a cortes, y en Sublicuentas no se borra nada. Después de la primera vez, lo nuevo, las renovaciones y los cambios de cuenta pasan solos.</p>' +
+      (socia.hecho ? '<p class="pw-aviso">Listo: ' + socia.hecho.clientesNuevos + ' clientes nuevos, ' + socia.hecho.clientesExistentes + ' ya existían, ' + socia.hecho.servicios + ' servicios, ' + (socia.hecho.actualizados || 0) + ' actualizados, ' + socia.hecho.fichas + ' fichas nuevas.</p>' : '') +
+      (socia.error ? '<p class="pw-aviso">' + esc(socia.error) + '</p>' : '') +
+      (!p ? '<button type="button" class="fz-btn" data-al-socia-previa' + (socia.cargando ? ' disabled' : '') + '>' + (socia.cargando ? 'Revisando…' : 'Ver qué se pasa') + '</button>'
+        : '<p class="fz-sub"><b>' + p.clientes + '</b> clientes · <b>' + p.servicios + '</b> servicios nuevos · <b>' + (p.actualizados || 0) + '</b> por actualizar</p>' +
+          (p.lista.length ? '<div class="al-cond"><table class="pw-t"><thead><tr><th>Cliente</th><th>Servicios</th></tr></thead><tbody>' + p.lista.map(function (x) { return '<tr><td>' + esc(x.nombre) + (x.codigoSubli ? ' <small>' + esc(x.codigoSubli) + '</small>' : '') + '</td><td>' + x.servicios.map(function (v) { return esc(v.plataforma) + (v.vence ? ' · vence ' + esc(v.vence) : '') + (v.conAcceso ? ' 🔑' : ''); }).join('<br>') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+          '<button type="button" class="fz-btn" data-al-socia-ok="' + esc(p.loteId) + '">' + (!p.servicios && !p.actualizados ? 'Activar el paso automático' : 'Pasar a Publinexthn') + '</button> <button type="button" class="fz-btn sec" data-al-socia-cancelar>Cancelar</button>') + '</div>';
+  }
+  // R229 · tema, emoji y premio de todo tipo con vista previa (archivo compartido /sorteo-temas.js)
+  var sstCtl = null;
+  function conectarSorteo() {
+    var T = window.SubliSorteoTemas, f = host && host.querySelector('[data-al-sform]'); sstCtl = null;
+    if (!T || !f || !f.querySelector('.sst-ctl')) return;
+    T.ponerCss();
+    var v = function (k) { var el = f.querySelector('[data-s="' + k + '"]'); return el ? el.value : ''; };
+    var prev = function () { if (!sstCtl) return; var c = sstCtl.valores(); f.querySelector('[data-al-sprev]').innerHTML = T.tarjetaHtml({ titulo: v('tit'), descripcion: v('des'), tema: c.tema, emoji: c.emoji, premio: Object.assign({}, c.premio, { nombre: v('pre'), descripcion: v('pred') }), fechaInicio: v('ini'), fechaFin: v('fin') }, { fecha: fecha }); };
+    sstCtl = T.conectar(f.querySelector('.sst-ctl'), 'hs', prev);
+    f.addEventListener('input', prev); prev();
+  }
   function pintar() {
     if (!host || !host.isConnected) return;
     host.innerHTML = '<div class="al-head"><img src="/assets/alianza/publinexthn-logo.jpg" alt="Publinexthn"><div class="pw-chips">' + SUBS.map(function (x) { return '<button type="button" class="fz-tab' + (sub === x[0] ? ' on' : '') + '" data-al-sub="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' + vista();
+    conectarSorteo();
   }
 
   function accion(btn, fn) { btn.disabled = true; fn().then(cargar).catch(function (e) { alert(e.message); btn.disabled = false; }); }
@@ -243,13 +268,17 @@
     if (b.dataset.alQfijo) { if (!confirm('¿Quitar este costo fijo? Deja de cobrarse desde hoy; los cortes pasados no cambian.')) return; accion(b, function () { return api('quitar_fijo', { id: b.dataset.alQfijo }); }); return; }
     if (b.hasAttribute('data-al-cupos')) { accion(b, function () { return api('agregar_cupos_vacios', { periodoId: datos.cg.periodoId, plataforma: host.querySelector('[data-al-cplat]').value, cuentaRef: host.querySelector('[data-al-ccta]').value, cupos: host.querySelector('[data-al-ccup]').value, costoCupo: host.querySelector('[data-al-ccos]').value.replace(/[L,\s]/gi, '') }); }); return; }
     if (b.dataset.alQcargo) { accion(b, function () { return api('quitar_cargo', { id: b.dataset.alQcargo, periodoId: datos.cg.periodoId }); }); return; }
+    if (b.hasAttribute('data-al-socia-previa')) { socia = { previa: null, error: '', cargando: true, hecho: null }; pintar(); api('traer_socia_previa').then(function (r) { socia.previa = r; }).catch(function (e2) { socia.error = e2.message; }).then(function () { socia.cargando = false; pintar(); }); return; }
+    if (b.hasAttribute('data-al-socia-cancelar')) { socia = { previa: null, error: '', cargando: false, hecho: null }; pintar(); return; }
+    if (b.dataset.alSociaOk) { if (!confirm('¿Pasar a Publinexthn lo de Diana? Desde ahora lo nuevo pasa solo.')) return; var lote = b.dataset.alSociaOk; accion(b, function () { return api('traer_socia_confirmar', { loteId: lote }).then(function (r) { socia = { previa: null, error: '', cargando: false, hecho: r }; }); }); return; }
     if (b.hasAttribute('data-al-snuevo')) { host.dataset.alSform = 'nuevo'; pintar(); return; }
     if (b.dataset.alSeditar) { host.dataset.alSform = b.dataset.alSeditar; pintar(); return; }
     if (b.hasAttribute('data-al-scerrarf')) { host.dataset.alSform = ''; pintar(); return; }
     if (b.hasAttribute('data-al-sguardar')) {
       var f2 = b.closest('[data-al-sform]'), v2 = function (k) { var el = f2.querySelector('[data-s="' + k + '"]'); return el.type === 'checkbox' ? el.checked : el.value; };
       var idS = b.dataset.alSguardar || undefined;
-      accion(b, function () { return api('guardar_sorteo', { id: idS, titulo: v2('tit'), premio: { nombre: v2('pre'), descripcion: v2('pred') }, fechaInicio: v2('ini'), fechaFin: v2('fin'), descripcion: v2('des'), condiciones: v2('con'),
+      var look = sstCtl ? sstCtl.valores() : { premio: {} };
+      accion(b, function () { return api('guardar_sorteo', { id: idS, titulo: v2('tit'), tema: look.tema, emoji: look.emoji, premio: Object.assign({}, look.premio, { nombre: v2('pre'), descripcion: v2('pred') }), fechaInicio: v2('ini'), fechaFin: v2('fin'), descripcion: v2('des'), condiciones: v2('con'),
         reglas: { compra: v2('com'), renovacion: v2('ren'), combo: v2('cmb'), boletosPorCobro: v2('bpc'), maxPorCliente: v2('max') }, montoMinimo: String(v2('min')).replace(/[L,\s]/gi, '') || undefined }).then(function () { host.dataset.alSform = ''; }); }); return;
     }
     if (b.dataset.alSpub) { accion(b, function () { return api('publicar_sorteo', { id: b.dataset.alSpub }); }); return; }
