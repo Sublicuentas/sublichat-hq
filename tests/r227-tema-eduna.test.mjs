@@ -14,7 +14,7 @@ test('Eduna solo aplica con <html class="tema-eduna">: Ejecutivo clásico y Lego
 });
 test('index.html: clase antes de pintar, hoja y script al final; tema guardado por usuario con Eduna como predeterminado', () => {
   assert.match(html, /<head>\n<script>\/\* R227[\s\S]*?classList\.add\('tema-eduna'\)/);
-  assert.match(html, /ui-eduna\.css\?v=20261130-r23[0-9]"><!--[^>]*-->\n<script defer src="\.\/ui-eduna\.js\?v=20261130-r23[0-9]"><\/script>\n<\/body>/);
+  assert.match(html, /ui-eduna\.css\?v=2026(?:1130|12\d\d)-r23[0-9]"><!--[^>]*-->\n<script defer src="\.\/ui-eduna\.js\?v=2026(?:1130|12\d\d)-r23[0-9]"><\/script>\n<\/body>/);
   assert.match(app, /data-tema-ui="eduna"/); assert.match(app, /classList\.toggle\('tema-eduna',t==='eduna'\)/);
   assert.match(perfil, /body\.temaUi === 'eduna'/, 'el servidor guarda la elección');
 });
