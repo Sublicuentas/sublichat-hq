@@ -165,16 +165,8 @@ module.exports = async function handler(req, res){
 
     const users = JSON.parse(process.env.AUTH_USERS_JSON || "{}");
     let record = users[key] || users[enteredKey];
-    // R223 · Usuarios de la alianza en variable aparte (ALIANZA_USERS_JSON) para no tocar AUTH_USERS_JSON.
-    // Solo se aceptan roles de alianza: esta variable nunca puede crear un usuario con acceso a Firebase.
-    if(!record){
-      try {
-        const az = JSON.parse(process.env.ALIANZA_USERS_JSON || "{}");
-        const r = az[key] || az[enteredKey];
-        if(r && ALIANZA.esRolAlianza(r.role) && r.passwordHash) record = { role:r.role, passwordHash:r.passwordHash };
-      } catch(e){ console.error("ALIANZA_USERS_JSON inválido"); }
-    }
-    // R230 · Usuario de la alianza creado desde Sublichat (Finanzas › Alianzas › Accesos): solo la huella en Firestore.
+    // R230/R235 · Usuario de la alianza creado desde Sublichat (Finanzas › Alianzas › Accesos): solo la huella en Firestore.
+    // R235 · Se revisa ANTES que ALIANZA_USERS_JSON: la clave fijada en Sublichat es la vigente y la variable queda solo de respaldo.
     // Nunca reemplaza a un usuario de AUTH_USERS_JSON y solo puede tener rol de alianza.
     if(!record && /^[a-z0-9._-]{3,30}$/.test(key)){
       try {
@@ -184,6 +176,15 @@ module.exports = async function handler(req, res){
       } catch(e){ console.error("alianza_usuarios no disponible"); }
     }
 
+    // R223 · Usuarios de la alianza en variable aparte (ALIANZA_USERS_JSON) para no tocar AUTH_USERS_JSON.
+    // Solo se aceptan roles de alianza: esta variable nunca puede crear un usuario con acceso a Firebase.
+    if(!record){
+      try {
+        const az = JSON.parse(process.env.ALIANZA_USERS_JSON || "{}");
+        const r = az[key] || az[enteredKey];
+        if(r && ALIANZA.esRolAlianza(r.role) && r.passwordHash) record = { role:r.role, passwordHash:r.passwordHash };
+      } catch(e){ console.error("ALIANZA_USERS_JSON inválido"); }
+    }
     // Geisell usa un rol administrativo limitado en Sublichat. Puede vivir
     // dentro de AUTH_USERS_JSON como cualquier otro usuario o, para facilitar
     // el alta inicial, puede configurarse con GEISELL_PASSWORD_HASH o
