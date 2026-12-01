@@ -220,6 +220,10 @@ function prepareClientForMobile(client = {}, tv = null, reg = null) {
   return out;
 }
 
+// R235 · memoria corta para las páginas de finanzas (ver listResource)
+const CACHE_FIN = new Map();
+const CACHE_FIN_MS = 10 * 60 * 1000;
+
 async function listResource(req, res) {
   const user = await requireFirebaseUser(req, res);
   if (!user) return;
@@ -238,6 +242,18 @@ async function listResource(req, res) {
   const tope = resource === 'inventario' ? 300 : resource === 'clientes' ? 500 : 1000;
   const limit = Math.max(25, Math.min(tope, Number(body.limit) || 250));
   const cursor = String(body.cursor || '').trim();
+  // R235 · La APK descargaba TODO finanzas (~9.000 documentos) cada vez que se abría y agotó la cuota diaria de Firestore.
+  // Las páginas de finanzas se guardan 10 minutos en la memoria del servidor: abrir la app varias veces seguidas ya no
+  // vuelve a leer los mismos miles de documentos. Clientes e inventario siguen siempre frescos.
+  const cacheable = resource === 'finanzas_movimientos' || resource === 'finanzas';
+  const ck = cacheable ? `${resource}|${limit}|${cursor}` : '';
+  if (cacheable) {
+    const hit = CACHE_FIN.get(ck);
+    if (hit && Date.now() - hit.at < CACHE_FIN_MS) {
+      console.log(JSON.stringify({ evt:'fs_read_cache', src:'mobile-core', resource, docs:0, page:cursor ? 'next' : 'first', uid:String(user.uid || '').slice(0, 8) }));
+      return res.status(200).json({ ok:true, items: hit.items, nextCursor: hit.nextCursor });
+    }
+  }
   const db = getApp().firestore();
   const ref = db.collection(resource);
   let query = ref.orderBy(admin.firestore.FieldPath.documentId()).limit(limit);
@@ -264,6 +280,7 @@ async function listResource(req, res) {
     items = await reconciliarInventario(db, items);
   }
   const nextCursor = snap.docs.length === limit ? snap.docs[snap.docs.length - 1].id : '';
+  if (cacheable) { if (CACHE_FIN.size > 60) CACHE_FIN.clear(); CACHE_FIN.set(ck, { at: Date.now(), items, nextCursor }); }
   // Monitoreo de lecturas (Vercel → Logs, buscar "fs_read"): quién descarga qué y cuántos documentos.
   console.log(JSON.stringify({ evt:'fs_read', src:'mobile-core', resource, docs:snap.size, page:cursor ? 'next' : 'first', uid:String(user.uid || '').slice(0, 8) }));
   return res.status(200).json({ ok:true, items, nextCursor });
