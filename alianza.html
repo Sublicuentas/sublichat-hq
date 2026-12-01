@@ -9,7 +9,7 @@
 <link rel="icon" href="/assets/alianza/publinexthn-personaje.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/alianza-web.css?v=r232">
+<link rel="stylesheet" href="/alianza-web.css?v=r235">
 </head>
 <body>
 <!-- R215 · ETAPA D Publinexthn — portal propio de la alianza. Solo habla con /api/login y /api/alianza. -->
@@ -33,7 +33,7 @@
     <h2>Entrar a mi negocio</h2>
     <p class="az-login-sub">Escriba su usuario y su clave</p>
     <label class="az-field"><span>Usuario</span><input id="azUser" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
-    <label class="az-field"><span>Clave</span><input id="azPass" type="password" autocomplete="current-password"></label>
+    <label class="az-field"><span>Clave</span><span class="az-pass"><input id="azPass" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" id="azVerClave" class="az-ver" aria-label="Ver clave" aria-pressed="false">👁</button></span></label>
     <div id="azTs" hidden class="az-ts"></div>
     <p id="azErr" class="az-err" role="alert"></p>
     <button id="azEntrar" class="az-btn az-btn-main" type="button">Entrar</button>
@@ -58,6 +58,6 @@
 
 <div id="azModal" class="az-modal" hidden><div class="az-modal-card" role="dialog" aria-modal="true"><div id="azModalBody"></div></div></div>
 <div id="azToast" class="az-toast" hidden></div>
-<script src="/alianza-web.js?v=r232" defer></script>
+<script src="/alianza-web.js?v=r235" defer></script>
 </body>
 </html>

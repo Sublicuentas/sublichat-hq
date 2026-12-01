@@ -849,6 +849,8 @@
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-sec]'); if (b) ir(b.dataset.sec); });
   $('azEntrar').addEventListener('click', entrar);
   $('azPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar(); });
+  // R235 · Ver la clave antes de entrar (en el celular el teclado o el autocompletado a veces cambian lo escrito)
+  if ($('azVerClave')) $('azVerClave').addEventListener('click', () => { const v = $('azPass').type === 'password'; $('azPass').type = v ? 'text' : 'password'; $('azVerClave').setAttribute('aria-pressed', String(v)); $('azVerClave').textContent = v ? '🙈' : '👁'; });
   $('azUser').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('azPass').focus(); });
   $('azSalir').addEventListener('click', () => salir(false));
   if ($('azSalirMovil')) $('azSalirMovil').addEventListener('click', () => salir(false)); // en el celular no hay barra lateral
