@@ -12,7 +12,9 @@
 
   function svg(html, cls, estilo) {
     var s = D.createElementNS(NS, 'svg'); s.setAttribute('class', 'edu-deco ' + cls); s.setAttribute('aria-hidden', 'true');
-    s.setAttribute('viewBox', html[0]); s.innerHTML = html[1]; if (estilo) s.setAttribute('style', estilo); return s;
+    s.setAttribute('viewBox', html[0]); s.innerHTML = html[1];
+    // R235 · Tamaño propio: si el CSS del tema aún no cargó (celular), la figura no se estira a todo el ancho.
+    var vb = html[0].split(' '); if (cls.indexOf('edu-ola') < 0) { s.setAttribute('width', vb[2]); s.setAttribute('height', vb[3]); } if (estilo) s.setAttribute('style', estilo); return s;
   }
   function div(cls, estilo) { var d = D.createElement('div'); d.className = 'edu-deco ' + cls; d.setAttribute('aria-hidden', 'true'); if (estilo) d.setAttribute('style', estilo); return d; }
   var CRUCES = ['0 0 70 80', ['M14 8v14M7 15h14', 'M46 2v14M39 9h14', 'M34 30v14M27 37h14', 'M58 34v14M51 41h14', 'M10 46v14M3 53h14', 'M40 62v14M33 69h14']
