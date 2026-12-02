@@ -1,0 +1,56 @@
+/* R236 · Modo navideño del portal de Publinexthn (web y celular, del 1 de diciembre al 6 de enero).
+   Blanco y limpio, sin difuminados. Todo es decorativo: no tapa botones ni recibe toques. */
+
+/* Luces de colores */
+html.az-navidad .nvz-luces{position:absolute;left:0;right:0;height:26px;z-index:6;pointer-events:none}
+html.az-navidad .nvz-luces svg{display:block;width:100%;height:100%;overflow:visible}
+html.az-navidad .nvz-foco{animation:nvzFoco 1.6s steps(1,end) infinite}
+html.az-navidad .nvz-foco.f2{animation-delay:.4s}html.az-navidad .nvz-foco.f3{animation-delay:.8s}html.az-navidad .nvz-foco.f4{animation-delay:1.2s}
+@keyframes nvzFoco{0%{opacity:1}50%{opacity:.4}}
+html.az-navidad .az-login{position:relative}
+html.az-navidad .az-login > .nvz-luces{top:-4px;position:fixed}
+html.az-navidad .az-top{position:relative}
+html.az-navidad .az-top > .nvz-luces{top:calc(100% - 4px)}
+
+/* Gorro navideño a la muchacha de Publinexthn (sigue su mismo vaivén) */
+html.az-navidad .nvz-gorro{position:absolute;z-index:4;pointer-events:none}
+html.az-navidad .nvz-gorro > span{display:block;transform:rotate(-10deg);transform-origin:20% 90%;animation:nvzGorro .8s cubic-bezier(.2,1.6,.4,1) both .3s}
+html.az-navidad .nvz-gorro.flota{animation:azFlotar 6s ease-in-out infinite}
+html.az-navidad .nvz-gorro svg{display:block;width:100%;height:auto;overflow:visible}
+@keyframes nvzGorro{from{opacity:0;transform:translateY(-16px) rotate(-30deg)}to{opacity:1;transform:rotate(-10deg)}}
+
+/* Saludo de temporada */
+html.az-navidad .nvz-fiestas{display:flex;width:max-content;max-width:100%;align-self:flex-start;align-items:center;gap:6px;margin:4px 0 8px 0;padding:5px 11px;border-radius:999px;background:#fff;border:1px solid #f3c9cb;color:#b4141a;font-weight:700;font-size:12px;line-height:1.2;vertical-align:middle}
+html.az-navidad .nvz-fiestas i{display:inline-block;width:14px;height:14px}
+html.az-navidad .nvz-fiestas i svg{display:block;width:100%;height:100%}
+
+
+/* Copos grandes que giran despacio */
+html.az-navidad .nvz-copo{position:absolute;z-index:1;pointer-events:none;opacity:.55;animation:nvzGira 16s linear infinite}
+html.az-navidad .nvz-copo svg{display:block;width:100%;height:100%}
+@keyframes nvzGira{to{transform:rotate(360deg)}}
+
+/* Nieve acumulada encima de tarjetas y de la barra de abajo */
+html.az-navidad .nvz-nieve{position:absolute;left:10px;right:10px;top:-4px;height:10px;z-index:3;pointer-events:none}
+html.az-navidad .nvz-nieve svg{display:block;width:100%;height:100%}
+html.az-navidad .az-login-card{position:relative}
+
+/* Nevada suave */
+html.az-navidad .nvz-nevada{position:fixed;inset:0;z-index:40;pointer-events:none}
+
+/* Trineo de Santa con renos: cruza volando una sola vez */
+html.az-navidad .nvz-trineo{position:fixed;left:0;top:16%;z-index:60;width:min(300px,62vw);pointer-events:none;animation:nvzTrineoX 6s linear both}
+html.az-navidad .nvz-trineo i{display:block;animation:nvzTrineoY 1.5s ease-in-out infinite}
+html.az-navidad .nvz-trineo svg{display:block;width:100%;height:auto;overflow:visible}
+html.az-navidad .nvz-pata{transform-box:fill-box;transform-origin:50% 0;animation:nvzPata .32s ease-in-out infinite alternate}
+html.az-navidad .nvz-chispa{animation:nvzChispa .9s linear infinite}
+@keyframes nvzTrineoX{0%{transform:translate(-110%,40px) rotate(-4deg)}50%{transform:translate(calc(50vw - 50%),-10px) rotate(0)}100%{transform:translate(100vw,-60px) rotate(-6deg)}}
+@keyframes nvzTrineoY{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+@keyframes nvzPata{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+@keyframes nvzChispa{0%{opacity:1}100%{opacity:0;transform:translateX(-24px)}}
+
+@media (prefers-reduced-motion:reduce){
+  html.az-navidad .nvz-foco,html.az-navidad .nvz-gorro > span,html.az-navidad .nvz-gorro.flota,html.az-navidad .nvz-copo{animation:none}
+  html.az-navidad .nvz-nevada,html.az-navidad .nvz-trineo{display:none}
+}
+@media print{html.az-navidad .nvz-luces,html.az-navidad .nvz-gorro,html.az-navidad .nvz-fiestas,html.az-navidad .nvz-copo,html.az-navidad .nvz-nieve,html.az-navidad .nvz-nevada,html.az-navidad .nvz-trineo{display:none!important}}
