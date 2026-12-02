@@ -331,7 +331,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   const perActual = (aid) => M.periodoCorte(hoy < inicioDe(aid) ? inicioDe(aid) : hoy);
   const antesDelInicio = (aid, per) => per.fin < inicioDe(aid);
   const fmtIni = (aid) => inicioDe(aid).split('-').reverse().join('/');
-  const vistaCobro = (id, d) => ({ id, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo || '', clienteNombre: d.clienteNombre || '', plataforma: d.plataforma, tipo: d.tipo || 'nueva', vence: d.vence || null, canal: d.canal || '', comboId: d.comboId || null, origen: d.origen || 'alianza', banco: d.banco || '', pedidoId: d.pedidoId || null, anulado: !!d.anulado, cuentaRef: d.cuentaRef || '',
+  const vistaCobro = (id, d) => ({ id, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo || '', clienteNombre: d.clienteNombre || '', plataforma: d.plataforma, tipo: d.tipo || 'nueva', vence: d.vence || null, canal: d.canal || '', comboId: d.comboId || null, origen: d.origen || 'alianza', banco: d.banco || '', pagos: Array.isArray(d.pagos) ? d.pagos.map((x) => ({ banco: x.banco, monto: L(x.centavos) })) : null, pedidoId: d.pedidoId || null, anulado: !!d.anulado, cuentaRef: d.cuentaRef || '',
     precio: L(d.ingresoCentavos), costo: L(d.costoCentavos), costoVerificado: !!d.costoVerificado, cobrado: !!d.cobroConfirmado, fechaCobro: d.fechaCobro || null, periodoId: d.periodoId || null, corteId: d.corteId || null });
   const leerCobros = async (allianceId) => (await db.collection(C.COB).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId);
   // R220 · Cargos del corte: costos fijos (Diana los paga completos, venda o no venda; p. ej. Netflix VIP) vigentes en el
@@ -471,9 +471,16 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const plataforma = combo ? combo.nombre : txt(b.plataforma, 60); if (!claveP(plataforma)) return no(400, 'Escriba la plataforma.');
     const CANALES = ['whatsapp', 'facebook', 'instagram', 'tiktok', 'referido', 'otro'];
     const canal = CANALES.includes(b.canal) ? b.canal : null;
-    const banco = txt(b.banco, 60) || null; // R238 · banco o billetera donde le pagó el cliente
+    // R238/R239 · banco o billetera donde le pagó el cliente; si pagó en dos o tres partes, cada banco con su monto
+    let pagos = null;
+    if (Array.isArray(b.pagos) && b.pagos.length) {
+      pagos = [];
+      for (const pg of b.pagos.slice(0, 3)) { const bn = txt(pg && pg.banco, 60); if (!bn) return no(400, 'Falta el banco de uno de los pagos.'); let c; try { c = centavos(pg.monto, 'Monto'); } catch (e) { return no(400, e.publico); } if (!(c > 0)) return no(400, 'Cada pago lleva su monto.'); pagos.push({ banco: bn, centavos: c }); }
+    }
+    const banco = pagos ? pagos.map((x) => x.banco).join(' + ') : (txt(b.banco, 60) || null);
     let precio; try { precio = centavos(b.precio, 'Precio'); } catch (e) { return no(400, e.publico); }
     if (!(precio > 0)) return no(400, 'Escriba el precio.');
+    if (pagos && pagos.reduce((a2, x) => a2 + x.centavos, 0) !== precio) return no(400, 'La suma de los pagos no da lo que pagó el cliente.');
     const cobrado = esAlianza ? b.cobrado !== false : b.cobrado === true; // Sublicuentas: por defecto «pendiente de pago Diana»
     let pedido = null;
     if (b.pedidoId) { pedido = await leerPropio(db, C.PED, b.pedidoId, actor); if (!pedido) return no(404, 'Pedido no existe.'); }
@@ -493,7 +500,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       const cuentaCli = combo ? null : cuentaDelCliente(cli.data, plataforma), cCta = cuentaCli ? porCuenta[huellaCuenta(cuentaCli.plataformaNombre || cuentaCli.plataforma, cuentaCli.correo)] : null; // R223
       const cst = combo ? (combo.items.every((p) => tabla[claveP(p)]) ? { costoCentavos: combo.items.reduce((a2, p) => a2 + tabla[claveP(p)].costoCentavos, 0) } : null) : (cCta || tabla[claveP(plataforma)]);
       const ref = db.collection(C.COB).doc();
-      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, canal, banco, comboId: combo ? combo.id : null, pedidoId: pedido ? pedido.id : null, origen: esAlianza ? 'alianza' : 'sublicuentas', cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
+      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, canal, banco, pagos, comboId: combo ? combo.id : null, pedidoId: pedido ? pedido.id : null, origen: esAlianza ? 'alianza' : 'sublicuentas', cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
         costoCentavos: cst ? cst.costoCentavos : null, costoVerificado: !!cst, costoOrigen: cst ? (combo ? 'combo' : cCta ? 'cuenta' : 'tabla') : 'pendiente', cobroConfirmado: cobrado, fechaCobro: fecha, periodoId: fecha ? M.periodoCorte(fecha).id : null,
         corteId: null, creadoAt: ahora, creadoPor: actor.usuario };
       tx.set(ref, datos); tx.set(opRef, { cobroId: ref.id, accion: 'registrar_cobro', at: ahora });
@@ -693,6 +700,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       clientes: { total: cli.length, activos: cli.filter((c) => (c.estado || 'activo') === 'activo').length, conServicioVigente: vigente.size },
       pendientesCobro: { cantidad: pend.length, monto: L(pend.reduce((a, x) => a + x.ingresoCentavos, 0)) },
       vencenPronto: venc.filter((v) => v.vence >= hoy && v.vence <= limite).sort((a, b2) => a.vence.localeCompare(b2.vence)),
+      vencimientos: venc.filter((v) => v.vence >= sumarDias(hoy, -90)).sort((a, b2) => a.vence.localeCompare(b2.vence)), // R239 · lista completa para filtros (vencidos 90 días hacia atrás y todo lo que viene)
       vencen30: venc.filter((v) => v.vence >= hoy && v.vence <= sumarDias(hoy, 30)).sort((a, b2) => a.vence.localeCompare(b2.vence)), // R237 · vista de Sublicuentas: quiénes renuevan en el mes
       enRiesgo: venc.filter((v) => v.vence < hoy && v.vence >= sumarDias(hoy, -30)).sort((a, b2) => b2.vence.localeCompare(a.vence)),
       mejores: { porIngreso: top('_i'), porGanancia: top('_g'), porFrecuencia: top('compras'), masAntiguos: ranking.slice().sort((a, b2) => String(a.primera).localeCompare(String(b2.primera))).slice(0, 10).map(({ _i, _g, ...r }) => r) },
