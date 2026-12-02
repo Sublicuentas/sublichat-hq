@@ -33,7 +33,10 @@ function telefono(v) {
 }
 const CAMPOS_CLIENTE = ['nombre', 'telefono', 'notas', 'estado'];
 const ESTADOS_CLIENTE = ['activo', 'inactivo'];
-const vista = (id, d) => ({ id, codigo: d.codigo, allianceId: d.allianceId, nombre: d.nombre, telefono: d.telefono || '', notas: d.notas || '', estado: d.estado || 'activo', creadoAt: d.creadoAt, actualizadoAt: d.actualizadoAt || null });
+const aYmdF = (f) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(f || '')); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+// R238 · resumen de los servicios de la ficha para «Registrar cobro» (solo plataforma, vence y precio; nunca correo ni clave)
+const resumenServicios = (d) => (Array.isArray(d.servicios) ? d.servicios : []).map((sv) => ({ plataforma: sv.plataformaNombre || sv.plataforma || '', vence: aYmdF(sv.fechaRenovacion) || null, precio: sv.precioReferenciaCentavos ? (sv.precioReferenciaCentavos / 100).toFixed(2) : '' })).filter((x) => x.plataforma);
+const vista = (id, d) => ({ id, codigo: d.codigo, allianceId: d.allianceId, nombre: d.nombre, telefono: d.telefono || '', notas: d.notas || '', estado: d.estado || 'activo', creadoAt: d.creadoAt, actualizadoAt: d.actualizadoAt || null, servicios: resumenServicios(d) });
 
 // ------------------------------------------------------------------ quién llama
 async function resolverActor(db, req, { verifyIdToken, env } = {}) {
@@ -328,7 +331,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   const perActual = (aid) => M.periodoCorte(hoy < inicioDe(aid) ? inicioDe(aid) : hoy);
   const antesDelInicio = (aid, per) => per.fin < inicioDe(aid);
   const fmtIni = (aid) => inicioDe(aid).split('-').reverse().join('/');
-  const vistaCobro = (id, d) => ({ id, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo || '', clienteNombre: d.clienteNombre || '', plataforma: d.plataforma, tipo: d.tipo || 'nueva', vence: d.vence || null, canal: d.canal || '', comboId: d.comboId || null, origen: d.origen || 'alianza', pedidoId: d.pedidoId || null, anulado: !!d.anulado, cuentaRef: d.cuentaRef || '',
+  const vistaCobro = (id, d) => ({ id, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo || '', clienteNombre: d.clienteNombre || '', plataforma: d.plataforma, tipo: d.tipo || 'nueva', vence: d.vence || null, canal: d.canal || '', comboId: d.comboId || null, origen: d.origen || 'alianza', banco: d.banco || '', pedidoId: d.pedidoId || null, anulado: !!d.anulado, cuentaRef: d.cuentaRef || '',
     precio: L(d.ingresoCentavos), costo: L(d.costoCentavos), costoVerificado: !!d.costoVerificado, cobrado: !!d.cobroConfirmado, fechaCobro: d.fechaCobro || null, periodoId: d.periodoId || null, corteId: d.corteId || null });
   const leerCobros = async (allianceId) => (await db.collection(C.COB).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId);
   // R220 · Cargos del corte: costos fijos (Diana los paga completos, venda o no venda; p. ej. Netflix VIP) vigentes en el
@@ -468,6 +471,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const plataforma = combo ? combo.nombre : txt(b.plataforma, 60); if (!claveP(plataforma)) return no(400, 'Escriba la plataforma.');
     const CANALES = ['whatsapp', 'facebook', 'instagram', 'tiktok', 'referido', 'otro'];
     const canal = CANALES.includes(b.canal) ? b.canal : null;
+    const banco = txt(b.banco, 60) || null; // R238 · banco o billetera donde le pagó el cliente
     let precio; try { precio = centavos(b.precio, 'Precio'); } catch (e) { return no(400, e.publico); }
     if (!(precio > 0)) return no(400, 'Escriba el precio.');
     const cobrado = esAlianza ? b.cobrado !== false : b.cobrado === true; // Sublicuentas: por defecto «pendiente de pago Diana»
@@ -489,7 +493,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       const cuentaCli = combo ? null : cuentaDelCliente(cli.data, plataforma), cCta = cuentaCli ? porCuenta[huellaCuenta(cuentaCli.plataformaNombre || cuentaCli.plataforma, cuentaCli.correo)] : null; // R223
       const cst = combo ? (combo.items.every((p) => tabla[claveP(p)]) ? { costoCentavos: combo.items.reduce((a2, p) => a2 + tabla[claveP(p)].costoCentavos, 0) } : null) : (cCta || tabla[claveP(plataforma)]);
       const ref = db.collection(C.COB).doc();
-      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, canal, comboId: combo ? combo.id : null, pedidoId: pedido ? pedido.id : null, origen: esAlianza ? 'alianza' : 'sublicuentas', cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
+      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, canal, banco, comboId: combo ? combo.id : null, pedidoId: pedido ? pedido.id : null, origen: esAlianza ? 'alianza' : 'sublicuentas', cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
         costoCentavos: cst ? cst.costoCentavos : null, costoVerificado: !!cst, costoOrigen: cst ? (combo ? 'combo' : cCta ? 'cuenta' : 'tabla') : 'pendiente', cobroConfirmado: cobrado, fechaCobro: fecha, periodoId: fecha ? M.periodoCorte(fecha).id : null,
         corteId: null, creadoAt: ahora, creadoPor: actor.usuario };
       tx.set(ref, datos); tx.set(opRef, { cobroId: ref.id, accion: 'registrar_cobro', at: ahora });
