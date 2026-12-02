@@ -18,7 +18,7 @@
   }
 
   var host = null, sub = 'resumen', datos = null, error = '', entregando = '';
-  var SUBS = [['resumen', 'Resumen'], ['ventas', 'Ventas para Diana'], ['pedidos', 'Pedidos'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sorteos', 'Sorteos'], ['sesiones', 'Accesos']];
+  var SUBS = [['resumen', 'Resumen'], ['ventas', 'Ventas para Diana'], ['pedidos', 'Pedidos'], ['renovaciones', 'Renovaciones'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sorteos', 'Sorteos'], ['sesiones', 'Accesos']];
 
   function cargar() {
     datos = null; error = ''; pintar();
@@ -27,6 +27,7 @@
     else if (sub === 'costos') p = Promise.all([api('mi_negocio'), api('listar_cobros'), api('listar_cargos'), api('listar_cuentas')]).then(function (r) { return { n: r[0], cobros: r[1].cobros.filter(function (x) { return !x.corteId; }), cg: r[2], ctas: r[3] }; });
     else if (sub === 'cortes') p = Promise.all([api('listar_cortes'), api('ver_corte', { periodoId: corteAnterior() }), api('ver_corte')]).then(function (r) { return { l: r[0], ant: r[1], act: r[2] }; });
     else if (sub === 'pedidos') p = api('listar_pedidos');
+    else if (sub === 'renovaciones') p = Promise.all([api('tablero'), api('listar_cobros')]).then(function (r) { return { t: r[0], cobros: r[1].cobros }; }); // R237
     else if (sub === 'ventas') p = Promise.all([api('listar_clientes'), api('listar_combos'), api('listar_cobros', { pendientes: true })]).then(function (r) { return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), combos: r[1].combos, pend: r[2].cobros }; });
     else if (sub === 'sorteos') p = api('listar_sorteos');
     else if (sub === 'clientes') p = Promise.all([api('listar_clientes'), api('listar_lotes')]).then(function (r) { return { total: r[0].total, clientes: r[0].clientes, lotes: r[1].lotes }; });
@@ -99,6 +100,21 @@
         '<div class="fz-card"><h3>Pendiente de pago Diana <small>' + datos.pend.length + '</small></h3>' + (datos.pend.length ? '<table class="pw-t"><thead><tr><th>Cliente</th><th>Servicio</th><th class="n">Precio</th><th>Registró</th><th></th></tr></thead><tbody>' + datos.pend.map(function (x) {
           return '<tr><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '</td><td>' + esc(x.plataforma) + '<small> ' + (x.vence ? 'vence ' + fecha(x.vence) : '') + '</small></td><td class="n">' + esc(x.precio) + '</td><td>' + (x.origen === 'sublicuentas' ? 'Sublicuentas' : 'Diana') + '</td><td class="n"><button type="button" class="fz-btn sec sm" data-al-pagado="' + esc(x.id) + '">Marcar pagado</button> <button type="button" class="fz-btn sec sm" data-al-anular="' + esc(x.id) + '">Anular</button></td></tr>';
         }).join('') + '</tbody></table>' : '<p class="fz-sub">Nada pendiente.</p>') + '</div>';
+    }
+    if (sub === 'renovaciones') { // R237 · quiénes renuevan de Publinexthn, vistos desde Sublicuentas
+      var tq = datos.t.periodos.quincena, tm = datos.t.periodos.mes, v30 = datos.t.vencen30 || datos.t.vencenPronto || [], riesgo = datos.t.enRiesgo || [];
+      var renov = datos.cobros.filter(function (x) { return x.tipo === 'renovacion'; });
+      var dias = function (ymd) { var a = new Date(datos.t.hoy + 'T12:00:00Z'), z = new Date(ymd + 'T12:00:00Z'); return Math.round((z - a) / 864e5); };
+      var cuando = function (ymd) { var n = dias(ymd); return n === 0 ? '<span class="fz-pill">Hoy</span>' : n === 1 ? '<span class="fz-pill">Mañana</span>' : n < 0 ? '<span class="fz-pill">Hace ' + (-n) + ' d</span>' : '<small>en ' + n + ' días</small>'; };
+      var tablaV = function (xs, vacio) { return xs.length ? '<table class="pw-t"><thead><tr><th>Cliente</th><th>Servicio</th><th>Vence</th><th></th><th class="n">Último precio</th></tr></thead><tbody>' + xs.map(function (v) {
+        return '<tr><td><b>' + esc(v.codigo) + '</b> ' + esc(v.nombre) + '</td><td>' + esc(v.plataforma) + '</td><td>' + fecha(v.vence) + '</td><td>' + cuando(v.vence) + '</td><td class="n">' + (v.precio && v.precio !== 'L0.00' ? esc(v.precio) : '—') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="fz-sub">' + vacio + '</p>'; };
+      return '<div class="al-kpis">' +
+        kpi('Renovaron (quincena)', tq.renovaciones, tq.ventas + ' ventas nuevas') + kpi('Renovaron (mes)', tm.renovaciones, tm.ventas + ' ventas nuevas') +
+        kpi('Vencen en 7 días', (datos.t.vencenPronto || []).length, v30.length + ' en los próximos 30 días') + kpi('Vencidos sin renovar', riesgo.length, 'últimos 30 días') + '</div>' +
+        '<div class="fz-card"><h3>Por renovar · próximos 30 días <small>' + v30.length + '</small></h3><p class="fz-sub">Clientes de Publinexthn (los que subió por Excel y los que vende Diana) según la fecha de vencimiento de su servicio.</p>' + tablaV(v30, 'Nadie vence en los próximos 30 días.') + '</div>' +
+        '<div class="fz-card"><h3>Vencidos sin renovar <small>' + riesgo.length + '</small></h3>' + tablaV(riesgo, 'No hay vencidos de los últimos 30 días.') + '</div>' +
+        '<div class="fz-card"><h3>Renovaciones registradas <small>' + renov.length + '</small></h3>' + (renov.length ? '<table class="pw-t"><thead><tr><th>Fecha</th><th>Cliente</th><th>Servicio</th><th>Nuevo vence</th><th>Estado</th><th class="n">Precio</th></tr></thead><tbody>' + renov.slice(0, 80).map(function (x) {
+          return '<tr><td>' + (x.fechaCobro ? fecha(x.fechaCobro) : '<small>sin cobrar</small>') + '</td><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '</td><td>' + esc(x.plataforma) + (x.origen === 'sublicuentas' ? ' <small>registrada por Sublicuentas</small>' : '') + '</td><td>' + fecha(x.vence) + '</td><td><span class="fz-pill' + (x.cobrado ? ' ok' : '') + '">' + (x.cobrado ? 'Pago confirmado' : 'Pago pendiente') + '</span></td><td class="n">' + esc(x.precio) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="fz-sub">Todavía no hay renovaciones registradas. Aparecen aquí cuando Diana (o usted por ella) registra el cobro de una renovación.</p>') + '</div>';
     }
     if (sub === 'pedidos') {
       var EST = { SOLICITADO: 'Solicitado', EN_PROCESO: 'En proceso', ENTREGADO: 'Entregado', INCIDENCIA: 'Incidencia', RESUELTO: 'Resuelto', RECHAZADO: 'Rechazado' };
