@@ -191,14 +191,14 @@
     async renovaciones() {
       cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
       const [t, pend] = await Promise.all([api('tablero'), api('listar_cobros', { pendientes: true })]); if (yo !== navSeq) return;
-      $('azVista').innerHTML = `<div class="az-barra"><button class="az-btn az-btn-main" id="azNuevoCobro" type="button">Registrar cobro</button></div>
+      // R240 · sin botón «Registrar cobro»: las renovaciones se registran con «Renovar» en cada vencimiento
+      $('azVista').innerHTML = `
         <div class="az-card az-scroll"><h2>Cobros pendientes <small>${pend.cobros.length} · incluye ventas que Sublicuentas registró por usted</small></h2>
           ${pend.cobros.length ? `<table class="az-tabla"><thead><tr><th></th><th>Cliente</th><th>Servicio</th><th class="num">Precio</th><th></th></tr></thead><tbody>${pend.cobros.map((x) => `<tr><td><input type="checkbox" data-pend="${esc(x.id)}" aria-label="Elegir"></td><td><span class="az-cod">${esc(x.clienteCodigo)}</span> ${esc(x.clienteNombre)}</td><td>${esc(x.plataforma)} <span class="az-chip">${x.tipo === 'renovacion' ? 'Renovación' : 'Nueva'}</span>${x.origen === 'sublicuentas' ? ' <span class="az-chip az-chip-rojo">Registrada por Sublicuentas</span>' : ''}${x.cuentaRef ? `<div class="az-kpi-s">${esc(x.cuentaRef)}</div>` : ''}</td><td class="num">${esc(x.precio)}</td><td class="num"><button class="az-btn az-btn-chico" type="button" data-anular="${esc(x.id)}">Anular</button></td></tr>`).join('')}</tbody></table>
           <div class="az-barra" style="margin:12px 0 0"><label class="az-field" style="flex-direction:row;align-items:center;gap:8px"><span>Cobrados el</span><input type="date" id="azFechaLote" value="${hoyHN()}" max="${hoyHN()}"></label><button class="az-btn az-btn-main" id="azConfirmar" type="button" disabled>Confirmar elegidos</button></div>` : '<div class="az-vacio">No hay cobros pendientes.</div>'}
         </div>
         <div class="az-card" id="azVenc" style="margin-top:12px"></div>`;
       pintarVencimientos($('azVenc'), t, (v) => formCobro(v.clienteId, 'renovacion', undefined, { plataforma: v.plataforma, vence: v.vence, precio: v.precio }));
-      $('azNuevoCobro').addEventListener('click', () => formCobro());
       $('azVista').querySelectorAll('[data-anular]').forEach((b) => b.addEventListener('click', () => modal(`<h3>Anular cobro pendiente</h3><div class="az-form"><label class="az-field"><span>Motivo</span><input id="fMot" maxlength="200" placeholder="Ej.: el cliente desistió"></label><p class="az-nota" style="margin:0">No se borra: queda anulado y registrado en la bitácora.</p><div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-rojo" id="fOk" type="button">Anular</button></div></div>`, (m, cerrar) => {
         m.querySelector('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => { await api('anular_cobro', { cobroId: b.dataset.anular, motivo: m.querySelector('#fMot').value }); toast('Cobro anulado.'); cerrar(); VISTAS.renovaciones(); }));
       })));
