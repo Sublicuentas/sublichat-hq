@@ -103,7 +103,18 @@
     }
     if (sub === 'renovaciones') { // R237 · quiénes renuevan de Publinexthn, vistos desde Sublicuentas
       var tq = datos.t.periodos.quincena, tm = datos.t.periodos.mes, v30 = datos.t.vencen30 || datos.t.vencenPronto || [], riesgo = datos.t.enRiesgo || [];
-      var renov = datos.cobros.filter(function (x) { return x.tipo === 'renovacion'; });
+      var todos = datos.cobros;
+      var cent = function (t) { return Math.round(Number(String(t || '0').replace(/[L,\s]/gi, '')) * 100) || 0; };
+      var Lf = function (c) { return 'L' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+      // R238 · lo que lleva cobrado Diana (pagos confirmados), por banco, en la quincena y en el mes
+      var cobradoPorBanco = function () {
+        var rango = function (pp) { return todos.filter(function (x) { return x.cobrado && x.fechaCobro && x.fechaCobro >= pp.desde && x.fechaCobro <= pp.hasta; }); };
+        var tabla = function (xs) { var g = {}; xs.forEach(function (x) { var k = x.banco || 'Sin banco anotado'; g[k] = (g[k] || 0) + cent(x.precio); }); var ks = Object.keys(g).sort(function (a, b) { return g[b] - g[a]; });
+          return ks.length ? ks.map(function (k) { return fila(esc(k), Lf(g[k])); }).join('') + fila('<b>Total</b>', Lf(xs.reduce(function (a, x) { return a + cent(x.precio); }, 0))) : '<p class="fz-sub">Nada cobrado todavía.</p>'; };
+        var q = rango(tq), mm = rango(tm);
+        return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start"><div class="fz-card"><h3>Lo que lleva cobrado Diana · quincena <small>' + fecha(tq.desde) + ' – ' + fecha(tq.hasta) + ' · ' + q.length + ' cobros</small></h3>' + tabla(q) + '</div>' +
+          '<div class="fz-card"><h3>Lo que lleva cobrado Diana · mes <small>' + mm.length + ' cobros</small></h3>' + tabla(mm) + '</div></div>';
+      };
       var dias = function (ymd) { var a = new Date(datos.t.hoy + 'T12:00:00Z'), z = new Date(ymd + 'T12:00:00Z'); return Math.round((z - a) / 864e5); };
       var cuando = function (ymd) { var n = dias(ymd); return n === 0 ? '<span class="fz-pill">Hoy</span>' : n === 1 ? '<span class="fz-pill">Mañana</span>' : n < 0 ? '<span class="fz-pill">Hace ' + (-n) + ' d</span>' : '<small>en ' + n + ' días</small>'; };
       var tablaV = function (xs, vacio) { return xs.length ? '<table class="pw-t"><thead><tr><th>Cliente</th><th>Servicio</th><th>Vence</th><th></th><th class="n">Último precio</th></tr></thead><tbody>' + xs.map(function (v) {
@@ -111,10 +122,11 @@
       return '<div class="al-kpis">' +
         kpi('Renovaron (quincena)', tq.renovaciones, tq.ventas + ' ventas nuevas') + kpi('Renovaron (mes)', tm.renovaciones, tm.ventas + ' ventas nuevas') +
         kpi('Vencen en 7 días', (datos.t.vencenPronto || []).length, v30.length + ' en los próximos 30 días') + kpi('Vencidos sin renovar', riesgo.length, 'últimos 30 días') + '</div>' +
+        cobradoPorBanco() +
         '<div class="fz-card"><h3>Por renovar · próximos 30 días <small>' + v30.length + '</small></h3><p class="fz-sub">Clientes de Publinexthn (los que subió por Excel y los que vende Diana) según la fecha de vencimiento de su servicio.</p>' + tablaV(v30, 'Nadie vence en los próximos 30 días.') + '</div>' +
         '<div class="fz-card"><h3>Vencidos sin renovar <small>' + riesgo.length + '</small></h3>' + tablaV(riesgo, 'No hay vencidos de los últimos 30 días.') + '</div>' +
-        '<div class="fz-card"><h3>Renovaciones registradas <small>' + renov.length + '</small></h3>' + (renov.length ? '<table class="pw-t"><thead><tr><th>Fecha</th><th>Cliente</th><th>Servicio</th><th>Nuevo vence</th><th>Estado</th><th class="n">Precio</th></tr></thead><tbody>' + renov.slice(0, 80).map(function (x) {
-          return '<tr><td>' + (x.fechaCobro ? fecha(x.fechaCobro) : '<small>sin cobrar</small>') + '</td><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '</td><td>' + esc(x.plataforma) + (x.origen === 'sublicuentas' ? ' <small>registrada por Sublicuentas</small>' : '') + '</td><td>' + fecha(x.vence) + '</td><td><span class="fz-pill' + (x.cobrado ? ' ok' : '') + '">' + (x.cobrado ? 'Pago confirmado' : 'Pago pendiente') + '</span></td><td class="n">' + esc(x.precio) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="fz-sub">Todavía no hay renovaciones registradas. Aparecen aquí cuando Diana (o usted por ella) registra el cobro de una renovación.</p>') + '</div>';
+        '<div class="fz-card"><h3>Cobros de Diana <small>' + todos.length + '</small></h3><p class="fz-sub">Ventas y renovaciones que registró Diana (o usted por ella), con el banco donde le pagaron.</p>' + (todos.length ? '<table class="pw-t"><thead><tr><th>Fecha</th><th>Cliente</th><th>Servicio</th><th>Nuevo vence</th><th>Banco</th><th>Estado</th><th class="n">Pagó</th></tr></thead><tbody>' + todos.slice(0, 120).map(function (x) {
+          return '<tr><td>' + (x.fechaCobro ? fecha(x.fechaCobro) : '<small>sin cobrar</small>') + '</td><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '</td><td>' + esc(x.plataforma) + ' <small>' + (x.tipo === 'renovacion' ? 'renovación' : 'nueva') + (x.origen === 'sublicuentas' ? ' · registrada por Sublicuentas' : '') + '</small></td><td>' + fecha(x.vence) + '</td><td>' + (x.banco ? esc(x.banco) : '<small>—</small>') + '</td><td><span class="fz-pill' + (x.cobrado ? ' ok' : '') + '">' + (x.cobrado ? 'Pago confirmado' : 'Pago pendiente') + '</span></td><td class="n">' + esc(x.precio) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="fz-sub">Todavía no hay cobros registrados. Aparecen aquí cuando Diana registra una venta o renovación.</p>') + '</div>';
     }
     if (sub === 'pedidos') {
       var EST = { SOLICITADO: 'Solicitado', EN_PROCESO: 'En proceso', ENTREGADO: 'Entregado', INCIDENCIA: 'Incidencia', RESUELTO: 'Resuelto', RECHAZADO: 'Rechazado' };

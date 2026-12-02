@@ -544,37 +544,75 @@
     });
   }
 
+  // R238 · Registrar cobro sencillo: cliente → su servicio (se llena solo) → lo que pagó → banco → vence (+31 días, 1, 2, 3, 6 o 12 meses).
+  const BANCOS_COBRO = ['Tigo Money', 'Banco Atlántida', 'BAC Credomatic', 'Ficohsa', 'Davivienda', 'Banpaís', 'Tengo', 'Banco de Occidente', 'Efectivo'];
+  const sumarDiasF = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const sumarMeses = (ymd, n) => { const [y, m, d] = ymd.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + n, 1, 12)); const ult = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0, 12)).getUTCDate(); t.setUTCDate(Math.min(d, ult)); return t.toISOString().slice(0, 10); };
+  const PLAZOS = [['d31', '+31 días'], ['m1', '1 mes'], ['m2', '2 meses'], ['m3', '3 meses'], ['m6', '6 meses'], ['m12', '12 meses']];
   async function formCobro(clienteId, tipoDef, comboDef) {
     if (!cacheClientes) cacheClientes = (await api('listar_clientes')).clientes;
-    const combos = (await api('listar_combos')).combos;
+    const [combos, neg] = await Promise.all([api('listar_combos').then((r) => r.combos).catch(() => []), api('mi_negocio').catch(() => null)]);
     const activos = cacheClientes.filter((c) => c.estado === 'activo');
     if (!activos.length) { toast('Primero agregue un cliente.'); return; }
     const hoy = hoyHN();
+    const misBancos = ((neg && neg.mediosPago && neg.mediosPago.lista) || []).map((x) => x.nombre).filter(Boolean);
+    const bancos = [...new Set([...misBancos, ...BANCOS_COBRO])];
     modal(`<h3>Registrar cobro</h3><div class="az-form">
       <label class="az-field"><span>Cliente</span><select id="fCli">${activos.map((c) => `<option value="${esc(c.id)}"${c.id === clienteId ? ' selected' : ''}>${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}</select></label>
-      ${combos.length ? `<label class="az-field"><span>Combo <small>(opcional)</small></span><select id="fCombo"><option value="">— Servicio suelto —</option>${combos.map((c) => `<option value="${esc(c.id)}" data-precio="${esc(String(c.precio).replace(/[L,]/g, ''))}"${c.id === comboDef ? ' selected' : ''}>${esc(c.nombre)} · ${esc(c.precio)}</option>`).join('')}</select></label>` : ''}
-      <div class="az-form-2"><label class="az-field" id="fPlatBox"><span>Servicio</span><input id="fPlat" maxlength="60" placeholder="Netflix" list="fPlats"></label>
-        <label class="az-field"><span>Tipo</span><select id="fTipo"><option value="renovacion"${tipoDef === 'nueva' ? '' : ' selected'}>Renovación</option><option value="nueva"${tipoDef === 'nueva' ? ' selected' : ''}>Venta nueva</option></select></label></div>
-      ${datalistPlats()}
-      <label class="az-field"><span>Canal</span><select id="fCanal"><option value="">—</option>${Object.entries(CANAL_TXT).filter(([k]) => k !== 'sin dato').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-      <div class="az-form-2"><label class="az-field"><span>Precio al cliente</span><input id="fPre" inputmode="decimal" placeholder="150"></label>
-        <label class="az-field"><span>Vence</span><input id="fVen" type="date"></label></div>
-      <label class="az-check"><input type="checkbox" id="fCob" checked> Ya me pagó</label>
-      <label class="az-field" id="fFechaBox"><span>Fecha del cobro</span><input id="fFec" type="date" value="${hoy}" max="${hoy}"></label>
-      <label class="az-field"><span>Cuenta de Sublicuentas que usa <small>(opcional)</small></span><input id="fCta" maxlength="120"></label>
-      <p class="az-nota" style="margin:0">El costo de la cuenta lo pone Sublicuentas; con eso se calcula su ganancia.</p>
+      <label class="az-field"><span>Servicio</span><select id="fSv"></select></label>
+      <label class="az-field" id="fOtroBox" hidden><span>¿Qué servicio?</span><input id="fPlat" maxlength="60" placeholder="Netflix" list="fPlats"></label>${datalistPlats()}
+      <div class="az-form-2"><label class="az-field"><span>Lo que pagó</span><input id="fPre" inputmode="decimal" placeholder="L150"></label>
+        <label class="az-field"><span>Banco donde pagó</span><select id="fBanco"><option value="">— Elegir —</option>${bancos.map((x) => `<option>${esc(x)}</option>`).join('')}<option value="__pend">Todavía no me paga</option></select></label></div>
+      <div class="az-field"><span>¿Hasta cuándo le queda? <small id="fBase"></small></span>
+        <div class="az-seg az-plazos" role="group" style="margin:0">${PLAZOS.map(([k, n]) => `<button type="button" data-plazo="${k}" aria-pressed="${k === 'm1'}">${n}</button>`).join('')}</div></div>
+      <label class="az-field"><span>Vence</span><input id="fVen" type="date"></label>
+      <p class="az-nota" id="fResumen" style="margin:0"></p>
       <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="fOk" type="button">Guardar</button></div></div>`, (m, cerrar) => {
       const op = opId();
-      m.querySelector('#fCob').addEventListener('change', (e) => { m.querySelector('#fFechaBox').hidden = !e.target.checked; });
-      const cmb = m.querySelector('#fCombo');
-      const syncCombo = () => { const o = cmb && cmb.selectedOptions[0]; const es = !!(o && o.value); m.querySelector('#fPlatBox').hidden = es; if (es && !m.querySelector('#fPre').value) m.querySelector('#fPre').value = o.dataset.precio; };
-      if (cmb) { cmb.addEventListener('change', syncCombo); syncCombo(); }
-      m.querySelector('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
-        const pre = m.querySelector('#fPre').value.replace(/[L,\s]/gi, '');
-        if (!/^\d+(\.\d{1,2})?$/.test(pre)) throw new Error('Escriba el precio en lempiras, por ejemplo 150 o 150.50');
-        await api('registrar_cobro', { clienteId: m.querySelector('#fCli').value, comboId: (cmb && cmb.value) || undefined, canal: m.querySelector('#fCanal').value || undefined, plataforma: m.querySelector('#fPlat').value, tipo: m.querySelector('#fTipo').value, precio: pre, vence: m.querySelector('#fVen').value || null,
-          cobrado: m.querySelector('#fCob').checked, fechaCobro: m.querySelector('#fFec').value, cuentaRef: m.querySelector('#fCta').value, operationId: op });
-        toast('Cobro registrado.'); cerrar(); if (VISTAS[actual]) VISTAS[actual]();
+      const $m = (q) => m.querySelector(q);
+      let plazo = 'm1', base = hoy, tipo = 'renovacion';
+      const cli = () => activos.find((c) => c.id === $m('#fCli').value) || {};
+      const pintarServicios = () => {
+        const sv = cli().servicios || [];
+        $m('#fSv').innerHTML = sv.map((x, i) => `<option value="s${i}">${esc(x.plataforma)}${x.vence ? ` · vence ${fecha(x.vence)}` : ''}</option>`).join('') +
+          combos.map((c) => `<option value="c:${esc(c.id)}"${c.id === comboDef ? ' selected' : ''}>Combo ${esc(c.nombre)} · ${esc(c.precio)}</option>`).join('') +
+          '<option value="otro">Otro servicio (venta nueva)</option>';
+        if (!sv.length && !comboDef) $m('#fSv').value = 'otro';
+        elegirServicio();
+      };
+      const elegirServicio = () => {
+        const v = $m('#fSv').value, sv = cli().servicios || [];
+        $m('#fOtroBox').hidden = v !== 'otro';
+        if (v.startsWith('s')) {
+          const x = sv[Number(v.slice(1))] || {};
+          tipo = tipoDef === 'nueva' ? 'nueva' : 'renovacion';
+          base = x.vence && x.vence >= hoy ? x.vence : hoy; // si ya venció, cuenta desde hoy
+          $m('#fBase').textContent = x.vence ? (x.vence >= hoy ? `· desde que vence (${fecha(x.vence)})` : `· venció el ${fecha(x.vence)}, cuenta desde hoy`) : '· desde hoy';
+          if (x.precio) $m('#fPre').value = x.precio.replace(/\.00$/, '');
+        } else if (v.startsWith('c:')) {
+          const c = combos.find((y) => y.id === v.slice(2)) || {}; tipo = tipoDef === 'renovacion' ? 'renovacion' : 'nueva'; base = hoy; $m('#fBase').textContent = '· desde hoy';
+          $m('#fPre').value = String(c.precio || '').replace(/[L,]/g, '').replace(/\.00$/, '');
+        } else { tipo = 'nueva'; base = hoy; $m('#fBase').textContent = '· desde hoy'; }
+        ponerVence();
+      };
+      const ponerVence = () => { $m('#fVen').value = plazo === 'd31' ? sumarDiasF(base, 31) : sumarMeses(base, Number(plazo.slice(1))); resumen(); };
+      const resumen = () => { const bn = $m('#fBanco').value; $m('#fResumen').textContent = `${tipo === 'renovacion' ? 'Renovación' : 'Venta nueva'} · ${$m('#fVen').value ? 'vence ' + fecha($m('#fVen').value) : 'sin fecha'}${bn === '__pend' ? ' · queda como pago pendiente' : bn ? ' · pagó en ' + bn : ''}.`; };
+      m.querySelectorAll('[data-plazo]').forEach((bt) => bt.addEventListener('click', () => { plazo = bt.dataset.plazo; m.querySelectorAll('[data-plazo]').forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); ponerVence(); }));
+      $m('#fCli').addEventListener('change', pintarServicios);
+      $m('#fSv').addEventListener('change', elegirServicio);
+      $m('#fBanco').addEventListener('change', resumen);
+      $m('#fVen').addEventListener('change', () => { m.querySelectorAll('[data-plazo]').forEach((x) => x.setAttribute('aria-pressed', 'false')); resumen(); });
+      pintarServicios();
+      $m('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
+        const pre = $m('#fPre').value.replace(/[L,\s]/gi, '');
+        if (!/^\d+(\.\d{1,2})?$/.test(pre)) throw new Error('Escriba lo que pagó en lempiras, por ejemplo 150');
+        const bn = $m('#fBanco').value; if (!bn) throw new Error('Elija el banco donde le pagó (o «Todavía no me paga»).');
+        const v = $m('#fSv').value, sv = cli().servicios || [];
+        const plataforma = v.startsWith('s') ? (sv[Number(v.slice(1))] || {}).plataforma : v === 'otro' ? $m('#fPlat').value.trim() : '';
+        if (v === 'otro' && !plataforma) throw new Error('Escriba qué servicio es.');
+        await api('registrar_cobro', { clienteId: $m('#fCli').value, comboId: v.startsWith('c:') ? v.slice(2) : undefined, plataforma, tipo, precio: pre, vence: $m('#fVen').value || null,
+          cobrado: bn !== '__pend', banco: bn === '__pend' ? undefined : bn, fechaCobro: hoy, operationId: op });
+        cacheClientes = null; toast('Cobro registrado.'); cerrar(); if (VISTAS[actual]) VISTAS[actual]();
       }));
     });
   }
