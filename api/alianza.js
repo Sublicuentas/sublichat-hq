@@ -689,6 +689,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       clientes: { total: cli.length, activos: cli.filter((c) => (c.estado || 'activo') === 'activo').length, conServicioVigente: vigente.size },
       pendientesCobro: { cantidad: pend.length, monto: L(pend.reduce((a, x) => a + x.ingresoCentavos, 0)) },
       vencenPronto: venc.filter((v) => v.vence >= hoy && v.vence <= limite).sort((a, b2) => a.vence.localeCompare(b2.vence)),
+      vencen30: venc.filter((v) => v.vence >= hoy && v.vence <= sumarDias(hoy, 30)).sort((a, b2) => a.vence.localeCompare(b2.vence)), // R237 · vista de Sublicuentas: quiénes renuevan en el mes
       enRiesgo: venc.filter((v) => v.vence < hoy && v.vence >= sumarDias(hoy, -30)).sort((a, b2) => b2.vence.localeCompare(a.vence)),
       mejores: { porIngreso: top('_i'), porGanancia: top('_g'), porFrecuencia: top('compras'), masAntiguos: ranking.slice().sort((a, b2) => String(a.primera).localeCompare(String(b2.primera))).slice(0, 10).map(({ _i, _g, ...r }) => r) },
       porPlataforma: [...porPlat.values()].sort((a, b2) => b2.ingreso - a.ingreso).map((q) => ({ ...q, ingreso: L(q.ingreso), costo: L(q.costo), utilidad: L(q.utilidad), diana: L(q.diana), sublicuentas: L(q.sublicuentas) })),
