@@ -22,8 +22,8 @@ test('sumar meses respeta fin de mes y +31 días', () => {
 });
 test('servidor guarda el banco y lo devuelve; la ficha manda solo plataforma, vence y precio', () => {
   const a = R('api/alianza.js');
-  assert.match(a, /const banco = txt\(b\.banco, 60\) \|\| null;/);
-  assert.match(a, /tipo, vence, canal, banco, comboId:/);
+  assert.match(a, /const banco = pagos \? pagos\.map\(\(x\) => x\.banco\)\.join\(' \+ '\) : \(txt\(b\.banco, 60\) \|\| null\);/);
+  assert.match(a, /tipo, vence, canal, banco, pagos, comboId:/);
   assert.match(a, /banco: d\.banco \|\| '',/);
   assert.match(a, /const resumenServicios = \(d\) => [^\n]*plataforma: sv\.plataformaNombre \|\| sv\.plataforma \|\| '', vence: aYmdF\(sv\.fechaRenovacion\) \|\| null, precio:/);
   assert.doesNotMatch(a.match(/const resumenServicios[^\n]+/)[0], /correo|clave|pin/i);
