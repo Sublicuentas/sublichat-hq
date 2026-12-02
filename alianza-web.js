@@ -196,10 +196,8 @@
           ${pend.cobros.length ? `<table class="az-tabla"><thead><tr><th></th><th>Cliente</th><th>Servicio</th><th class="num">Precio</th><th></th></tr></thead><tbody>${pend.cobros.map((x) => `<tr><td><input type="checkbox" data-pend="${esc(x.id)}" aria-label="Elegir"></td><td><span class="az-cod">${esc(x.clienteCodigo)}</span> ${esc(x.clienteNombre)}</td><td>${esc(x.plataforma)} <span class="az-chip">${x.tipo === 'renovacion' ? 'Renovación' : 'Nueva'}</span>${x.origen === 'sublicuentas' ? ' <span class="az-chip az-chip-rojo">Registrada por Sublicuentas</span>' : ''}${x.cuentaRef ? `<div class="az-kpi-s">${esc(x.cuentaRef)}</div>` : ''}</td><td class="num">${esc(x.precio)}</td><td class="num"><button class="az-btn az-btn-chico" type="button" data-anular="${esc(x.id)}">Anular</button></td></tr>`).join('')}</tbody></table>
           <div class="az-barra" style="margin:12px 0 0"><label class="az-field" style="flex-direction:row;align-items:center;gap:8px"><span>Cobrados el</span><input type="date" id="azFechaLote" value="${hoyHN()}" max="${hoyHN()}"></label><button class="az-btn az-btn-main" id="azConfirmar" type="button" disabled>Confirmar elegidos</button></div>` : '<div class="az-vacio">No hay cobros pendientes.</div>'}
         </div>
-        <div class="az-grid az-g2" style="margin-top:12px">
-          <div class="az-card"><h2>Vencen en 7 días <small>${t.vencenPronto.length}</small></h2>${listaVence(t.vencenPronto, 'Nada vence esta semana.')}</div>
-          <div class="az-card"><h2>Vencidos sin renovar <small>últimos 30 días</small></h2>${listaVence(t.enRiesgo, 'Ningún cliente en riesgo.')}</div>
-        </div>`;
+        <div class="az-card" id="azVenc" style="margin-top:12px"></div>`;
+      pintarVencimientos($('azVenc'), t, (v) => formCobro(v.clienteId, 'renovacion', undefined, { plataforma: v.plataforma, vence: v.vence, precio: v.precio }));
       $('azNuevoCobro').addEventListener('click', () => formCobro());
       $('azVista').querySelectorAll('[data-anular]').forEach((b) => b.addEventListener('click', () => modal(`<h3>Anular cobro pendiente</h3><div class="az-form"><label class="az-field"><span>Motivo</span><input id="fMot" maxlength="200" placeholder="Ej.: el cliente desistió"></label><p class="az-nota" style="margin:0">No se borra: queda anulado y registrado en la bitácora.</p><div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-rojo" id="fOk" type="button">Anular</button></div></div>`, (m, cerrar) => {
         m.querySelector('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => { await api('anular_cobro', { cobroId: b.dataset.anular, motivo: m.querySelector('#fMot').value }); toast('Cobro anulado.'); cerrar(); VISTAS.renovaciones(); }));
@@ -549,7 +547,32 @@
   const sumarDiasF = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const sumarMeses = (ymd, n) => { const [y, m, d] = ymd.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + n, 1, 12)); const ult = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0, 12)).getUTCDate(); t.setUTCDate(Math.min(d, ult)); return t.toISOString().slice(0, 10); };
   const PLAZOS = [['d31', '+31 días'], ['m1', '1 mes'], ['m2', '2 meses'], ['m3', '3 meses'], ['m6', '6 meses'], ['m12', '12 meses']];
-  async function formCobro(clienteId, tipoDef, comboDef) {
+  // R239 · Vencimientos con filtros (estado, nombre, servicio, fechas) y colores, como en Sublicuentas
+  const ESTADOS_V = [['urg', 'Urgentes'], ['vencido', 'Vencidos'], ['hoy', 'Vence hoy'], ['manana', 'Mañana'], ['semana', 'Próximos 7 días'], ['mes', 'Próximos 30 días'], ['todos', 'Todos']];
+  const estadoV = (dias) => dias < 0 ? ['vencido', `Venció hace ${-dias} d`] : dias === 0 ? ['hoy', 'Vence hoy'] : dias === 1 ? ['manana', 'Mañana'] : dias <= 7 ? ['semana', `En ${dias} días`] : dias <= 30 ? ['mes', `En ${dias} días`] : ['ok', `En ${dias} días`];
+  function pintarVencimientos(host, t, renovar) {
+    const hoy = t.hoy, dif = (ymd) => Math.round((new Date(ymd + 'T12:00:00Z') - new Date(hoy + 'T12:00:00Z')) / 864e5);
+    const todos = (t.vencimientos || [...(t.enRiesgo || []), ...(t.vencenPronto || [])]).map((v) => { const d = dif(v.vence); const [k, txt] = estadoV(d); return { ...v, dias: d, est: k, estTxt: txt }; });
+    const f = { est: 'urg', q: '', sv: '', desde: '', hasta: '' };
+    const pasa = (v, est) => est === 'todos' || (est === 'urg' ? v.dias <= 7 : est === 'semana' ? v.dias >= 0 && v.dias <= 7 : est === 'mes' ? v.dias >= 0 && v.dias <= 30 : v.est === est);
+    const servicios = [...new Set(todos.map((v) => v.plataforma))].sort();
+    host.innerHTML = `<h2>Vencimientos <small>${todos.length} servicios</small></h2>
+      <div class="vz-chips" role="group">${ESTADOS_V.map(([k, n]) => `<button type="button" class="vz-chip vz-${k}" data-vz="${k}" aria-pressed="${k === f.est}">${n} <b>${todos.filter((v) => pasa(v, k)).length}</b></button>`).join('')}</div>
+      <div class="vz-filtros"><input type="search" data-vf="q" placeholder="Buscar nombre, código o servicio"><select data-vf="sv"><option value="">Todos los servicios</option>${servicios.map((x) => `<option>${esc(x)}</option>`).join('')}</select>
+        <label>Desde <input type="date" data-vf="desde"></label><label>Hasta <input type="date" data-vf="hasta"></label></div>
+      <div class="vz-lista"></div>`;
+    const lista = host.querySelector('.vz-lista');
+    const pintar = () => {
+      const q = f.q.toLowerCase();
+      const xs = todos.filter((v) => pasa(v, f.est) && (!q || `${v.codigo} ${v.nombre} ${v.plataforma}`.toLowerCase().includes(q)) && (!f.sv || v.plataforma === f.sv) && (!f.desde || v.vence >= f.desde) && (!f.hasta || v.vence <= f.hasta));
+      lista.innerHTML = xs.length ? `<table class="az-tabla vz-t"><thead><tr><th>Cliente</th><th>Servicio</th><th>Vence</th><th>Estado</th><th class="num">Precio</th>${renovar ? '<th></th>' : ''}</tr></thead><tbody>${xs.map((v, i) => `<tr class="vz-f vz-${v.est}"><td><span class="az-cod">${esc(v.codigo)}</span> ${esc(v.nombre)}</td><td>${esc(v.plataforma)}</td><td>${fecha(v.vence)}</td><td><span class="vz-pill vz-${v.est}">${v.estTxt}</span></td><td class="num">${v.precio && v.precio !== 'L0.00' ? esc(v.precio) : '—'}</td>${renovar ? `<td><button class="az-btn az-btn-chico" type="button" data-vren="${i}">Renovar</button></td>` : ''}</tr>`).join('')}</tbody></table>` : '<div class="az-vacio">No hay vencimientos con ese filtro.</div>';
+      lista.querySelectorAll('[data-vren]').forEach((b) => b.addEventListener('click', () => renovar(xs[Number(b.dataset.vren)])));
+    };
+    host.querySelectorAll('[data-vz]').forEach((b) => b.addEventListener('click', () => { f.est = b.dataset.vz; host.querySelectorAll('[data-vz]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); pintar(); }));
+    host.querySelectorAll('[data-vf]').forEach((el) => el.addEventListener('input', () => { f[el.dataset.vf] = el.value; pintar(); }));
+    pintar();
+  }
+  async function formCobro(clienteId, tipoDef, comboDef, plataformaDef) {
     if (!cacheClientes) cacheClientes = (await api('listar_clientes')).clientes;
     const [combos, neg] = await Promise.all([api('listar_combos').then((r) => r.combos).catch(() => []), api('mi_negocio').catch(() => null)]);
     const activos = cacheClientes.filter((c) => c.estado === 'activo');
@@ -563,6 +586,9 @@
       <label class="az-field" id="fOtroBox" hidden><span>¿Qué servicio?</span><input id="fPlat" maxlength="60" placeholder="Netflix" list="fPlats"></label>${datalistPlats()}
       <div class="az-form-2"><label class="az-field"><span>Lo que pagó</span><input id="fPre" inputmode="decimal" placeholder="L150"></label>
         <label class="az-field"><span>Banco donde pagó</span><select id="fBanco"><option value="">— Elegir —</option>${bancos.map((x) => `<option>${esc(x)}</option>`).join('')}<option value="__pend">Todavía no me paga</option></select></label></div>
+      <label class="az-check"><input type="checkbox" id="fDos"> Pagó en dos bancos</label>
+      <div id="fDosBox" hidden><div class="az-form-2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label class="az-field"><span>1.er banco</span><select id="fB1"><option value="">— Elegir —</option>${bancos.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label><label class="az-field"><span>Monto</span><input id="fM1" inputmode="decimal" placeholder="L100"></label></div>
+        <div class="az-form-2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label class="az-field"><span>2.º banco</span><select id="fB2"><option value="">— Elegir —</option>${bancos.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label><label class="az-field"><span>Monto</span><input id="fM2" inputmode="decimal" placeholder="L50"></label></div></div>
       <div class="az-field"><span>¿Hasta cuándo le queda? <small id="fBase"></small></span>
         <div class="az-seg az-plazos" role="group" style="margin:0">${PLAZOS.map(([k, n]) => `<button type="button" data-plazo="${k}" aria-pressed="${k === 'm1'}">${n}</button>`).join('')}</div></div>
       <label class="az-field"><span>Vence</span><input id="fVen" type="date"></label>
@@ -572,16 +598,22 @@
       const $m = (q) => m.querySelector(q);
       let plazo = 'm1', base = hoy, tipo = 'renovacion';
       const cli = () => activos.find((c) => c.id === $m('#fCli').value) || {};
+      let svActual = [];
+      const servicios = () => svActual;
       const pintarServicios = () => {
-        const sv = cli().servicios || [];
+        svActual = (cli().servicios || []).slice();
+        // R239 · «Renovar» desde Vencimientos: si ese servicio no está en la ficha, se agrega a la lista con su fecha
+        if (plataformaDef && plataformaDef.plataforma && cli().id === clienteId && !svActual.some((x) => x.plataforma === plataformaDef.plataforma)) svActual.push({ plataforma: plataformaDef.plataforma, vence: plataformaDef.vence || null, precio: String(plataformaDef.precio || '').replace(/[L,]/g, '') });
+        const sv = svActual;
         $m('#fSv').innerHTML = sv.map((x, i) => `<option value="s${i}">${esc(x.plataforma)}${x.vence ? ` · vence ${fecha(x.vence)}` : ''}</option>`).join('') +
           combos.map((c) => `<option value="c:${esc(c.id)}"${c.id === comboDef ? ' selected' : ''}>Combo ${esc(c.nombre)} · ${esc(c.precio)}</option>`).join('') +
           '<option value="otro">Otro servicio (venta nueva)</option>';
         if (!sv.length && !comboDef) $m('#fSv').value = 'otro';
+        if (plataformaDef && cli().id === clienteId) { const i = sv.findIndex((x) => x.plataforma === (plataformaDef.plataforma || plataformaDef)); if (i >= 0) $m('#fSv').value = 's' + i; }
         elegirServicio();
       };
       const elegirServicio = () => {
-        const v = $m('#fSv').value, sv = cli().servicios || [];
+        const v = $m('#fSv').value, sv = servicios();
         $m('#fOtroBox').hidden = v !== 'otro';
         if (v.startsWith('s')) {
           const x = sv[Number(v.slice(1))] || {};
@@ -596,22 +628,33 @@
         ponerVence();
       };
       const ponerVence = () => { $m('#fVen').value = plazo === 'd31' ? sumarDiasF(base, 31) : sumarMeses(base, Number(plazo.slice(1))); resumen(); };
-      const resumen = () => { const bn = $m('#fBanco').value; $m('#fResumen').textContent = `${tipo === 'renovacion' ? 'Renovación' : 'Venta nueva'} · ${$m('#fVen').value ? 'vence ' + fecha($m('#fVen').value) : 'sin fecha'}${bn === '__pend' ? ' · queda como pago pendiente' : bn ? ' · pagó en ' + bn : ''}.`; };
+      const resumen = () => { const bn = $m('#fDos') && $m('#fDos').checked ? [$m('#fB1').value, $m('#fB2').value].filter(Boolean).join(' y ') : $m('#fBanco').value; $m('#fResumen').textContent = `${tipo === 'renovacion' ? 'Renovación' : 'Venta nueva'} · ${$m('#fVen').value ? 'vence ' + fecha($m('#fVen').value) : 'sin fecha'}${bn === '__pend' ? ' · queda como pago pendiente' : bn ? ' · pagó en ' + bn : ''}.`; };
       m.querySelectorAll('[data-plazo]').forEach((bt) => bt.addEventListener('click', () => { plazo = bt.dataset.plazo; m.querySelectorAll('[data-plazo]').forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); ponerVence(); }));
       $m('#fCli').addEventListener('change', pintarServicios);
       $m('#fSv').addEventListener('change', elegirServicio);
       $m('#fBanco').addEventListener('change', resumen);
+      $m('#fDos').addEventListener('change', (e) => { const dos = e.target.checked; $m('#fDosBox').hidden = !dos; $m('#fBanco').closest('.az-field').hidden = dos; if (dos && !$m('#fM1').value) $m('#fM1').value = $m('#fPre').value; resumen(); });
+      const restar = () => { const t = Number($m('#fPre').value.replace(/[L,\s]/gi, '')) || 0, a1 = Number($m('#fM1').value.replace(/[L,\s]/gi, '')) || 0; if (t > a1) $m('#fM2').value = String(Math.round((t - a1) * 100) / 100); };
+      $m('#fM1').addEventListener('input', restar);
       $m('#fVen').addEventListener('change', () => { m.querySelectorAll('[data-plazo]').forEach((x) => x.setAttribute('aria-pressed', 'false')); resumen(); });
       pintarServicios();
       $m('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
         const pre = $m('#fPre').value.replace(/[L,\s]/gi, '');
         if (!/^\d+(\.\d{1,2})?$/.test(pre)) throw new Error('Escriba lo que pagó en lempiras, por ejemplo 150');
-        const bn = $m('#fBanco').value; if (!bn) throw new Error('Elija el banco donde le pagó (o «Todavía no me paga»).');
-        const v = $m('#fSv').value, sv = cli().servicios || [];
+        const dos = $m('#fDos').checked;
+        const num = (q) => $m(q).value.replace(/[L,\s]/gi, '');
+        let pagos;
+        if (dos) {
+          pagos = [[num('#fM1'), $m('#fB1').value], [num('#fM2'), $m('#fB2').value]].map(([monto, banco]) => ({ monto, banco }));
+          if (pagos.some((x) => !x.banco || !/^\d+(\.\d{1,2})?$/.test(x.monto))) throw new Error('Ponga el banco y el monto de cada pago.');
+          if (Math.round(pagos.reduce((a, x) => a + Number(x.monto) * 100, 0)) !== Math.round(Number(pre) * 100)) throw new Error('Los dos montos tienen que sumar lo que pagó.');
+        }
+        const bn = dos ? pagos.map((x) => x.banco).join(' + ') : $m('#fBanco').value; if (!bn) throw new Error('Elija el banco donde le pagó (o «Todavía no me paga»).');
+        const v = $m('#fSv').value, sv = servicios();
         const plataforma = v.startsWith('s') ? (sv[Number(v.slice(1))] || {}).plataforma : v === 'otro' ? $m('#fPlat').value.trim() : '';
         if (v === 'otro' && !plataforma) throw new Error('Escriba qué servicio es.');
         await api('registrar_cobro', { clienteId: $m('#fCli').value, comboId: v.startsWith('c:') ? v.slice(2) : undefined, plataforma, tipo, precio: pre, vence: $m('#fVen').value || null,
-          cobrado: bn !== '__pend', banco: bn === '__pend' ? undefined : bn, fechaCobro: hoy, operationId: op });
+          cobrado: bn !== '__pend', banco: bn === '__pend' || dos ? undefined : bn, pagos: dos ? pagos : undefined, fechaCobro: hoy, operationId: op });
         cacheClientes = null; toast('Cobro registrado.'); cerrar(); if (VISTAS[actual]) VISTAS[actual]();
       }));
     });
