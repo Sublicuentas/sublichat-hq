@@ -27,3 +27,8 @@ test('Finanzas › Alianzas › Renovaciones: mismos filtros y colores, totales 
   assert.match(s, /\}, 60000\);/);
   assert.match(s, /host\.addEventListener\('input', enFiltroVz\)/);
 });
+test('R240 · Publinexthn: Renovaciones sin botón «Registrar cobro» (se usa «Renovar» en cada vencimiento)', () => {
+  const s = R('alianza-web.js');
+  assert.doesNotMatch(s, /id="azNuevoCobro"/);
+  assert.match(s, /data-vren=/);
+});
