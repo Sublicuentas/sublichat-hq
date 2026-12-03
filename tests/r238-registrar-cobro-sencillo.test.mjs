@@ -26,7 +26,7 @@ test('servidor guarda el banco y lo devuelve; la ficha manda solo plataforma, ve
   assert.match(a, /tipo, vence, canal, banco, pagos, comboId:/);
   assert.match(a, /banco: d\.banco \|\| '',/);
   assert.match(a, /const resumenServicios = \(d\) => [^\n]*plataforma: sv\.plataformaNombre \|\| sv\.plataforma \|\| '', vence: aYmdF\(sv\.fechaRenovacion\) \|\| null, precio:/);
-  assert.doesNotMatch(a.match(/const resumenServicios[^\n]+/)[0], /correo|clave|pin/i);
+  assert.doesNotMatch(a.match(/const resumenServicios[^\n]+/)[0], /clave|pin/i); // R247 · el correo sí (para buscar), la clave y el PIN nunca
 });
 test('Sublicuentas ve lo que lleva cobrado Diana por banco (quincena y mes)', () => {
   const s = R('alianzas-web.js');

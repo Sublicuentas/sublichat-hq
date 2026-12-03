@@ -114,3 +114,15 @@ test("pantalla de Sublicuentas tiene Editar / Reemplazar con PIN opcional", asyn
   const w = fs.readFileSync(new URL("../alianzas-web.js", import.meta.url), "utf8");
   assert.match(w, /Editar \/ Reemplazar/); assert.match(w, /reemplazar_cuenta/); assert.match(w, /PIN del perfil/);
 });
+
+test("R247 · buscar por correo: Diana ve el correo (nunca la clave) en su lista y el buscador lo usa", async () => {
+  const r = await diana({ accion: "listar_clientes" });
+  const k = r.clientes.find((c) => c.id === cli);
+  assert.ok(k.servicios.some((s) => s.correo === "vip2@ejemplo.test"));
+  assert.doesNotMatch(JSON.stringify(r), /ClaveVip2|Otra123|ClaveNueva9/);
+  const fs = await import("node:fs");
+  const w = fs.readFileSync(new URL("../alianza-web.js", import.meta.url), "utf8");
+  assert.match(w, /Buscar por nombre, código, correo o teléfono/); assert.match(w, /s\.correo \+ ' ' \+ s\.plataforma/);
+  const a = fs.readFileSync(new URL("../alianzas-web.js", import.meta.url), "utf8");
+  assert.match(a, /Buscar cliente, código, servicio o correo/);
+});
