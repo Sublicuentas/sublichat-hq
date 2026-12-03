@@ -712,7 +712,10 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const allianceId = alianzaDe(); if (!ALZ.MARCAS[allianceId]) return no(400, 'Falta alianza.');
     const sn = await db.collection(C.ALZ).doc(allianceId).get(); const d = (sn.exists && sn.data()) || {};
     const costos = Object.values(d.costos || {}).map((c) => ({ plataforma: c.plataforma, costo: L(c.costoCentavos) })).sort((a, b2) => String(a.plataforma).localeCompare(String(b2.plataforma)));
-    return ok({ marca: ALZ.MARCAS[allianceId].nombre, perfil: { lema: 'Tu pantalla, tu mundo', contacto: ALZ.MARCAS[allianceId].telefono || '', horario: '', correo: '', ...(d.perfil || {}) }, costos, mediosPago: d.mediosPago || { lista: [], autorizado: false } });
+    // R242 · también el costo por cuenta (p. ej. cada Netflix VIP) y los costos fijos vigentes; la cuenta va enmascarada
+    const costosCuenta = Object.values(d.costosCuenta || {}).map((c) => ({ plataforma: c.plataforma, cuenta: c.cuenta || '', costo: L(c.costoCentavos), centavos: c.costoCentavos })).sort((a, b2) => String(a.plataforma).localeCompare(String(b2.plataforma)) || String(a.cuenta).localeCompare(String(b2.cuenta)));
+    const fijos = (d.fijos || []).filter((f) => !f.hasta).map((f) => ({ plataforma: f.plataforma, cuentaRef: f.cuentaRef || '', costo: L(f.costoCentavos), desde: f.desde }));
+    return ok({ costosCuenta, fijos, marca: ALZ.MARCAS[allianceId].nombre, perfil: { lema: 'Tu pantalla, tu mundo', contacto: ALZ.MARCAS[allianceId].telefono || '', horario: '', correo: '', ...(d.perfil || {}) }, costos, mediosPago: d.mediosPago || { lista: [], autorizado: false } });
   }
 
   // R232 · Logo y personaje propios de la alianza: Diana (o Sublicuentas por ella) los cambia en «Mi negocio».
@@ -761,24 +764,27 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
 
   // ================================================================ R216 · ETAPA D completa — pedidos/entregas, combos, analítica, reportes
   const ESTADOS_PEDIDO = ['SOLICITADO', 'EN_PROCESO', 'ENTREGADO', 'INCIDENCIA', 'RESUELTO', 'RECHAZADO'];
-  const vistaPedido = (id, d) => ({ id, codigo: d.codigo, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo, clienteNombre: d.clienteNombre, plataforma: d.plataforma, tipo: d.tipo, nota: d.nota || '',
+  const vistaPedido = (id, d) => ({ id, codigo: d.codigo, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo, clienteNombre: d.clienteNombre, plataforma: d.plataforma, tipo: d.tipo, dispositivo: d.dispositivo || '', nota: d.nota || '',
     estado: d.estado, cuentaRef: d.cuentaRef || '', respuesta: d.respuesta || '', incidencia: d.incidencia || '', creadoAt: d.creadoAt, actualizadoAt: d.actualizadoAt || d.creadoAt, historial: d.historial || [] });
 
+  const DISPOSITIVOS = ['TV', 'Celular', 'PC', 'Tablet'];
   if (accion === 'crear_pedido') { // Diana pide a Sublicuentas una cuenta/perfil para su cliente
     const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
     const operationId = idSeguro(b.operationId); if (!operationId || operationId.length < 8) return no(400, 'Falta operationId.');
     const cli = await leerPropio(db, C.CLI, b.clienteId, actor); if (!cli) return no(404, 'Cliente no existe.');
     const plataforma = txt(b.plataforma, 60); if (!claveP(plataforma)) return no(400, 'Escriba el servicio.');
+    if (b.dispositivo != null && !DISPOSITIVOS.includes(b.dispositivo)) return no(400, 'Elija dónde tendrá la cuenta: TV, Celular, PC o Tablet.');
     const opRef = db.collection(C.OPS).doc(`${actor.allianceId}_${operationId}`), alzRef = db.collection(C.ALZ).doc(actor.allianceId);
     const r = await db.runTransaction(async (tx) => {
       const op = await tx.get(opRef); if (op.exists) return { duplicado: true, ...(op.data() || {}) };
       const alz = await tx.get(alzRef); const n = Number(((alz.exists && alz.data()) || {}).contadorPedidos || 0) + 1;
       const ref = db.collection(C.PED).doc(); const codigo = `PED-${String(n).padStart(4, '0')}`;
       const datos = { allianceId: actor.allianceId, codigo, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo: b.tipo === 'renovacion' ? 'renovacion' : 'nueva',
+        dispositivo: DISPOSITIVOS.includes(b.dispositivo) ? b.dispositivo : '', // R242 · dónde tendrá instalada la cuenta
         nota: txt(b.nota, 300), estado: 'SOLICITADO', creadoAt: ahora, creadoPor: actor.usuario, historial: [{ estado: 'SOLICITADO', at: ahora, por: actor.usuario }] };
       tx.set(ref, datos); tx.set(alzRef, { contadorPedidos: n }, { merge: true }); tx.set(opRef, { pedidoId: ref.id, codigo, accion: 'crear_pedido', at: ahora });
       auditar(tx, db, actor, { accion: 'crear_pedido', objetivo: `${C.PED}/${ref.id}`, despues: datos, operationId }, ahora);
-      avisar(tx, db, { para: 'sublicuentas', allianceId: actor.allianceId, tipo: 'pedido_nuevo', ref: ref.id, texto: `🛒 Pedido ${codigo} de Publinexthn\n${datos.clienteCodigo} ${datos.clienteNombre}\n${plataforma} · ${datos.tipo === 'renovacion' ? 'renovación' : 'nueva'}${datos.nota ? '\nNota: ' + datos.nota : ''}` }, ahora);
+      avisar(tx, db, { para: 'sublicuentas', allianceId: actor.allianceId, tipo: 'pedido_nuevo', ref: ref.id, texto: `🛒 Pedido ${codigo} de Publinexthn\n${datos.clienteCodigo} ${datos.clienteNombre}\n${plataforma}${datos.dispositivo ? ' · ' + datos.dispositivo : ''} · ${datos.tipo === 'renovacion' ? 'renovación' : 'nueva'}${datos.nota ? '\nNota: ' + datos.nota : ''}` }, ahora);
       return { duplicado: false, pedidoId: ref.id, codigo };
     });
     return ok(r);
