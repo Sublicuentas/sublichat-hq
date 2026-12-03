@@ -61,6 +61,45 @@
     }).catch(function (e) { sel.innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
   }
 
+  // R246 · Reemplazar cuenta: tabla con buscador y formulario en la misma fila
+  var rzF = { q: '', abierta: '', modo: 'manual', cuentas: null };
+  function rzClave(x) { return x.clienteId + ':' + x.idx; }
+  function rzTabla() {
+    var q = rzF.q.trim().toLowerCase();
+    var xs = datos.ent.filter(function (x) { return !q || [x.codigo, x.nombre, x.plataforma, x.correo, x.perfil].join(' ').toLowerCase().indexOf(q) >= 0; });
+    if (!xs.length) return '<p class="fz-sub">Nada coincide con la búsqueda.</p>';
+    return '<table class="pw-t rz-t"><thead><tr><th>Cliente</th><th>Servicio</th><th>Cuenta</th><th>Perfil</th><th>Vence</th><th></th></tr></thead><tbody>' + xs.slice(0, 200).map(function (x) {
+      var k = rzClave(x), abierta = rzF.abierta === k;
+      return '<tr' + (abierta ? ' class="rz-on"' : '') + '><td><b>' + esc(x.codigo) + '</b> ' + esc(x.nombre) + '</td><td>' + esc(x.plataforma) + '<small> · ' + esc(x.origen) + '</small></td><td>' + esc(x.correo || '—') + (x.reemplazadaAt ? '<br><span class="rz-chip">✏️ Cambiada ' + fecha(x.reemplazadaAt) + '</span>' : '') + '</td><td>' + esc(x.perfil || '—') + '</td><td>' + fecha(x.vence) + '</td><td class="n"><button type="button" class="fz-btn ' + (abierta ? '' : 'sec ') + 'sm" data-rz-abrir="' + esc(k) + '">' + (abierta ? 'Cerrar' : 'Editar / Reemplazar') + '</button></td></tr>' +
+        (abierta ? '<tr class="rz-form-fila"><td colspan="6">' + rzForm(x) + '</td></tr>' : '');
+    }).join('') + '</tbody></table>' + (xs.length > 200 ? '<p class="fz-sub">Mostrando 200 de ' + xs.length + '. Use el buscador.</p>' : '');
+  }
+  function rzForm(x) {
+    var inv = rzF.modo === 'inventario';
+    return '<div class="rz-form"><div class="rz-antes">Cuenta actual: <b>' + esc(x.correo || '—') + '</b>' + (x.perfil ? ' · perfil ' + esc(x.perfil) : '') + ' · vence ' + fecha(x.vence) + ' <small>(la fecha no cambia)</small></div>' +
+      '<div class="vz-chips" style="margin:8px 0">' + [['manual', '✏️ Editar correo, clave o PIN'], ['inventario', '🔁 Otra cuenta del Inventario']].map(function (m) { return '<button type="button" class="vz-chip" data-rz-modo="' + m[0] + '" aria-pressed="' + (rzF.modo === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="fz-form al-venta">' +
+      (inv ? (x.platKey ? '<label class="w2">Cuenta nueva de ' + esc(x.plataforma) + '<select data-rz="inv" disabled><option>Buscando cuentas libres…</option></select></label>' : '<p class="fz-sub w2">Este servicio no está en el Inventario: use «Escribirla a mano».</p>')
+        : '<label>Correo<input data-rz="correo" maxlength="120" autocomplete="off" value="' + esc(x.correo || '') + '"></label><label>Clave nueva<input data-rz="clave" maxlength="120" autocomplete="off" placeholder="Vacío = la misma si el correo no cambia"></label>') +
+      '<label>Perfil <small>(opcional)</small><input data-rz="perfil" maxlength="60" value="' + esc(x.perfil || '') + '"></label>' +
+      '<label>PIN del perfil <small>(opcional' + (/vip/i.test(x.plataforma + ' ' + x.platKey) ? ', VIP' : '') + ')</small><input data-rz="pin" inputmode="numeric" maxlength="8" placeholder="' + (inv ? '1234' : 'Vacío = el mismo') + '"></label>' +
+      '<label>Costo nuevo de la cuenta <small>(opcional, L)</small><input data-rz="costo" inputmode="decimal" placeholder="Igual que la anterior"></label>' +
+      '<label>Motivo <small>(opcional)</small><input data-rz="motivo" maxlength="200" placeholder="Ej.: la cuenta se cayó"></label>' +
+      '<div class="w2"><button type="button" class="fz-btn" data-rz-ok="' + esc(rzClave(x)) + '">Guardar</button></div></div></div>';
+  }
+  function rzCargarInv() {
+    var x = rzActual(); var sel = host.querySelector('[data-rz="inv"]'); if (!x || !sel || !x.platKey) return;
+    var k = rzF.abierta;
+    api('inventario_libre', { plataforma: x.platKey }).then(function (r) {
+      if (rzF.abierta !== k) return; sel = host.querySelector('[data-rz="inv"]'); if (!sel) return;
+      var cs = r.cuentas.filter(function (c) { return c.correo.toLowerCase() !== String(x.correo || '').toLowerCase(); });
+      sel.innerHTML = cs.length ? '<option value="">— Elegir cuenta (' + cs.length + ' con espacio) —</option>' + cs.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.correo) + ' · ' + c.libres + ' libre' + (c.libres === 1 ? '' : 's') + ' de ' + c.capacidad + (c.proveedor ? ' · ' + esc(c.proveedor) : '') + '</option>'; }).join('') : '<option value="">No hay cuentas libres de ' + esc(r.nombre) + ': escríbala a mano</option>';
+      sel.disabled = !cs.length;
+    }).catch(function (e) { sel.innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
+  }
+  function rzActual() { return (datos && datos.ent || []).filter(function (x) { return rzClave(x) === rzF.abierta; })[0] || null; }
+  function rzRepintar() { var t = host.querySelector('[data-en-tabla]'); if (t) t.innerHTML = rzTabla(); if (rzF.modo === 'inventario') rzCargarInv(); }
+
   // R239 · Vencimientos con filtros y colores (estado, nombre, servicio, fechas); el filtro se conserva al actualizar
   var VZ_EST = [['urg', 'Urgentes'], ['vencido', 'Vencidos'], ['hoy', 'Vence hoy'], ['manana', 'Mañana'], ['semana', 'Próximos 7 días'], ['mes', 'Próximos 30 días'], ['todos', 'Todos']];
   var vzF = { est: 'urg', q: '', sv: '', desde: '', hasta: '' };
@@ -78,7 +117,8 @@
     return xs.length ? '<div class="vz-scroll"><table class="pw-t vz-t"><thead><tr><th>Cliente</th><th>Servicio</th><th>Vence</th><th>Estado</th><th class="n">Último precio</th></tr></thead><tbody>' + xs.map(function (v) {
       return '<tr class="vz-f vz-' + v.est + '"><td><b>' + esc(v.codigo) + '</b> ' + esc(v.nombre) + '</td><td>' + esc(v.plataforma) + '</td><td>' + fecha(v.vence) + '</td><td><span class="vz-pill vz-' + v.est + '">' + v.estTxt + '</span></td><td class="n">' + (v.precio && v.precio !== 'L0.00' ? esc(v.precio) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div><p class="fz-sub">' + xs.length + ' de ' + VZ.length + '</p>' : '<p class="fz-sub">No hay vencimientos con ese filtro.</p>';
   }
-  var VZ_CSS = '.vz-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.vz-chip{border:1px solid #e3e8ef;background:#fff;border-radius:999px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer;color:#13243a}.vz-chip b{display:inline-block;min-width:20px;margin-left:4px;padding:1px 6px;border-radius:999px;background:#f1f3f6;font-size:12px}' +
+  var VZ_CSS = '.rz-q{width:100%;max-width:420px;border:1px solid #e3e8ef;border-radius:10px;padding:9px 12px;margin:4px 0 10px;font:inherit}.rz-chip{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:#eef4ff;color:#1d4ed8;font-size:11px;font-weight:700}.rz-t tr.rz-on td{background:#f8fafc}.rz-form-fila td{background:#f8fafc;border-top:0}.rz-form{padding:4px 2px 8px}.rz-antes{font-size:13px;color:#475569}.rz-form .fz-form{margin-top:4px}' +
+    '.vz-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.vz-chip{border:1px solid #e3e8ef;background:#fff;border-radius:999px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer;color:#13243a}.vz-chip b{display:inline-block;min-width:20px;margin-left:4px;padding:1px 6px;border-radius:999px;background:#f1f3f6;font-size:12px}' +
     '.vz-chip[aria-pressed="true"]{color:#fff;border-color:transparent;background:#13243a}.vz-chip[aria-pressed="true"] b{background:rgba(255,255,255,.22);color:#fff}.vz-chip.vz-vencido[aria-pressed="true"]{background:#d71920}.vz-chip.vz-hoy[aria-pressed="true"]{background:#e8590c}.vz-chip.vz-manana[aria-pressed="true"]{background:#c77700}.vz-chip.vz-semana[aria-pressed="true"]{background:#9a7400}.vz-chip.vz-mes[aria-pressed="true"]{background:#1f6fd1}' +
     '.vz-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.vz-filtros input,.vz-filtros select{border:1px solid #e3e8ef;border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;background:#fff}.vz-filtros input[type=search]{flex:1 1 240px;min-width:0}.vz-filtros label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#5b6675}' +
     '.vz-scroll{max-height:560px;overflow:auto}.vz-t tr.vz-f td:first-child{border-left:4px solid transparent}.vz-t tr.vz-vencido td:first-child{border-left-color:#d71920}.vz-t tr.vz-hoy td:first-child{border-left-color:#e8590c}.vz-t tr.vz-manana td:first-child{border-left-color:#e0a526}.vz-t tr.vz-semana td:first-child{border-left-color:#f0c419}.vz-t tr.vz-mes td:first-child{border-left-color:#1f6fd1}.vz-t tr.vz-ok td:first-child{border-left-color:#1a7f3c}' +
@@ -175,8 +215,8 @@
         '<div class="w2"><span class="fz-sub" style="display:block;margin-bottom:6px">¿Hasta cuándo es la cuenta? (desde hoy)</span><div class="vz-chips" style="margin:0">' + [['d31', '+31 días'], ['m1', '1 mes'], ['m2', '2 meses'], ['m3', '3 meses'], ['m6', '6 meses'], ['m12', '12 meses']].map(function (x) { return '<button type="button" class="vz-chip" data-en-plazo="' + x[0] + '" aria-pressed="' + (x[0] === 'm1') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
         '<label>Vence<input data-en="ven" type="date" value="' + enSumar(hoyE, 'm1') + '"></label>' +
         '<div class="w2"><button type="button" class="fz-btn" data-al-entregar-cuenta>Entregar a Diana</button></div></div></div>' +
-        '<div class="fz-card"><h3>Cuentas entregadas a Diana <small>' + datos.ent.length + '</small></h3>' + (datos.ent.length ? '<div class="vz-scroll"><table class="pw-t"><thead><tr><th>Entregada</th><th>Cliente</th><th>Servicio</th><th>Cuenta</th><th>Perfil</th><th>Vence</th></tr></thead><tbody>' + datos.ent.map(function (x) {
-          return '<tr><td>' + fecha(x.entregadoAt) + '</td><td><b>' + esc(x.codigo) + '</b> ' + esc(x.nombre) + '</td><td>' + esc(x.plataforma) + '</td><td>' + esc(x.correo) + '</td><td>' + esc(x.perfil || '—') + '</td><td>' + fecha(x.vence) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="fz-sub">Todavía no le ha entregado cuentas desde aquí.</p>') + '</div>';
+        '<div class="fz-card"><h3>🔁 Cuentas de los clientes de Diana <small>' + datos.ent.length + '</small></h3><p class="fz-sub">Toque <b>Editar / Reemplazar</b> para cambiar el correo, la clave o el PIN (opcional, en VIP), o para ponerle otra cuenta del Inventario. La fecha de vencimiento, la venta y el enlace del cliente no cambian. Si la cuenta nueva cuesta distinto, escriba el costo nuevo.</p>' +
+        (datos.ent.length ? '<input type="search" class="rz-q" data-en-q placeholder="Buscar cliente, código, servicio o correo" value="' + esc(rzF.q) + '"><div class="vz-scroll" data-en-tabla>' + rzTabla() + '</div>' : '<p class="fz-sub">Todavía no hay cuentas en las fichas de Diana.</p>') + '</div>';
     }
     if (sub === 'renovaciones') { // R237/R239 · quiénes renuevan de Publinexthn, con filtros y colores; lo cobrado por banco
       var tq = datos.t.periodos.quincena, tm = datos.t.periodos.mes, VZ = vzLista();
@@ -205,7 +245,7 @@
           '<label>Desde <input type="date" data-al-vf="desde" value="' + esc(vzF.desde) + '"></label><label>Hasta <input type="date" data-al-vf="hasta" value="' + esc(vzF.hasta) + '"></label></div>' +
           '<div data-al-vzlista>' + vzTabla(VZ) + '</div></div>' +
         '<div class="fz-card"><h3>Cobros de Diana <small>' + todos.length + '</small></h3><p class="fz-sub">Ventas y renovaciones que registró Diana (o usted por ella), con el banco donde le pagaron. Si pagó en dos bancos, sale cada uno con su monto.</p>' + (todos.length ? '<div class="vz-scroll"><table class="pw-t vz-t"><thead><tr><th>Fecha</th><th>Cliente</th><th>Servicio</th><th>Nuevo vence</th><th>Banco</th><th>Estado</th><th class="n">Pagó</th></tr></thead><tbody>' + todos.slice(0, 150).map(function (x) {
-          return '<tr class="vz-f ' + (x.cobrado ? 'vz-ok' : 'vz-hoy') + '"><td>' + (x.fechaCobro ? fecha(x.fechaCobro) : '<small>sin cobrar</small>') + '</td><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '</td><td>' + esc(x.plataforma) + ' <small>' + (x.tipo === 'renovacion' ? 'renovación' : 'nueva') + (x.origen === 'sublicuentas' ? ' · registrada por Sublicuentas' : '') + '</small></td><td>' + fecha(x.vence) + '</td><td>' + bancoTxt(x) + '</td><td><span class="vz-pill ' + (x.cobrado ? 'vz-ok' : 'vz-hoy') + '">' + (x.cobrado ? 'Pago confirmado' : 'Pago pendiente') + '</span></td><td class="n">' + esc(x.precio) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="fz-sub">Todavía no hay cobros registrados. Aparecen aquí cuando Diana registra una venta o renovación.</p>') + '</div>';
+          return '<tr class="vz-f ' + (x.cobrado ? 'vz-ok' : 'vz-hoy') + '"><td>' + (x.fechaCobro ? fecha(x.fechaCobro) : '<small>sin cobrar</small>') + '</td><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '</td><td>' + esc(x.plataforma) + ' <small>' + (x.tipo === 'renovacion' ? 'renovación' : 'nueva') + (x.pedidoId ? ' · de pedido' : x.entregaCompraId ? ' · cuenta entregada' : '') + (x.origen === 'sublicuentas' ? ' · registrada por Sublicuentas' : '') + '</small></td><td>' + fecha(x.vence) + '</td><td>' + bancoTxt(x) + '</td><td><span class="vz-pill ' + (x.cobrado ? 'vz-ok' : 'vz-hoy') + '">' + (x.cobrado ? 'Pago confirmado' : 'Pago pendiente') + '</span></td><td class="n">' + esc(x.precio) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="fz-sub">Todavía no hay cobros registrados. Aparecen aquí cuando Diana registra una venta o renovación.</p>') + '</div>';
     }
     if (sub === 'pedidos') {
       var EST = { SOLICITADO: 'Solicitado', EN_PROCESO: 'En proceso', ENTREGADO: 'Entregado', INCIDENCIA: 'Incidencia', RESUELTO: 'Resuelto', RECHAZADO: 'Rechazado' };
@@ -215,7 +255,7 @@
           '<div class="w2"><button type="button" class="fz-btn" data-al-entregar="' + esc(x.id) + '">Entregar y crear ficha</button> <button type="button" class="fz-btn sec" data-al-ped="' + esc(x.id) + '" data-al-est="ENTREGADO">Entregar sin acceso</button> <button type="button" class="fz-btn sec" data-al-cancelar>Cancelar</button></div><p class="fz-sub w2">El correo y la clave van solo a la ficha segura del cliente (con la marca Publinexthn). No salen en avisos, Telegram ni bitácora.</p></div></td></tr>'; };
       var abiertos = datos.pedidos.filter(function (x) { return BOT[x.estado]; }), resto = datos.pedidos.filter(function (x) { return !BOT[x.estado]; });
       var tabla = function (xs, acc) { return xs.length ? '<table class="pw-t"><thead><tr><th>Pedido</th><th>Cliente</th><th>Servicio</th><th>Estado</th><th>Detalle</th>' + (acc ? '<th></th>' : '') + '</tr></thead><tbody>' + xs.map(function (x) {
-        return '<tr><td><b>' + esc(x.codigo) + '</b><small> ' + fecha(x.creadoAt) + '</small></td><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '</td><td>' + esc(x.plataforma) + '<small> ' + (x.dispositivo ? '· ' + esc(x.dispositivo) : (x.tipo === 'renovacion' ? 'renovación' : 'nueva')) + '</small></td><td><span class="fz-pill' + (x.estado === 'ENTREGADO' || x.estado === 'RESUELTO' ? ' ok' : '') + '">' + EST[x.estado] + '</span></td><td>' + esc(x.incidencia || x.nota || x.cuentaRef || x.respuesta || '—') + '</td>' +
+        return '<tr><td><b>' + esc(x.codigo) + '</b><small> ' + fecha(x.creadoAt) + '</small></td><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '</td><td>' + esc(x.plataforma) + '<small> ' + (x.dispositivo ? '· ' + esc(x.dispositivo) : (x.tipo === 'renovacion' ? 'renovación' : 'nueva')) + '</small>' + (x.cobroId ? ' <span class="fz-pill ok">Venta registrada</span>' : '') + '</td><td><span class="fz-pill' + (x.estado === 'ENTREGADO' || x.estado === 'RESUELTO' ? ' ok' : '') + '">' + EST[x.estado] + '</span></td><td>' + esc(x.incidencia || x.nota || x.cuentaRef || x.respuesta || '—') + '</td>' +
           (acc ? '<td class="n">' + (BOT[x.estado] || []).map(function (bt) { return bt[0] === 'FORM' ? '<button type="button" class="fz-btn sm" data-al-abrir="' + esc(x.id) + '">' + bt[1] + '</button>' : '<button type="button" class="fz-btn sec sm" data-al-ped="' + esc(x.id) + '" data-al-est="' + bt[0] + '">' + bt[1] + '</button>'; }).join(' ') + '</td>' : '') + '</tr>' + (acc && entregando === x.id ? formEntrega(x) : '');
       }).join('') + '</tbody></table>' : '<p class="fz-sub">Nada aquí.</p>'; };
       return '<div class="fz-card"><h3>Pedidos por atender <small>' + abiertos.length + '</small></h3>' + tabla(abiertos, true) + '<p class="fz-sub">Al entregar escriba solo la referencia de la cuenta (nunca claves). La ficha con la marca de Publinexthn las entrega aparte.</p></div>' +
@@ -329,11 +369,13 @@
     conectarSorteo();
     if (sub === 'renovaciones' && datos && datos.t) { vzCss(); vzAuto(); }
     if (sub === 'entregar' || sub === 'resumen') vzCss();
+    if (sub === 'entregar' && datos && rzF.abierta && rzF.modo === 'inventario') rzCargarInv(); // R246
   }
 
   function accion(btn, fn) { btn.disabled = true; fn().then(cargar).catch(function (e) { alert(e.message); btn.disabled = false; }); }
 
   function enFiltroVz(e) { // R239 · filtros de vencimientos: solo repinta la lista (no pierde el cursor)
+    if (e.target.matches && e.target.matches('[data-en-q]')) { rzF.q = e.target.value; var tq = host.querySelector('[data-en-tabla]'); if (tq) tq.innerHTML = rzTabla(); if (rzF.abierta && rzF.modo === 'inventario') rzCargarInv(); return; } // R246
     var el = e.target.closest && e.target.closest('[data-al-vf]'); if (!el || sub !== 'renovaciones' || !datos || !datos.t) return;
     vzF[el.dataset.alVf] = el.value; var l = host.querySelector('[data-al-vzlista]'); if (l) l.innerHTML = vzTabla(vzLista());
   }
@@ -351,6 +393,25 @@
   function enCambioVenta(e) { if (e.target.matches('[data-v="cli"]')) { var n = host.querySelector('[data-v-nuevo]'); if (n) n.hidden = e.target.value !== '__nuevo'; } }
   function enClick(e) {
     var b = e.target.closest('button'); if (!b || !host.contains(b)) return;
+    if (b.dataset.rzAbrir) { rzF.abierta = rzF.abierta === b.dataset.rzAbrir ? '' : b.dataset.rzAbrir; rzF.modo = 'manual'; rzRepintar(); return; } // R246
+    if (b.dataset.rzModo) { rzF.modo = b.dataset.rzModo; rzRepintar(); return; }
+    if (b.dataset.rzOk) {
+      var xr = rzActual(); if (!xr) return;
+      var vr = function (k) { var el = host.querySelector('[data-rz="' + k + '"]'); return el ? el.value.trim() : ''; };
+      var manual = rzF.modo === 'manual';
+      if (!manual && !vr('inv')) { alert('Elija la cuenta nueva del Inventario.'); return; }
+      if (manual && !vr('correo')) { alert('Escriba el correo.'); return; }
+      var mismoR = manual && vr('correo').toLowerCase() === String(xr.correo || '').toLowerCase();
+      if (manual && !mismoR && !vr('clave')) { alert('El correo cambió: escriba también la clave nueva.'); return; }
+      if (vr('pin') && !/^\d{4,8}$/.test(vr('pin'))) { alert('El PIN lleva solo números (4 a 8).'); return; }
+      var costoR = vr('costo').replace(/[L,\s]/gi, '');
+      if (!confirm((mismoR ? '¿Guardar los cambios de la cuenta de ' : '¿Reemplazar la cuenta de ') + xr.codigo + ' ' + xr.nombre + ' (' + xr.plataforma + ')?' + (costoR ? '\nCosto nuevo: L' + costoR : ''))) return;
+      var opR = 'rz-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      accion(b, function () {
+        return api('reemplazar_cuenta', { clienteId: xr.clienteId, idx: xr.idx, huella: xr.huella, modo: manual ? 'manual' : 'inventario', inventarioId: manual ? undefined : vr('inv'), correo: manual ? vr('correo') : undefined, clave: manual ? host.querySelector('[data-rz="clave"]').value : undefined, perfil: vr('perfil'), pin: vr('pin'), costo: costoR || undefined, motivo: vr('motivo'), operationId: opR })
+          .then(function (r) { rzF.abierta = ''; alert('Listo: ' + r.codigo + ' · ' + r.plataforma + (r.edicion ? ' quedó actualizada en su ficha.' : ' ya tiene la cuenta nueva en su ficha.') + (r.costo ? '\nCosto de la cuenta: ' + r.costo : '')); });
+      }); return;
+    }
     if (b.dataset.enPlazo) { host.querySelectorAll('[data-en-plazo]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); host.querySelector('[data-en="ven"]').value = enSumar(hoyHN(), b.dataset.enPlazo); return; } // R241
     if (b.hasAttribute('data-al-entregar-cuenta')) {
       var ve = function (k) { var el = host.querySelector('[data-en="' + k + '"]'); return el ? el.value.trim() : ''; };
@@ -366,7 +427,7 @@
       }); return;
     }
     if (b.dataset.alVz) { vzF.est = b.dataset.alVz; pintar(); return; } // R239
-    if (b.dataset.alSub) { sub = b.dataset.alSub; imp = { filas: null, previa: null, error: '', leyendo: false }; cargar(); return; }
+    if (b.dataset.alSub) { sub = b.dataset.alSub; rzF = { q: '', abierta: '', modo: 'manual', cuentas: null }; imp = { filas: null, previa: null, error: '', leyendo: false }; cargar(); return; }
     if (b.hasAttribute('data-al-iplant')) { var aP = document.createElement('a'); aP.href = '/assets/alianza/Plantilla_Publinexthn.xlsx'; aP.download = 'Plantilla_Publinexthn.xlsx'; document.body.appendChild(aP); aP.click(); aP.remove(); return; }
     if (b.hasAttribute('data-al-iok')) { if (!imp.previa || !imp.previa.listo) return; if (!confirm('¿Importar ' + imp.previa.servicios + ' servicio(s) de ' + imp.previa.personas + ' cliente(s) de Diana?')) return; accion(b, function () { return api('importar_confirmar', Object.assign({ loteId: imp.previa.loteId }, imp.filas)).then(function (r) { imp = { filas: null, previa: null, error: '', leyendo: false }; alert(r.duplicado ? 'Ese archivo ya estaba importado.' : 'Listo: ' + r.clientesNuevos + ' clientes nuevos, ' + r.servicios + ' servicios y ' + (r.fichas || 0) + ' fichas.'); }); }); return; }
     if (b.dataset.alIrev) { var mI = prompt('Motivo para revertir la importación:', ''); if (!mI) return; accion(b, function () { return api('importar_revertir', { loteId: b.dataset.alIrev, motivo: mI }); }); return; }
