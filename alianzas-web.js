@@ -61,6 +61,10 @@
     }).catch(function (e) { sel.innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
   }
 
+  // R251 · Disney, HBO Max, Prime Video y Crunchyroll se entregan con PIN de perfil; en Netflix VIP el PIN es opcional
+  function pinTexto(plat) { var p = String(plat || '').toLowerCase(); if (/disney|hbo|max|prime|crunchy/.test(p)) return 'PIN del perfil <small>(' + (/disney/.test(p) ? 'Disney' : /hbo|max/.test(p) ? 'HBO Max' : /prime/.test(p) ? 'Prime Video' : 'Crunchyroll') + ' lleva PIN)</small>'; return 'PIN del perfil <small>(opcional' + (/vip/.test(p) ? ', VIP' : '') + ')</small>'; }
+  function pinLleva(plat) { return /disney|hbo|max|prime|crunchy/.test(String(plat || '').toLowerCase()); }
+
   // R246 · Reemplazar cuenta: tabla con buscador y formulario en la misma fila
   var rzF = { q: '', abierta: '', modo: 'manual', cuentas: null, msg: null, pend: null, que: 'ambos' };
   function rzClave(x) { return x.clienteId + ':' + x.idx; }
@@ -119,7 +123,7 @@
       (inv ? (x.platKey ? '<label class="w2">Cuenta nueva de ' + esc(x.plataforma) + '<select data-rz="inv" disabled><option>Buscando cuentas libres…</option></select></label>' : '<p class="fz-sub w2">Este servicio no está en el Inventario: use «Escribirla a mano».</p>')
         : '<label>Correo<input data-rz="correo" maxlength="120" autocomplete="off" value="' + esc(x.correo || '') + '"></label><label>Clave nueva<input data-rz="clave" maxlength="120" autocomplete="off" placeholder="Vacío = la misma si el correo no cambia"></label>') +
       '<label>Perfil <small>(opcional)</small><input data-rz="perfil" maxlength="60" value="' + esc(x.perfil || '') + '"></label>' +
-      '<label>PIN del perfil <small>(opcional' + (/vip/i.test(x.plataforma + ' ' + x.platKey) ? ', VIP' : '') + ')</small><input data-rz="pin" inputmode="numeric" maxlength="8" placeholder="' + (inv ? '1234' : 'Vacío = el mismo') + '"></label>' +
+      '<label>' + pinTexto(x.plataforma + ' ' + x.platKey) + '<input data-rz="pin" inputmode="numeric" maxlength="8" placeholder="' + (inv ? '1234' : 'Vacío = el mismo') + '"></label>' +
       '<label>Costo nuevo de la cuenta <small>(opcional, L)</small><input data-rz="costo" inputmode="decimal" placeholder="Igual que la anterior"></label>' +
       '<label>Motivo <small>(opcional)</small><input data-rz="motivo" maxlength="200" placeholder="Ej.: la cuenta se cayó"></label>' +
       '<div class="w2"><button type="button" class="fz-btn" data-rz-ok="' + esc(rzClave(x)) + '">Guardar</button></div></div></div>';
@@ -248,7 +252,7 @@
         '<label>Servicio<select data-en="plat"><option value="">— Elegir —</option>' + datos.plats.map(function (x) { return '<option value="' + esc(x.k) + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label>' +
         '<label>Cuenta del inventario<select data-en="inv" disabled><option value="">Primero elija el servicio</option></select></label>' +
         '<label>Perfil (opcional)<input data-en="perfil" maxlength="60" placeholder="Nombre del perfil"></label>' +
-        '<label>PIN del perfil (opcional)<input data-en="pin" inputmode="numeric" maxlength="8" placeholder="1234"></label>' +
+        '<label data-en-pinlab>PIN del perfil (opcional)<input data-en="pin" inputmode="numeric" maxlength="8" placeholder="1234"></label>' +
         '<div class="w2"><span class="fz-sub" style="display:block;margin-bottom:6px">¿Hasta cuándo es la cuenta? (desde hoy)</span><div class="vz-chips" style="margin:0">' + [['d31', '+31 días'], ['m1', '1 mes'], ['m2', '2 meses'], ['m3', '3 meses'], ['m6', '6 meses'], ['m12', '12 meses']].map(function (x) { return '<button type="button" class="vz-chip" data-en-plazo="' + x[0] + '" aria-pressed="' + (x[0] === 'm1') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
         '<label>Vence<input data-en="ven" type="date" value="' + enSumar(hoyE, 'm1') + '"></label>' +
         '<div class="w2"><button type="button" class="fz-btn" data-al-entregar-cuenta>Entregar a Diana</button></div></div></div>' +
@@ -288,7 +292,7 @@
       var EST = { SOLICITADO: 'Solicitado', EN_PROCESO: 'En proceso', ENTREGADO: 'Entregado', INCIDENCIA: 'Incidencia', RESUELTO: 'Resuelto', RECHAZADO: 'Rechazado' };
       var BOT = { SOLICITADO: [['EN_PROCESO', 'En proceso'], ['FORM', 'Entregar'], ['RECHAZADO', 'Rechazar']], EN_PROCESO: [['FORM', 'Entregar'], ['RECHAZADO', 'Rechazar']], INCIDENCIA: [['EN_PROCESO', 'Atender'], ['RESUELTO', 'Resuelto']] };
       var formEntrega = function (x) { var v = new Date(); v.setDate(v.getDate() + 30); var vy = v.toISOString().slice(0, 10);
-        return '<tr><td colspan="6"><div class="fz-form al-entrega" data-al-form="' + esc(x.id) + '"><label>Correo<input data-e="correo" autocomplete="off"></label><label>Clave<input data-e="clave" autocomplete="off"></label><label>Perfil<input data-e="perfil" placeholder="' + esc(x.clienteNombre) + '"></label><label>PIN (opcional)<input data-e="pin" inputmode="numeric"></label><label>Dispositivo<select data-e="disp"><option value="">—</option>' + [['tv', 'TV'], ['cel', 'Celular'], ['pc', 'PC'], ['tablet', 'Tablet']].map(function (o) { return '<option value="' + o[0] + '"' + (String(x.dispositivo || '').toLowerCase().replace('celular', 'cel') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label><label>Vence<input data-e="vence" type="date" value="' + vy + '"></label><label>Cuenta (referencia)<input data-e="cta" placeholder="' + esc(x.plataforma) + ' #12"></label><label>Precio al cliente (opcional)<input data-e="precio" inputmode="decimal" placeholder="Registra la venta pendiente de pago Diana"></label>' +
+        return '<tr><td colspan="6"><div class="fz-form al-entrega" data-al-form="' + esc(x.id) + '"><label>Correo<input data-e="correo" autocomplete="off"></label><label>Clave<input data-e="clave" autocomplete="off"></label><label>Perfil<input data-e="perfil" placeholder="' + esc(x.clienteNombre) + '"></label><label>' + pinTexto(x.plataforma) + '<input data-e="pin" inputmode="numeric" maxlength="8"></label><label>Dispositivo<select data-e="disp"><option value="">—</option>' + [['tv', 'TV'], ['cel', 'Celular'], ['pc', 'PC'], ['tablet', 'Tablet']].map(function (o) { return '<option value="' + o[0] + '"' + (String(x.dispositivo || '').toLowerCase().replace('celular', 'cel') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label><label>Vence<input data-e="vence" type="date" value="' + vy + '"></label><label>Cuenta (referencia)<input data-e="cta" placeholder="' + esc(x.plataforma) + ' #12"></label><label>Precio al cliente (opcional)<input data-e="precio" inputmode="decimal" placeholder="Registra la venta pendiente de pago Diana"></label>' +
           '<div class="w2"><button type="button" class="fz-btn" data-al-entregar="' + esc(x.id) + '">Entregar y crear ficha</button> <button type="button" class="fz-btn sec" data-al-ped="' + esc(x.id) + '" data-al-est="ENTREGADO">Entregar sin acceso</button> <button type="button" class="fz-btn sec" data-al-cancelar>Cancelar</button></div><p class="fz-sub w2">El correo y la clave van solo a la ficha segura del cliente (con la marca Publinexthn). No salen en avisos, Telegram ni bitácora.</p></div></td></tr>'; };
       var abiertos = datos.pedidos.filter(function (x) { return BOT[x.estado]; }), resto = datos.pedidos.filter(function (x) { return !BOT[x.estado]; });
       var tabla = function (xs, acc) { return xs.length ? '<table class="pw-t"><thead><tr><th>Pedido</th><th>Cliente</th><th>Servicio</th><th>Estado</th><th>Detalle</th>' + (acc ? '<th></th>' : '') + '</tr></thead><tbody>' + xs.map(function (x) {
@@ -422,7 +426,7 @@
     vzF[el.dataset.alVf] = el.value; var l = host.querySelector('[data-al-vzlista]'); if (l) l.innerHTML = vzTabla(vzLista());
   }
   function enCambio(e) {
-    if (e.target.matches('[data-en="plat"]')) { enCargarCuentas(e.target.value); return; } // R241
+    if (e.target.matches('[data-en="plat"]')) { var lb = host.querySelector('[data-en-pinlab]'); if (lb && lb.firstChild) { lb.firstChild.remove(); lb.insertAdjacentHTML('afterbegin', '<span>' + pinTexto(e.target.value) + '</span>'); } enCargarCuentas(e.target.value); return; } // R241 · R251 PIN según plataforma
     if (e.target.matches('[data-en="cli"]')) { var nn = host.querySelector('[data-en-nuevo]'); if (nn) nn.hidden = e.target.value !== '__nuevo'; return; }
     if (e.target.matches('[data-al-iarch]')) {
       var f = e.target.files && e.target.files[0]; if (!f) return;
@@ -468,6 +472,7 @@
       if (cliE === '__nuevo' && !ve('nom')) { alert('Escriba el nombre del cliente nuevo.'); return; }
       if (!ve('inv')) { alert('Elija la cuenta del inventario.'); return; }
       if (!ve('ven')) { alert('Elija hasta cuándo es la cuenta.'); return; }
+      if (pinLleva(ve('plat')) && !ve('pin') && !confirm('Este servicio lleva PIN de perfil. ¿Entregar sin PIN?')) return; // R251
       accion(b, function () {
         var paso = cliE === '__nuevo' ? api('crear_cliente', { nombre: ve('nom'), operationId: opE + '-c' }).then(function (r) { return r.clienteId; }) : Promise.resolve(cliE);
         return paso.then(function (id) { return api('entregar_cuenta', { clienteId: id, inventarioId: ve('inv'), perfil: ve('perfil'), pin: ve('pin'), vence: ve('ven'), operationId: opE }); })

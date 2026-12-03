@@ -309,12 +309,13 @@
           <div class="az-fila"><span>Costo agregado</span><b>${c.costoValidado ? esc(c.costo) : '<span class="az-chip az-chip-av">Falta costo</span>'}</b></div>
           <div class="az-fila"><span>Ganancia</span><b>${c.costoValidado ? esc(c.ganancia) : '—'}</b></div>
           <div class="az-fila az-total"><span>Mi 50 %</span><b>${c.costoValidado ? esc(c.parteDiana) : '—'}</b></div>
-          <div class="az-acciones"><button class="az-btn az-btn-chico" type="button" data-arch="${esc(c.id)}">Archivar</button><button class="az-btn az-btn-chico" type="button" data-edit="${esc(c.id)}">Editar</button><button class="az-btn az-btn-chico az-btn-main" type="button" data-vender="${esc(c.id)}">Vender</button></div></div>`).join('')}</div>` : '<div class="az-card az-vacio">Aún no tiene combos. Arme uno con 2 o más servicios.</div>'}
+          <div class="az-acciones"><button class="az-btn az-btn-chico" type="button" data-borrar="${esc(c.id)}">🗑️ Borrar</button><button class="az-btn az-btn-chico" type="button" data-edit="${esc(c.id)}">Editar</button><button class="az-btn az-btn-chico az-btn-main" type="button" data-vender="${esc(c.id)}">Vender</button></div></div>`).join('')}</div>` : '<div class="az-card az-vacio">Aún no tiene combos. Arme uno con 2 o más servicios.</div>'}
         <p class="az-nota">El costo agregado es la suma del costo de cada servicio que pone Sublicuentas. Si falta alguno, el combo se puede vender pero su ganancia espera a ese costo.</p>`;
       $('azNuevoCombo').addEventListener('click', () => formCombo());
       $('azVista').querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => formCombo(r.combos.find((c) => c.id === b.dataset.edit))));
       $('azVista').querySelectorAll('[data-vender]').forEach((b) => b.addEventListener('click', () => formCobro(null, 'nueva', b.dataset.vender)));
-      $('azVista').querySelectorAll('[data-arch]').forEach((b) => b.addEventListener('click', () => enviar(b, async () => { await api('archivar_combo', { id: b.dataset.arch }); toast('Combo archivado.'); VISTAS.combos(); })));
+      // R251 · Borrar combo (si ya tiene ventas, esas ventas no cambian)
+      $('azVista').querySelectorAll('[data-borrar]').forEach((b) => b.addEventListener('click', () => { const c = r.combos.find((y) => y.id === b.dataset.borrar) || {}; if (!confirm(`¿Borrar el combo «${c.nombre || ''}»? Las ventas que ya hizo con él no cambian.`)) return; enviar(b, async () => { await api('borrar_combo', { id: b.dataset.borrar }); toast('Combo borrado.'); VISTAS.combos(); }); }));
     },
 
     async finanzas() { // R242 · Analítica + costo de las cuentas + acceso a Mejores clientes
@@ -670,8 +671,9 @@
         if (v.startsWith('s')) {
           const x = sv[Number(v.slice(1))] || {};
           tipo = tipoDef === 'nueva' ? 'nueva' : 'renovacion';
-          base = !enlace && x.vence && x.vence >= hoy ? x.vence : hoy; // si ya venció (o es venta de un pedido nuevo), cuenta desde hoy
-          $m('#fBase').textContent = enlace ? '· desde hoy' : x.vence ? (x.vence >= hoy ? `· desde que vence (${fecha(x.vence)})` : `· venció el ${fecha(x.vence)}, cuenta desde hoy`) : '· desde hoy';
+          // R251 · la renovación cuenta desde la fecha de renovación DEL CLIENTE (aunque ya haya pasado), no desde el día que se registra
+          base = !enlace && x.vence ? x.vence : hoy;
+          $m('#fBase').textContent = enlace || !x.vence ? '· desde hoy' : `· desde su fecha de renovación (${fecha(x.vence)})`;
           if (x.precio) $m('#fPre').value = x.precio.replace(/\.00$/, '');
         } else if (v.startsWith('c:')) {
           const c = combos.find((y) => y.id === v.slice(2)) || {}; tipo = tipoDef === 'renovacion' ? 'renovacion' : 'nueva'; base = hoy; $m('#fBase').textContent = '· desde hoy';
