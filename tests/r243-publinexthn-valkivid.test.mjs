@@ -5,8 +5,8 @@ import fs from 'node:fs';
 const R = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 test('alianza.html carga el tema después del portal', () => {
   const h = R('alianza.html');
-  assert.ok(h.indexOf('/alianza-web.css?v=') < h.indexOf('/alianza-valki.css?v=r243'));
-  assert.ok(h.indexOf('/alianza-web.js?v=') < h.indexOf('/alianza-valki.js?v=r243'));
+  assert.ok(h.indexOf('/alianza-web.css?v=') < h.indexOf('/alianza-valki.css?v=r24'));
+  assert.ok(h.indexOf('/alianza-web.js?v=') < h.indexOf('/alianza-valki.js?v=r24'));
 });
 test('tema: Rajdhani propia, rojo de la plantilla, noche y sin difuminados', () => {
   const c = R('alianza-valki.css');
