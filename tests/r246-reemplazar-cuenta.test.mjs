@@ -126,3 +126,16 @@ test("R247 · buscar por correo: Diana ve el correo (nunca la clave) en su lista
   const a = fs.readFileSync(new URL("../alianzas-web.js", import.meta.url), "utf8");
   assert.match(a, /Buscar cliente, código, servicio o correo/);
 });
+
+test("R249 · mensaje de entrega para Diana: solo Sublicuentas, con accesos y enlace; bitácora sin clave", async () => {
+  const x = await linea();
+  assert.equal((await diana({ accion: "acceso_para_diana", clienteId: cli, idx: x.idx })).status, 403);
+  const r = await sub({ accion: "acceso_para_diana", clienteId: cli, idx: x.idx });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.correo, "vip2@ejemplo.test"); assert.equal(r.clave, "ClaveVip2"); assert.equal(r.pin, "1111");
+  assert.equal(r.tipo, "reemplazo"); assert.equal(r.telefonoDiana, "50494919946"); assert.ok(r.token);
+  assert.doesNotMatch(auditoria(), /ClaveVip2/);
+  const fs = await import("node:fs");
+  const w = fs.readFileSync(new URL("../alianzas-web.js", import.meta.url), "utf8");
+  assert.match(w, /📲 Enviar a Diana/); assert.match(w, /WhatsApp a Diana/); assert.match(w, /no a grupos/);
+});
