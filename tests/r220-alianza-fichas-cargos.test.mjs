@@ -125,9 +125,9 @@ test("entregar con acceso: va a la ficha (no al pedido, avisos ni bitácora); fi
   const h = await get(acceso, { token: e.token }); // el endpoint público completo /c/{token}
   assert.equal(h.status, 200); assert.equal(h.marca.id, "publinexthn"); assert.equal(h.servicios.length, 1);
   const p = await get(portal, { token: e.token });
-  assert.equal(p.secciones.pagos, true); assert.equal(p.secciones.promociones, false); assert.equal(p.secciones.sorteos, false);
+  assert.equal(p.secciones.pagos, true); assert.equal(p.secciones.promociones, false); assert.equal(p.secciones.sorteos, true); // R251 · la sección Sorteos siempre se ve (vacía si no hay sorteo publicado)
   assert.deepEqual(p.metodosPago.map((x) => x.cuenta), ["9999-0000", "1234567890"]);
-  const so = await get(sorteos, { token: e.token }); assert.equal(so.habilitado, false); assert.deepEqual(so.sorteos, [], "nunca sorteos de Sublicuentas (R221: solo los publicados de su alianza)");
+  const so = await get(sorteos, { token: e.token }); assert.equal(so.habilitado, true); assert.deepEqual(so.sorteos, [], "nunca sorteos de Sublicuentas (R221: solo los publicados de su alianza); R251: la sección se ve vacía");
 });
 
 test("renovación con vence actualiza la misma ficha; cambiar enlace apaga el anterior; otra alianza no se ve", async () => {
