@@ -353,7 +353,11 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   const vistaCorte = (k, cobros) => ({ periodo: k.periodo, ingresos: L(k.ingresosCentavos), costos: L(k.costosCentavos), utilidad: L(k.utilidadCentavos), parteDiana: L(k.dianaCentavos), parteSublicuentas: L(k.sublicuentasCentavos), aPagar: L(k.saldoCentavos), conPerdida: k.conPerdida,
     incluidos: k.incluidos.length, porVerificarCosto: k.bloqueados.length,
     cargos: (k.cargos || []).map((c) => ({ id: c.id, tipo: c.tipo, descripcion: c.descripcion, reparto: c.reparto, costo: L(c.costoCentavos) })), costosFijosDiana: L(k.cargosDianaCentavos || 0), cuposVacios: L(k.cargosCompartidosCentavos || 0),
-    rechazados: k.rechazados.map((r) => ({ ...r, cobro: vistaCobro(r.id, cobros.find((x) => x.id === r.id) || {}) })) });
+    rechazados: k.rechazados.map((r) => ({ ...r, cobro: vistaCobro(r.id, cobros.find((x) => x.id === r.id) || {}) })),
+    // R244 · costo de lo vendido en este corte, por plataforma (lo que se le paga a Sublicuentas por las cuentas)
+    costosPorPlataforma: (() => { const inc = new Set(k.incluidos); const g = {};
+      cobros.filter((x) => inc.has(x.id)).forEach((x) => { const pl = x.plataforma || 'Otro'; const r = g[pl] || (g[pl] = { plataforma: pl, ventas: 0, costoCentavos: 0, ingresoCentavos: 0 }); r.ventas++; r.costoCentavos += Number(x.costoCentavos || 0); r.ingresoCentavos += Number(x.ingresoCentavos || 0); });
+      return Object.values(g).sort((a, b2) => b2.costoCentavos - a.costoCentavos).map((r) => ({ plataforma: r.plataforma, ventas: r.ventas, costo: L(r.costoCentavos), vendido: L(r.ingresoCentavos) })); })() });
 
   // R223 · Costo POR CUENTA (Sublicuentas lo registra para cada cuenta que sube Diana). Llave = huella de plataforma + correo:
   // el correo no se guarda en la tabla de costos ni en la bitácora. Una venta/renovación toma primero el costo de SU cuenta y, si no hay, el de la plataforma.
