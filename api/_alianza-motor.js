@@ -58,7 +58,9 @@ function periodoPorId(id) { const m = /^(\d{4})-(\d{2})-(A|B)$/.exec(String(id |
 function dias(desde, hasta) { return Math.round((Date.parse(hasta + "T00:00:00Z") - Date.parse(desde + "T00:00:00Z")) / 864e5) + 1; }
 
 // ---------------------------------------------------------------------------------------------- por renovación
-function calcularRenovacion({ id, clienteId, ingresoCentavos, costoCentavos, pagadoPor = "SUBLICUENTAS", cobroConfirmado = false, costoVerificado = false, fechaCobro = "", allianceId = "publinexthn" }) {
+function calcularRenovacion({ id, clienteId, ingresoCentavos, costoCentavos, pagadoPor = "SUBLICUENTAS", cobroConfirmado = false, costoVerificado = false, fechaCobro = "", allianceId = "publinexthn", bpDiana = PORCENTAJE_DIANA_BP }) {
+  // R252 · reparto por plataforma: % de Diana en puntos base (5000 = 50 %, 10000 = 100 %)
+  if (!Number.isInteger(bpDiana) || bpDiana < 0 || bpDiana > 10000) throw new Error("Porcentaje de Diana no válido");
   if (!id || !clienteId) throw new Error("id y clienteId son obligatorios");
   entero(ingresoCentavos, "ingresoCentavos");
   if (costoCentavos != null) entero(costoCentavos, "costoCentavos");
@@ -66,9 +68,9 @@ function calcularRenovacion({ id, clienteId, ingresoCentavos, costoCentavos, pag
   const costoConocido = costoCentavos != null && costoVerificado === true;
   const costo = costoCentavos == null ? 0 : costoCentavos;
   const utilidadCentavos = ingresoCentavos - costo;
-  const { dianaCentavos, sublicuentasCentavos } = repartir(utilidadCentavos);
+  const { dianaCentavos, sublicuentasCentavos } = repartir(utilidadCentavos, bpDiana);
   return {
-    id, clienteId, allianceId, fechaCobro, ingresoCentavos, costoCentavos: costoCentavos == null ? null : costo, utilidadCentavos, dianaCentavos, sublicuentasCentavos,
+    id, clienteId, allianceId, fechaCobro, ingresoCentavos, costoCentavos: costoCentavos == null ? null : costo, utilidadCentavos, dianaCentavos, sublicuentasCentavos, bpDiana,
     transferirCentavos: costo + sublicuentasCentavos, pagadoPor,
     cobroConfirmado: cobroConfirmado === true, costoVerificado: costoConocido,
     liquidable: cobroConfirmado === true && costoConocido,
@@ -161,7 +163,7 @@ function calcularCorte({ periodoId, movimientos, anticiposCentavos = 0, yaLiquid
     if (claveCosto && (costosImputados.has(claveCosto) || costosUsados.has(claveCosto)) && !raw.costoCompartido) { rechazados.push({ id: m.id, motivo: "costo_ya_imputado", bloquea: true }); continue; }
     if (claveCosto) costosUsados.add(claveCosto);
     incluidos.push(m.id);
-    items.push({ id: m.id, clienteId: m.clienteId, fechaCobro: m.fechaCobro, ingresoCentavos: m.ingresoCentavos, costoCentavos: m.costoCentavos, utilidadCentavos: m.utilidadCentavos, dianaCentavos: m.dianaCentavos, sublicuentasCentavos: m.sublicuentasCentavos, transferirCentavos: m.transferirCentavos, origenCostoId: raw.origenCostoId || "" });
+    items.push({ id: m.id, clienteId: m.clienteId, fechaCobro: m.fechaCobro, ingresoCentavos: m.ingresoCentavos, costoCentavos: m.costoCentavos, utilidadCentavos: m.utilidadCentavos, dianaCentavos: m.dianaCentavos, sublicuentasCentavos: m.sublicuentasCentavos, transferirCentavos: m.transferirCentavos, origenCostoId: raw.origenCostoId || "", ...(m.bpDiana != null && m.bpDiana !== PORCENTAJE_DIANA_BP ? { bpDiana: m.bpDiana } : {}) });
     ingresosCentavos += m.ingresoCentavos; costosCentavos += m.costoCentavos; utilidadCentavos += m.utilidadCentavos; dianaCentavos += m.dianaCentavos; sublicuentasCentavos += m.sublicuentasCentavos;
   }
   const t = { costosCentavos, utilidadCentavos, dianaCentavos, sublicuentasCentavos };

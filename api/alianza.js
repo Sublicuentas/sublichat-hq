@@ -343,9 +343,15 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const cs = (await db.collection(C.CAR).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((c) => c.allianceId === allianceId && c.periodoId === periodoId && !c.anulado);
     return out.concat(cs.map((c) => ({ id: `cargo:${c.id}`, tipo: c.tipo, reparto: c.reparto, descripcion: c.descripcion, costoCentavos: c.costoCentavos })));
   };
+  // R252 · Reparto de la ganancia POR PLATAFORMA (% de Diana). Netflix VIP: 100 % Diana (las cuentas VIP son de ella);
+  // Sublicuentas recibe solo el costo. Lo demás 50/50. Sublicuentas puede cambiarlo en Costos; los cortes cerrados no cambian (instantánea).
+  const REPARTO_DEFECTO = { vipnetflix: 10000 };
+  const leerReparto = async (allianceId) => { const sn = await db.collection(C.ALZ).doc(allianceId).get(); const r = ((sn.exists && sn.data()) || {}).repartoPlataforma || {}; const out = { ...REPARTO_DEFECTO }; Object.keys(r).forEach((k) => { if (r[k] && Number.isInteger(r[k].bp)) out[k] = r[k].bp; }); return out; };
+  const bpDe = (rep, x) => { if (x.comboId) return M.PORCENTAJE_DIANA_BP; const k = platKey(x.plataforma); return rep[k] != null ? rep[k] : M.PORCENTAJE_DIANA_BP; };
   const calcular = async (allianceId, periodoId) => {
     const cobros = (await leerCobros(allianceId)).filter((x) => x.periodoId === periodoId && !x.anulado);
-    const movimientos = cobros.map((x) => ({ id: x.id, clienteId: x.clienteId, ingresoCentavos: x.ingresoCentavos, costoCentavos: x.costoCentavos == null ? null : x.costoCentavos, cobroConfirmado: !!x.cobroConfirmado, costoVerificado: !!x.costoVerificado, fechaCobro: x.fechaCobro || '' }));
+    const rep = await leerReparto(allianceId);
+    const movimientos = cobros.map((x) => ({ id: x.id, clienteId: x.clienteId, ingresoCentavos: x.ingresoCentavos, costoCentavos: x.costoCentavos == null ? null : x.costoCentavos, cobroConfirmado: !!x.cobroConfirmado, costoVerificado: !!x.costoVerificado, fechaCobro: x.fechaCobro || '', bpDiana: bpDe(rep, x) }));
     const yaLiquidados = new Set(cobros.filter((x) => x.corteId).map((x) => x.id));
     const cargos = await cargosDelCorte(allianceId, periodoId);
     return { cobros, corte: M.calcularCorte({ periodoId, movimientos, yaLiquidados, cargos }) };
@@ -395,6 +401,22 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       auditar(tx, db, actor, { allianceId, accion: 'fijar_costo_cuenta', objetivo: `${C.ALZ}/${allianceId}`, antes: actual[id] ? { costoCentavos: actual[id].costoCentavos } : null, despues: { plataforma: plat, cuenta: enmascarar(correo), costoCentavos: c } }, ahora);
     });
     return ok({ id, costo: L(c) });
+  }
+
+  if (accion === 'ver_reparto' || accion === 'fijar_reparto') { // R252 · % de la ganancia que es de Diana, por plataforma
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const allianceId = alianzaDe(); if (!ALZ.MARCAS[allianceId]) return no(400, 'Falta alianza.');
+    const ref = db.collection(C.ALZ).doc(allianceId);
+    if (accion === 'fijar_reparto') {
+      const k = platKey(txt(b.plataforma, 60)); if (!k) return no(400, 'Elija la plataforma.');
+      const pct = Number(String(b.porcentajeDiana ?? '').replace(/[%\s]/g, '')); if (!Number.isFinite(pct) || pct < 0 || pct > 100) return no(400, 'El porcentaje de Diana va de 0 a 100.');
+      const bp = Math.round(pct * 100);
+      await db.runTransaction(async (tx) => { const sn = await tx.get(ref); const act = ((sn.exists && sn.data()) || {}).repartoPlataforma || {};
+        tx.set(ref, { repartoPlataforma: { ...act, [k]: { bp, etiqueta: M.plataformaDeHoja(b.plataforma).etiqueta, por: actor.usuario, at: ahora } } }, { merge: true });
+        auditar(tx, db, actor, { allianceId, accion, objetivo: `${C.ALZ}/${allianceId}`, antes: act[k] ? { bp: act[k].bp } : { bp: REPARTO_DEFECTO[k] ?? M.PORCENTAJE_DIANA_BP }, despues: { plataforma: k, bp } }, ahora); });
+    }
+    const rep = await leerReparto(allianceId);
+    return ok({ general: M.PORCENTAJE_DIANA_BP / 100, plataformas: Object.keys(rep).map((k) => ({ clave: k, plataforma: M.plataformaDeHoja(k).etiqueta, diana: rep[k] / 100, sublicuentas: (10000 - rep[k]) / 100 })).sort((a, c) => a.plataforma.localeCompare(c.plataforma)) });
   }
 
   if (accion === 'fijar_costo_plataforma') { // Sublicuentas: costo por cupo/mes de cada plataforma (editable, con historial en bitácora)
@@ -691,11 +713,12 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const todos = (await leerCobros(allianceId)).filter((x) => !x.anulado);
     const cli = (await db.collection(C.CLI).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((c) => c.allianceId === allianceId);
     const cobrados = todos.filter((x) => x.cobroConfirmado && x.fechaCobro);
+    const rep = await leerReparto(allianceId); // R252
     const sumarDias = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
     const diaSemana = new Date(hoy + 'T12:00:00Z').getUTCDay(); // lunes = inicio de semana
     const quincena = M.periodoCorte(hoy);
     const rangos = { hoy: [hoy, hoy], semana: [sumarDias(hoy, -((diaSemana + 6) % 7)), hoy], quincena: [quincena.inicio, quincena.fin], mes: [hoy.slice(0, 7) + '-01', hoy], anio: [hoy.slice(0, 4) + '-01-01', hoy] };
-    const partes = (x) => { if (x.costoCentavos == null || !x.costoVerificado) return null; const u = x.ingresoCentavos - x.costoCentavos; const r = M.repartir(u); return { u, d: r.dianaCentavos, s: r.sublicuentasCentavos, c: x.costoCentavos }; };
+    const partes = (x) => { if (x.costoCentavos == null || !x.costoVerificado) return null; const u = x.ingresoCentavos - x.costoCentavos; const r = M.repartir(u, bpDe(rep, x)); return { u, d: r.dianaCentavos, s: r.sublicuentasCentavos, c: x.costoCentavos }; };
     const kpi = ([a, z]) => {
       const xs = cobrados.filter((x) => x.fechaCobro >= a && x.fechaCobro <= z);
       let cobrado = 0, ganancia = 0, cuota = 0, sinCosto = 0;
@@ -913,8 +936,9 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   if (accion === 'analitica') { // tendencias por mes, canales, ticket, nuevas vs renovaciones y comparación de períodos
     const allianceId = alianzaDe(); if (!allianceId) return no(400, 'Falta alianza.');
     const cob = (await leerCobros(allianceId)).filter((x) => !x.anulado && x.cobroConfirmado && x.fechaCobro);
+    const rep = await leerReparto(allianceId); // R252
     const meses = []; { const [y, m] = hoy.split('-').map(Number); for (let i = 5; i >= 0; i--) { const d = new Date(Date.UTC(y, m - 1 - i, 1)); meses.push(d.toISOString().slice(0, 7)); } }
-    const agregar = (xs) => { let c = 0, g = 0, n = 0, r = 0; for (const x of xs) { c += x.ingresoCentavos; if (x.costoCentavos != null && x.costoVerificado) g += M.repartir(x.ingresoCentavos - x.costoCentavos).dianaCentavos; if (x.tipo === 'renovacion') r++; else n++; } return { cobradoC: c, gananciaC: g, nuevas: n, renovaciones: r, cobros: xs.length, ticketC: xs.length ? Math.round(c / xs.length) : 0 }; };
+    const agregar = (xs) => { let c = 0, g = 0, n = 0, r = 0; for (const x of xs) { c += x.ingresoCentavos; if (x.costoCentavos != null && x.costoVerificado) g += M.repartir(x.ingresoCentavos - x.costoCentavos, bpDe(rep, x)).dianaCentavos; if (x.tipo === 'renovacion') r++; else n++; } return { cobradoC: c, gananciaC: g, nuevas: n, renovaciones: r, cobros: xs.length, ticketC: xs.length ? Math.round(c / xs.length) : 0 }; };
     const fmt = (a) => ({ cobrado: L(a.cobradoC), ganancia: L(a.gananciaC), nuevas: a.nuevas, renovaciones: a.renovaciones, cobros: a.cobros, ticket: L(a.ticketC), cobradoNum: a.cobradoC / 100, gananciaNum: a.gananciaC / 100 });
     const porMes = meses.map((mm) => ({ mes: mm, ...fmt(agregar(cob.filter((x) => x.fechaCobro.startsWith(mm)))) }));
     const mesAct = hoy.slice(0, 7), diaHoy = +hoy.slice(8, 10), mesAnt = meses[4];
@@ -933,7 +957,8 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     if (tipo === 'cobros' || tipo === 'costos') {
       const xs = (await leerCobros(allianceId)).filter((x) => !x.anulado && x.cobroConfirmado && x.fechaCobro >= desde && x.fechaCobro <= hasta && (!plat || claveP(x.plataforma) === plat) && (!cliId || x.clienteId === cliId))
         .sort((a, c) => a.fechaCobro.localeCompare(c.fechaCobro));
-      const filas = xs.map((x) => { const ok2 = x.costoCentavos != null && x.costoVerificado; const r = ok2 ? M.repartir(x.ingresoCentavos - x.costoCentavos) : null;
+      const rep = await leerReparto(allianceId); // R252
+      const filas = xs.map((x) => { const ok2 = x.costoCentavos != null && x.costoVerificado; const r = ok2 ? M.repartir(x.ingresoCentavos - x.costoCentavos, bpDe(rep, x)) : null;
         return { fecha: x.fechaCobro, cliente: `${x.clienteCodigo} ${x.clienteNombre}`, servicio: x.plataforma, tipo: x.tipo === 'renovacion' ? 'Renovación' : 'Nueva', canal: x.canal || '', vence: x.vence || '', precio: x.ingresoCentavos / 100,
           costo: ok2 ? x.costoCentavos / 100 : null, ganancia: ok2 ? (x.ingresoCentavos - x.costoCentavos) / 100 : null, diana: r ? r.dianaCentavos / 100 : null, sublicuentas: r ? r.sublicuentasCentavos / 100 : null, corte: x.periodoId || '', cerrado: x.corteId ? 'Sí' : 'No' }; });
       const sum = (k) => Math.round(filas.reduce((a, f) => a + (f[k] || 0) * 100, 0)) / 100;
