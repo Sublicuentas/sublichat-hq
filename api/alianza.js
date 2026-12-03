@@ -199,7 +199,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   const accion = txt(b.accion, 40);
   // R217 · Sublicuentas también puede crear clientes y ventas PARA Diana (quedan «pendiente de pago Diana»),
   // confirmar sus pagos y anular ventas pendientes. Trabaja «en nombre» de la alianza indicada; todo queda en bitácora.
-  const COMPARTIDAS = ['crear_cliente', 'entregar_cuenta', 'registrar_cobro', 'confirmar_cobros', 'anular_cobro', 'guardar_sorteo', 'publicar_sorteo', 'realizar_sorteo']; // R222 · sorteos también
+  const COMPARTIDAS = ['crear_cliente', 'entregar_cuenta', 'reemplazar_cuenta', 'registrar_cobro', 'confirmar_cobros', 'anular_cobro', 'guardar_sorteo', 'publicar_sorteo', 'realizar_sorteo']; // R222 · sorteos también
   if (actor.tipo === 'sublicuentas' && COMPARTIDAS.includes(accion)) {
     const aid = idSeguro(b.allianceId);
     if (!ALZ.MARCAS[aid]) return res.status(400).json({ ok: false, error: 'Falta alianza.' });
@@ -331,7 +331,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   const perActual = (aid) => M.periodoCorte(hoy < inicioDe(aid) ? inicioDe(aid) : hoy);
   const antesDelInicio = (aid, per) => per.fin < inicioDe(aid);
   const fmtIni = (aid) => inicioDe(aid).split('-').reverse().join('/');
-  const vistaCobro = (id, d) => ({ id, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo || '', clienteNombre: d.clienteNombre || '', plataforma: d.plataforma, tipo: d.tipo || 'nueva', vence: d.vence || null, canal: d.canal || '', comboId: d.comboId || null, origen: d.origen || 'alianza', banco: d.banco || '', pagos: Array.isArray(d.pagos) ? d.pagos.map((x) => ({ banco: x.banco, monto: L(x.centavos) })) : null, pedidoId: d.pedidoId || null, anulado: !!d.anulado, cuentaRef: d.cuentaRef || '',
+  const vistaCobro = (id, d) => ({ id, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo || '', clienteNombre: d.clienteNombre || '', plataforma: d.plataforma, tipo: d.tipo || 'nueva', vence: d.vence || null, canal: d.canal || '', comboId: d.comboId || null, origen: d.origen || 'alianza', banco: d.banco || '', pagos: Array.isArray(d.pagos) ? d.pagos.map((x) => ({ banco: x.banco, monto: L(x.centavos) })) : null, pedidoId: d.pedidoId || null, entregaCompraId: d.entregaCompraId || null, anulado: !!d.anulado, cuentaRef: d.cuentaRef || '',
     precio: L(d.ingresoCentavos), costo: L(d.costoCentavos), costoVerificado: !!d.costoVerificado, cobrado: !!d.cobroConfirmado, fechaCobro: d.fechaCobro || null, periodoId: d.periodoId || null, corteId: d.corteId || null });
   const leerCobros = async (allianceId) => (await db.collection(C.COB).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId);
   // R220 · Cargos del corte: costos fijos (Diana los paga completos, venda o no venda; p. ej. Netflix VIP) vigentes en el
@@ -487,7 +487,14 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     if (pagos && pagos.reduce((a2, x) => a2 + x.centavos, 0) !== precio) return no(400, 'La suma de los pagos no da lo que pagó el cliente.');
     const cobrado = esAlianza ? b.cobrado !== false : b.cobrado === true; // Sublicuentas: por defecto «pendiente de pago Diana»
     let pedido = null;
-    if (b.pedidoId) { pedido = await leerPropio(db, C.PED, b.pedidoId, actor); if (!pedido) return no(404, 'Pedido no existe.'); }
+    if (b.pedidoId) { pedido = await leerPropio(db, C.PED, b.pedidoId, actor); if (!pedido) return no(404, 'Pedido no existe.');
+      if (pedido.data.clienteId !== cli.id) return no(400, 'Ese pedido es de otro cliente.'); // R245 · venta enlazada al pedido que entregó Sublicuentas
+      if (pedido.data.cobroId) return no(409, `El pedido ${pedido.data.codigo} ya tiene su venta registrada.`); }
+    // R245 · venta de una cuenta que Sublicuentas entregó directo a la ficha (Entregar cuenta)
+    const entregaId = txt(b.entregaCompraId, 120);
+    const svEntrega = entregaId ? (cli.data.servicios || []).find((x) => x.compraId === entregaId) : null;
+    if (entregaId && !svEntrega) return no(404, 'Esa cuenta entregada ya no está en la ficha del cliente.');
+    if (svEntrega && svEntrega.ventaId) return no(409, 'Esa cuenta entregada ya tiene su venta registrada.');
     const tipo = b.tipo === 'renovacion' ? 'renovacion' : 'nueva';
     const vence = b.vence ? txt(b.vence, 10) : null;
     if (vence) { try { M.periodoCorte(vence); } catch (_) { return no(400, 'Fecha de vencimiento no válida.'); } }
@@ -501,15 +508,18 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       const alz = await tx.get(alzRef); const tabla = (((alz.exists && alz.data()) || {}).costos) || {};
       // Combo: costo = suma de los costos de sus servicios; solo «verificado» si todos tienen costo.
       const porCuenta = (((alz.exists && alz.data()) || {}).costosCuenta) || {};
-      const cuentaCli = combo ? null : cuentaDelCliente(cli.data, plataforma), cCta = cuentaCli ? porCuenta[huellaCuenta(cuentaCli.plataformaNombre || cuentaCli.plataforma, cuentaCli.correo)] : null; // R223
+      const svLigado = svEntrega || (pedido ? (cli.data.servicios || []).find((x) => x.compraId === pedido.id && x.correo) : null); // R245 · el costo sale de LA cuenta de ese pedido
+      const cuentaCli = combo ? null : (svLigado && svLigado.correo ? svLigado : cuentaDelCliente(cli.data, plataforma)), cCta = cuentaCli ? porCuenta[huellaCuenta(cuentaCli.plataformaNombre || cuentaCli.plataforma, cuentaCli.correo)] : null; // R223
       const cst = combo ? (combo.items.every((p) => tabla[claveP(p)]) ? { costoCentavos: combo.items.reduce((a2, p) => a2 + tabla[claveP(p)].costoCentavos, 0) } : null) : (cCta || tabla[claveP(plataforma)]);
       const ref = db.collection(C.COB).doc();
-      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, canal, banco, pagos, comboId: combo ? combo.id : null, pedidoId: pedido ? pedido.id : null, origen: esAlianza ? 'alianza' : 'sublicuentas', cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
+      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, canal, banco, pagos, comboId: combo ? combo.id : null, pedidoId: pedido ? pedido.id : null, entregaCompraId: svEntrega ? entregaId : null, origen: esAlianza ? 'alianza' : 'sublicuentas', cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
         costoCentavos: cst ? cst.costoCentavos : null, costoVerificado: !!cst, costoOrigen: cst ? (combo ? 'combo' : cCta ? 'cuenta' : 'tabla') : 'pendiente', cobroConfirmado: cobrado, fechaCobro: fecha, periodoId: fecha ? M.periodoCorte(fecha).id : null,
         corteId: null, creadoAt: ahora, creadoPor: actor.usuario };
       tx.set(ref, datos); tx.set(opRef, { cobroId: ref.id, accion: 'registrar_cobro', at: ahora });
+      if (pedido) tx.set(pedido.ref, { cobroId: ref.id, vendidoAt: ahora, actualizadoAt: ahora }, { merge: true }); // R245 · el pedido queda «vendido»
+      if (svEntrega) { cli.data.servicios = cli.data.servicios.map((x) => (x.compraId === entregaId ? { ...x, ventaId: ref.id } : x)); tx.set(cli.ref, { servicios: cli.data.servicios }, { merge: true }); }
       if (vence && Array.isArray(cli.data.servicios)) { // la ficha del cliente muestra la nueva fecha (misma URL)
-        const k = claveP(plataforma).replace(/-/g, ''); const sv = cli.data.servicios.map((x) => (claveP(x.plataformaNombre || x.plataforma).replace(/-/g, '') === k ? { ...x, fechaRenovacion: vence.split('-').reverse().join('/') } : x));
+        const k = claveP(plataforma).replace(/-/g, ''); const sv = cli.data.servicios.map((x) => ((svLigado ? x.compraId === svLigado.compraId : claveP(x.plataformaNombre || x.plataforma).replace(/-/g, '') === k) ? { ...x, fechaRenovacion: vence.split('-').reverse().join('/') } : x)); // R245 · con pedido/entrega, solo ESA cuenta
         if (JSON.stringify(sv) !== JSON.stringify(cli.data.servicios)) tx.set(cli.ref, { servicios: sv }, { merge: true });
       }
       auditar(tx, db, actor, { accion: 'registrar_cobro', objetivo: `${C.COB}/${ref.id}`, antes: null, despues: datos, operationId }, ahora);
@@ -517,6 +527,23 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       return { duplicado: false, cobroId: ref.id };
     });
     return ok(r);
+  }
+
+  // R245 · Lo que Sublicuentas ya le entregó a Diana y todavía no tiene venta: pedidos entregados y cuentas entregadas a la ficha
+  if (accion === 'por_vender') {
+    const allianceId = alianzaDe(); if (!ALZ.MARCAS[allianceId]) return no(400, 'Falta alianza.');
+    const [ps, cs] = await Promise.all([db.collection(C.PED).where('allianceId', '==', allianceId).get(), db.collection(C.CLI).where('allianceId', '==', allianceId).get()]);
+    const clientes = new Map(cs.docs.map((d) => [d.id, d.data() || {}]));
+    const yaPedido = new Set(); const items = [];
+    ps.docs.forEach((d) => { const x = d.data() || {}; if (x.allianceId !== allianceId) return; yaPedido.add(d.id);
+      if (!['ENTREGADO', 'RESUELTO'].includes(x.estado) || x.cobroId) return;
+      const c = clientes.get(x.clienteId) || {}; const sv = (c.servicios || []).find((s2) => s2.compraId === d.id) || {};
+      items.push({ clave: `p:${d.id}`, pedidoId: d.id, pedidoCodigo: x.codigo, clienteId: x.clienteId, codigo: x.clienteCodigo, nombre: x.clienteNombre, plataforma: x.plataforma, dispositivo: x.dispositivo || sv.dispositivo || '', perfil: sv.perfil || '', entregadoAt: x.actualizadoAt || x.creadoAt || null, vence: aYmdF(sv.fechaRenovacion) || null }); });
+    cs.docs.forEach((d) => { const c = d.data() || {}; if (c.allianceId !== allianceId) return;
+      (c.servicios || []).forEach((sv) => { if (sv.origenEntrega !== 'sublicuentas' || sv.ventaId || yaPedido.has(sv.compraId)) return;
+        items.push({ clave: `e:${d.id}:${sv.compraId}`, entregaCompraId: sv.compraId, clienteId: d.id, codigo: c.codigo, nombre: c.nombre, plataforma: sv.plataformaNombre || sv.plataforma, dispositivo: sv.dispositivo || '', perfil: sv.perfil || '', entregadoAt: sv.entregadoAt || null, vence: aYmdF(sv.fechaRenovacion) || null }); }); });
+    items.sort((a, b2) => String(b2.entregadoAt || '').localeCompare(String(a.entregadoAt || '')));
+    return ok({ items });
   }
 
   if (accion === 'confirmar_cobros') { // lote de cobros pendientes que ya entraron (doble clic no duplica)
@@ -768,7 +795,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
 
   // ================================================================ R216 · ETAPA D completa — pedidos/entregas, combos, analítica, reportes
   const ESTADOS_PEDIDO = ['SOLICITADO', 'EN_PROCESO', 'ENTREGADO', 'INCIDENCIA', 'RESUELTO', 'RECHAZADO'];
-  const vistaPedido = (id, d) => ({ id, codigo: d.codigo, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo, clienteNombre: d.clienteNombre, plataforma: d.plataforma, tipo: d.tipo, dispositivo: d.dispositivo || '', nota: d.nota || '',
+  const vistaPedido = (id, d) => ({ id, codigo: d.codigo, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo, clienteNombre: d.clienteNombre, plataforma: d.plataforma, tipo: d.tipo, dispositivo: d.dispositivo || '', cobroId: d.cobroId || null, vendidoAt: d.vendidoAt || null, nota: d.nota || '',
     estado: d.estado, cuentaRef: d.cuentaRef || '', respuesta: d.respuesta || '', incidencia: d.incidencia || '', creadoAt: d.creadoAt, actualizadoAt: d.actualizadoAt || d.creadoAt, historial: d.historial || [] });
 
   const DISPOSITIVOS = ['TV', 'Celular', 'PC', 'Tablet'];
@@ -992,6 +1019,10 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     return Math.max(0, Math.max(1, Number(d.capacidad) || 1) - ocup);
   };
 
+  // R246 · clave de Inventario de una línea de la ficha (netflix, vipnetflix…), para buscar el reemplazo en la misma plataforma
+  const platEntrega = (x) => { if (PLATS_ENTREGA[x.plataforma]) return x.plataforma; const k = claveP(x.plataformaNombre || x.plataforma || '');
+    return Object.keys(PLATS_ENTREGA).find((p) => claveP(PLATS_ENTREGA[p]) === k) || Object.keys(PLATS_ENTREGA).find((p) => platKey(PLATS_ENTREGA[p]) === platKey(x.plataformaNombre || x.plataforma || '')) || ''; };
+
   if (accion === 'inventario_libre') { // cuentas con espacio, de una plataforma (sin claves)
     const bloqueo = soloSub(); if (bloqueo) return bloqueo;
     const plat = String(b.plataforma || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
@@ -1052,9 +1083,92 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const aid = idSeguro(b.allianceId); if (!ALZ.MARCAS[aid]) return no(400, 'Falta alianza.');
     const snap = await db.collection(C.CLI).where('allianceId', '==', aid).get();
     const lista = [];
-    snap.docs.forEach((doc) => { const cd = doc.data() || {}; (cd.servicios || []).forEach((x) => { if (x.origenEntrega === 'sublicuentas') lista.push({ clienteId: doc.id, codigo: cd.codigo, nombre: cd.nombre, plataforma: x.plataformaNombre || x.plataforma, correo: x.correo || '', perfil: x.perfil || '', vence: (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(x.fechaRenovacion || '') || []).slice(1).reverse().join('-') || null, entregadoAt: x.entregadoAt || null }); }); });
-    lista.sort((a, b2) => String(b2.entregadoAt || '').localeCompare(String(a.entregadoAt || '')));
-    return ok({ entregas: lista.slice(0, 300) });
+    // R246 · también las cuentas que Diana ya tenía (subidas por Excel) para poder reemplazarlas; `origen` dice de dónde vino.
+    snap.docs.forEach((doc) => { const cd = doc.data() || {}; if (cd.estado === 'inactivo') return; (cd.servicios || []).forEach((x, idx) => { if (x.origenEntrega !== 'sublicuentas' && !x.correo) return;
+      const plat = x.plataformaNombre || x.plataforma;
+      lista.push({ clienteId: doc.id, idx, huella: huellaCuenta(plat, x.correo || ''), codigo: cd.codigo, nombre: cd.nombre, plataforma: plat, platKey: platEntrega(x), correo: x.correo || '', perfil: x.perfil || '', vence: (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(x.fechaRenovacion || '') || []).slice(1).reverse().join('-') || null, entregadoAt: x.entregadoAt || null, origen: x.origenEntrega === 'sublicuentas' ? 'entregada' : 'de Diana', reemplazadaAt: x.reemplazadaAt || null, reemplazos: Array.isArray(x.reemplazos) ? x.reemplazos.length : 0 }); }); });
+    lista.sort((a, b2) => String(b2.reemplazadaAt || b2.entregadoAt || '').localeCompare(String(a.reemplazadaAt || a.entregadoAt || '')) || String(a.codigo).localeCompare(String(b2.codigo)));
+    return ok({ entregas: lista.slice(0, 500) });
+  }
+
+  // R246 · Reemplazo de cuenta: cuando una cuenta de un cliente de Diana falla, Sublicuentas le pone OTRA (del Inventario
+  // o escrita a mano) en la MISMA línea de la ficha: misma fecha de vencimiento, mismo enlace, misma venta. Opcional: costo
+  // nuevo de la cuenta (lo que Diana le paga a Sublicuentas desde la próxima venta/renovación). Nada se borra: la línea guarda
+  // el historial (correo enmascarado, sin claves) y la bitácora el antes/después. El cupo de la cuenta vieja se libera en Inventario.
+  if (accion === 'reemplazar_cuenta') {
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const aid = actor.allianceId;
+    const operationId = idSeguro(b.operationId); if (!operationId || operationId.length < 8) return no(400, 'Falta operationId.');
+    const idx = Number(b.idx); if (!Number.isInteger(idx) || idx < 0) return no(400, 'Falta la cuenta a reemplazar.');
+    const manual = b.modo === 'manual';
+    const correoM = txt(b.correo, 120), claveM = String(b.clave == null ? '' : b.clave).slice(0, 120);
+    if (manual && !correoM) return no(400, 'Escriba el correo de la cuenta nueva.');
+    const perfil = txt(b.perfil, 60), pin = txt(b.pin, 12), motivo = txt(b.motivo, 200);
+    if (pin && !/^\d{4,8}$/.test(pin)) return no(400, 'El PIN lleva solo números (4 a 8).');
+    let costoC = null; if (b.costo != null && String(b.costo).trim() !== '') { try { costoC = centavos(b.costo, 'Costo'); } catch (e) { return no(400, e.publico); } }
+    const cliRef = db.collection(C.CLI).doc(String(b.clienteId || '').replace(/[\/]/g, '').slice(0, 200) || '-');
+    const invRef = manual ? null : db.collection('inventario').doc(String(b.inventarioId || '').replace(/[\/]/g, '').slice(0, 200) || '-');
+    const opRef = db.collection(C.OPS).doc(`${aid}_${operationId}`), alzRef = db.collection(C.ALZ).doc(aid);
+    const r = await db.runTransaction(async (tx) => {
+      const op = await tx.get(opRef); if (op.exists) return { duplicado: true, ...(op.data() || {}) };
+      const cs = await tx.get(cliRef);
+      if (!cs.exists || (cs.data() || {}).allianceId !== aid) return { error: 'Ese cliente no es de Publinexthn.' };
+      const cd = cs.data() || {}, servicios = Array.isArray(cd.servicios) ? cd.servicios.slice() : [];
+      const sv = servicios[idx]; if (!sv) return { error: 'Esa cuenta ya no está en la ficha. Actualice la lista.' };
+      const platV = sv.plataformaNombre || sv.plataforma;
+      if (b.huella && b.huella !== huellaCuenta(platV, sv.correo || '')) return { error: 'La ficha cambió mientras tanto. Actualice la lista.' };
+      const viejoInvRef = sv.inventarioId ? db.collection('inventario').doc(String(sv.inventarioId)) : null;
+      const viejoInv = viejoInvRef ? await tx.get(viejoInvRef) : null;
+      const inv = invRef ? await tx.get(invRef) : null;
+      const alz = await tx.get(alzRef);
+      // A mano con el MISMO correo = solo se corrige clave/PIN/perfil: la cuenta sigue igual en Inventario.
+      const mismo = manual && correoM.toLowerCase() === String(sv.correo || '').trim().toLowerCase();
+      if (manual && !mismo && !claveM) return { error: 'Escriba la clave de la cuenta nueva.' };
+      let correo = correoM, clave = mismo ? (claveM || String(sv.clave || '')) : claveM, nuevoInvId = mismo ? (sv.inventarioId || null) : null, d = null;
+      if (mismo && !claveM && !pin && (!perfil || perfil === String(sv.perfil || '')) && costoC == null) return { error: 'No cambió nada.' };
+      if (!manual) {
+        if (!inv || !inv.exists) return { error: 'Esa cuenta ya no está en el inventario.' };
+        if (viejoInvRef && invRef.id === viejoInvRef.id) return { error: 'Es la misma cuenta que ya tiene: elija otra.' };
+        d = inv.data() || {};
+        if (!PLATS_ENTREGA[String(d.plataforma || '')]) return { error: 'Esa cuenta no es de una plataforma que se entrega a la alianza.' };
+        if (libresDe(d) < 1) return { error: 'Esa cuenta ya no tiene espacio libre: elija otra.' };
+        correo = String(d.correo || ''); clave = String(d.clave || ''); nuevoInvId = invRef.id;
+      }
+      if (!correo) return { error: 'La cuenta nueva no tiene correo.' };
+      const iso = new Date().toISOString(), compraId = sv.compraId || `reemplazo-${operationId}`.slice(0, 120), cliInv = `alz_${aid}_${cs.id}`;
+      // 1) Inventario: se libera el cupo de la cuenta vieja (las VIP pasan a revisión) y se ocupa el de la nueva.
+      if (!mismo && viejoInv && viejoInv.exists) {
+        const vd = viejoInv.data() || {}, quedan = (Array.isArray(vd.clientes) ? vd.clientes : []).filter((f) => !(f && f.clienteId === cliInv && (!sv.compraId || f.compraId === sv.compraId)));
+        const cap = Math.max(1, Number(vd.capacidad) || 1);
+        const histV = vd.plataforma === VIP.PLAT ? { estadoBodega: 'revision', historialBodega: [...(Array.isArray(vd.historialBodega) ? vd.historialBodega : []), { tipo: 'reemplazada', at: iso, por: actor.usuario, origen: 'alianza', clienteId: cliInv, motivo: motivo || null }].slice(-50) } : {};
+        tx.update(viejoInvRef, { clientes: quedan, ocupados: quedan.length, disponibles: Math.max(0, cap - quedan.length), ...histV, updatedAt: iso });
+      }
+      if (!manual) {
+        const fila = { nombre: `${cd.codigo} ${cd.nombre} · ${(ALZ.MARCAS[aid] || {}).nombre || aid}`.slice(0, 100), slot: perfil || '', pin: pin || '', clienteId: cliInv, compraId, alianza: aid, asignadoAt: iso, asignadoPor: actor.usuario, reemplazo: true };
+        const clientesInv = [...(Array.isArray(d.clientes) ? d.clientes : []), fila], cap = Math.max(1, Number(d.capacidad) || 1);
+        const hist = d.plataforma === VIP.PLAT ? { estadoBodega: 'asignado', historialBodega: [...(Array.isArray(d.historialBodega) ? d.historialBodega : []), { tipo: 'asignada', at: iso, por: actor.usuario, origen: 'alianza', clienteId: cliInv, compraId }].slice(-50) } : {};
+        tx.update(invRef, { clientes: clientesInv, ocupados: clientesInv.length, disponibles: Math.max(0, cap - clientesInv.length), ...hist, updatedAt: iso });
+      }
+      // 2) Ficha: la MISMA línea con los accesos nuevos; vence, venta y enlace no cambian.
+      const nombreP = platV;
+      const reemplazos = [...(Array.isArray(sv.reemplazos) ? sv.reemplazos : []), { at: ahora, por: actor.usuario, tipo: mismo ? 'edicion' : 'reemplazo', antes: enmascarar(sv.correo || ''), despues: enmascarar(correo), cambioClave: clave !== String(sv.clave || ''), cambioPin: !!pin, motivo: motivo || null }].slice(-20);
+      servicios[idx] = { ...sv, correo, clave, perfil: perfil || (manual ? sv.perfil || '' : ''), nombrePerfil: perfil || sv.nombrePerfil || cd.nombre, pinPerfil: pin || (manual ? sv.pinPerfil || '' : ''), inventarioId: nuevoInvId, cuentaRef: `${nombreP} · ${correo.slice(0, 60)}${perfil ? ' · perfil ' + perfil : ''}`.slice(0, 120), compraId, reemplazadaAt: ahora, reemplazadaPor: actor.usuario, reemplazos };
+      if (!nuevoInvId) delete servicios[idx].inventarioId;
+      tx.set(cliRef, { servicios, actualizadoAt: ahora }, { merge: true });
+      // 3) Costo de la cuenta nueva: el que escribió; si no escribió, sigue el de la cuenta vieja (si tenía).
+      const porCuenta = ((alz.exists && alz.data()) || {}).costosCuenta || {};
+      const hViejo = huellaCuenta(platV, sv.correo || ''), hNuevo = huellaCuenta(platV, correo);
+      const costoFinal = costoC != null ? costoC : (porCuenta[hNuevo] ? null : (porCuenta[hViejo] ? porCuenta[hViejo].costoCentavos : null));
+      if (costoFinal != null) tx.set(alzRef, { costosCuenta: { ...porCuenta, [hNuevo]: { costoCentavos: costoFinal, plataforma: platV, cuenta: enmascarar(correo), por: actor.usuario, at: ahora } } }, { merge: true });
+      tx.set(opRef, { clienteId: cs.id, accion: 'reemplazar_cuenta', at: ahora });
+      const queCambio = mismo ? [clave !== String(sv.clave || '') ? 'clave' : '', pin ? 'PIN' : '', perfil && perfil !== String(sv.perfil || '') ? 'perfil' : ''].filter(Boolean).join(', ') || 'datos' : 'cuenta';
+      // Bitácora y aviso SIN clave ni PIN.
+      auditar(tx, db, actor, { allianceId: aid, accion: 'reemplazar_cuenta', objetivo: `${C.CLI}/${cs.id}`, antes: { plataforma: platV, cuenta: enmascarar(sv.correo || ''), inventarioId: sv.inventarioId || null, costoCentavos: porCuenta[hViejo] ? porCuenta[hViejo].costoCentavos : null }, despues: { cuenta: enmascarar(correo), inventarioId: nuevoInvId, modo: mismo ? 'edicion' : manual ? 'manual' : 'inventario', cambioClave: clave !== String(sv.clave || ''), cambioPin: !!pin, costoCentavos: costoFinal != null ? costoFinal : (porCuenta[hNuevo] || {}).costoCentavos ?? null, motivo: motivo || null }, operationId }, ahora);
+      avisar(tx, db, { para: 'alianza', allianceId: aid, tipo: 'cuenta_reemplazada', ref: cs.id, texto: `${mismo ? `✏️ Sublicuentas actualizó ${queCambio} de una cuenta` : '🔁 Sublicuentas le reemplazó una cuenta'}\n${cd.codigo} ${cd.nombre} · ${nombreP}${perfil ? ' · perfil ' + perfil : ''}\nVence igual: ${sv.fechaRenovacion || '—'}\nLos accesos nuevos ya están en la ficha del cliente (el enlace es el mismo).` }, ahora);
+      return { duplicado: false, edicion: mismo, clienteId: cs.id, codigo: cd.codigo, plataforma: nombreP, costo: costoFinal != null ? L(costoFinal) : (porCuenta[hNuevo] ? L(porCuenta[hNuevo].costoCentavos) : null) };
+    });
+    if (r.error) return no(409, r.error);
+    return ok(r);
   }
 
   if (accion === 'ficha_cliente') { // enlace de la ficha + servicios SIN claves (Diana la comparte por WhatsApp)
