@@ -199,7 +199,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   const accion = txt(b.accion, 40);
   // R217 · Sublicuentas también puede crear clientes y ventas PARA Diana (quedan «pendiente de pago Diana»),
   // confirmar sus pagos y anular ventas pendientes. Trabaja «en nombre» de la alianza indicada; todo queda en bitácora.
-  const COMPARTIDAS = ['crear_cliente', 'registrar_cobro', 'confirmar_cobros', 'anular_cobro', 'guardar_sorteo', 'publicar_sorteo', 'realizar_sorteo']; // R222 · sorteos también
+  const COMPARTIDAS = ['crear_cliente', 'entregar_cuenta', 'registrar_cobro', 'confirmar_cobros', 'anular_cobro', 'guardar_sorteo', 'publicar_sorteo', 'realizar_sorteo']; // R222 · sorteos también
   if (actor.tipo === 'sublicuentas' && COMPARTIDAS.includes(accion)) {
     const aid = idSeguro(b.allianceId);
     if (!ALZ.MARCAS[aid]) return res.status(400).json({ ok: false, error: 'Falta alianza.' });
@@ -967,6 +967,84 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     });
     if (r.error) return no(409, r.error);
     return ok({ entregado: true, token: r.token });
+  }
+
+  // R241 · Sublicuentas le entrega a Diana una cuenta DE SU INVENTARIO, directo a la ficha del cliente, SIN precio
+  // (Diana sabe a cuánto vende). No crea cobro ni entra a corte; el costo de la cuenta sale de Costos de la alianza.
+  // En Bodega queda una fila manual «PUB-xxxx Nombre · Publinexthn» (las filas manuales nunca se purgan solas).
+  const PLATS_ENTREGA = { vipnetflix: 'Netflix VIP', netflix: 'Netflix Premium', disneyp: 'Disney Premium', disneys: 'Disney Standard', hbomax: 'HBO Max', primevideo: 'Prime Video', paramount: 'Paramount+', crunchyroll: 'Crunchyroll', vix: 'ViX', spotify: 'Spotify', youtube: 'YouTube', canva: 'Canva', deezer: 'Deezer', viki: 'Viki Rakuten', appletv: 'Apple TV', universal: 'Universal+', gemini: 'Gemini Pro', chatgpt: 'ChatGPT', oleada: 'Oleada TV', iptv: 'IPTV' };
+  const VIP = require('./_bodega-vip.js');
+  const libresDe = (d) => {
+    const ocup = Array.isArray(d.clientes) ? d.clientes.length : Number(d.ocupados || 0);
+    const est = String(d.estadoBodega || '').toLowerCase();
+    if (est === 'suspendido' || est === 'revision' || String(d.estado || 'activa') !== 'activa') return 0;
+    if (d.plataforma === VIP.PLAT) return VIP.estadoUnidad(d) === 'disponible' ? 1 : 0;
+    return Math.max(0, Math.max(1, Number(d.capacidad) || 1) - ocup);
+  };
+
+  if (accion === 'inventario_libre') { // cuentas con espacio, de una plataforma (sin claves)
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const plat = String(b.plataforma || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
+    if (!plat) return ok({ plataformas: Object.entries(PLATS_ENTREGA).map(([k, n]) => ({ k, n })) });
+    if (!PLATS_ENTREGA[plat]) return no(400, 'Plataforma no válida.');
+    const snap = await db.collection('inventario').where('plataforma', '==', plat).limit(1500).get();
+    const cuentas = snap.docs.map((d) => ({ id: d.id, d: d.data() || {} })).map(({ id, d }) => ({ id, correo: String(d.correo || ''), capacidad: Math.max(1, Number(d.capacidad) || 1), ocupados: Array.isArray(d.clientes) ? d.clientes.length : Number(d.ocupados || 0), libres: libresDe(d), proveedor: String(d.proveedor || '') }))
+      .filter((x) => x.libres > 0 && x.correo).sort((a, b2) => b2.libres - a.libres || a.correo.localeCompare(b2.correo)).slice(0, 300);
+    return ok({ plataforma: plat, nombre: PLATS_ENTREGA[plat], cuentas });
+  }
+
+  if (accion === 'entregar_cuenta') {
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const aid = actor.allianceId;
+    const operationId = idSeguro(b.operationId); if (!operationId || operationId.length < 8) return no(400, 'Falta operationId.');
+    const venceYmd = txt(b.vence, 10); try { M.periodoCorte(venceYmd); } catch (_) { return no(400, 'Elija hasta cuándo es la cuenta.'); }
+    const perfil = txt(b.perfil, 60), pin = txt(b.pin, 12);
+    if (pin && !/^\d{4,8}$/.test(pin)) return no(400, 'El PIN lleva solo números (4 a 8).');
+    const invRef = db.collection('inventario').doc(String(b.inventarioId || '').replace(/[\/]/g, '').slice(0, 200) || '-');
+    const cliRef = db.collection(C.CLI).doc(String(b.clienteId || '').replace(/[\/]/g, '').slice(0, 200) || '-');
+    const opRef = db.collection(C.OPS).doc(`${aid}_${operationId}`);
+    const r = await db.runTransaction(async (tx) => {
+      const op = await tx.get(opRef); if (op.exists) return { duplicado: true, ...(op.data() || {}) };
+      const [inv, cs] = [await tx.get(invRef), await tx.get(cliRef)];
+      if (!cs.exists || (cs.data() || {}).allianceId !== aid) return { error: 'Ese cliente no es de Publinexthn.' };
+      if (!inv.exists) return { error: 'Esa cuenta ya no está en el inventario.' };
+      const d = inv.data() || {}, cd = cs.data() || {};
+      const plat = String(d.plataforma || '');
+      if (!PLATS_ENTREGA[plat]) return { error: 'Esa cuenta no es de una plataforma que se entrega a la alianza.' };
+      if (libresDe(d) < 1) return { error: 'Esa cuenta ya no tiene espacio libre: elija otra.' };
+      const iso = new Date().toISOString(), compraId = `entrega-${operationId}`.slice(0, 120);
+      const fila = { nombre: `${cd.codigo} ${cd.nombre} · ${(ALZ.MARCAS[aid] || {}).nombre || aid}`.slice(0, 100), slot: perfil || '', pin: pin || '', clienteId: `alz_${aid}_${cs.id}`, compraId, alianza: aid, asignadoAt: iso, asignadoPor: actor.usuario };
+      const clientesInv = [...(Array.isArray(d.clientes) ? d.clientes : []), fila];
+      const cap = Math.max(1, Number(d.capacidad) || 1);
+      const hist = plat === VIP.PLAT ? { estadoBodega: 'asignado', historialBodega: [...(Array.isArray(d.historialBodega) ? d.historialBodega : []), { tipo: 'asignada', at: iso, por: actor.usuario, origen: 'alianza', clienteId: fila.clienteId, compraId }].slice(-50) } : {};
+      tx.update(invRef, { clientes: clientesInv, ocupados: clientesInv.length, disponibles: Math.max(0, cap - clientesInv.length), ...hist, updatedAt: iso });
+      const servicios = Array.isArray(cd.servicios) ? cd.servicios.slice() : [];
+      const nombreP = PLATS_ENTREGA[plat];
+      const nuevo = { compraId, plataforma: plat, plataformaNombre: nombreP, fechaRenovacion: dmy(venceYmd), correo: String(d.correo || ''), clave: String(d.clave || ''), perfil, nombrePerfil: perfil || cd.nombre, pinPerfil: pin, inventarioId: invRef.id, cuentaRef: `${nombreP} · ${String(d.correo || '').slice(0, 60)}${perfil ? ' · perfil ' + perfil : ''}`.slice(0, 120), entregadoAt: ahora, entregadoPor: actor.usuario, origenEntrega: 'sublicuentas' };
+      // Si ya tenía ese servicio sin cuenta (p. ej. subido por Excel), se completa esa misma línea; si no, se agrega.
+      const i = servicios.findIndex((x) => (x.plataforma === plat || claveP(x.plataformaNombre || '') === claveP(nombreP)) && !x.correo && !x.inventarioId);
+      if (i >= 0) servicios[i] = { ...servicios[i], ...nuevo, compraId: servicios[i].compraId || compraId, precioReferenciaCentavos: servicios[i].precioReferenciaCentavos }; else servicios.push(nuevo);
+      let token = cd.tokenAcceso;
+      if (!token) { token = require('crypto').randomBytes(16).toString('base64url'); tx.set(db.collection('enlaces').doc(token), { tipo: 'beneficiario', beneficiarioKey: 'titular', coleccion: C.CLI, allianceId: aid, clienteId: cs.id, activo: true, creadoAt: ahora }); }
+      tx.set(cliRef, { servicios, tokenAcceso: token, actualizadoAt: ahora }, { merge: true });
+      tx.set(opRef, { clienteId: cs.id, inventarioId: invRef.id, accion: 'entregar_cuenta', at: ahora });
+      // Bitácora y aviso SIN clave ni PIN.
+      auditar(tx, db, actor, { allianceId: aid, accion: 'entregar_cuenta', objetivo: `${C.CLI}/${cs.id}`, despues: { plataforma: nombreP, inventarioId: invRef.id, perfil: perfil || null, vence: venceYmd, conClave: !!d.clave }, operationId }, ahora);
+      avisar(tx, db, { para: 'alianza', allianceId: aid, tipo: 'cuenta_entregada', ref: cs.id, texto: `🎁 Sublicuentas le entregó una cuenta\n${cd.codigo} ${cd.nombre} · ${nombreP}${perfil ? ' · perfil ' + perfil : ''}\nVence: ${dmy(venceYmd)}\nLos accesos ya están en la ficha del cliente. Usted pone el precio cuando le cobre.` }, ahora);
+      return { duplicado: false, clienteId: cs.id, codigo: cd.codigo, plataforma: nombreP, token };
+    });
+    if (r.error) return no(409, r.error);
+    return ok(r);
+  }
+
+  if (accion === 'cuentas_entregadas') { // lo que Sublicuentas le ha entregado (sin claves)
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const aid = idSeguro(b.allianceId); if (!ALZ.MARCAS[aid]) return no(400, 'Falta alianza.');
+    const snap = await db.collection(C.CLI).where('allianceId', '==', aid).get();
+    const lista = [];
+    snap.docs.forEach((doc) => { const cd = doc.data() || {}; (cd.servicios || []).forEach((x) => { if (x.origenEntrega === 'sublicuentas') lista.push({ clienteId: doc.id, codigo: cd.codigo, nombre: cd.nombre, plataforma: x.plataformaNombre || x.plataforma, correo: x.correo || '', perfil: x.perfil || '', vence: (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(x.fechaRenovacion || '') || []).slice(1).reverse().join('-') || null, entregadoAt: x.entregadoAt || null }); }); });
+    lista.sort((a, b2) => String(b2.entregadoAt || '').localeCompare(String(a.entregadoAt || '')));
+    return ok({ entregas: lista.slice(0, 300) });
   }
 
   if (accion === 'ficha_cliente') { // enlace de la ficha + servicios SIN claves (Diana la comparte por WhatsApp)
