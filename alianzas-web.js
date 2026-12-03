@@ -62,7 +62,7 @@
   }
 
   // R246 · Reemplazar cuenta: tabla con buscador y formulario en la misma fila
-  var rzF = { q: '', abierta: '', modo: 'manual', cuentas: null, msg: null, pend: null };
+  var rzF = { q: '', abierta: '', modo: 'manual', cuentas: null, msg: null, pend: null, que: 'ambos' };
   function rzClave(x) { return x.clienteId + ':' + x.idx; }
   function rzTabla() {
     var q = rzF.q.trim().toLowerCase();
@@ -79,29 +79,30 @@
     }).join('') + '</div>' + (xs.length > 200 ? '<p class="fz-sub">Mostrando 200 de ' + xs.length + '. Use el buscador.</p>' : '');
   }
   // R249 · Mensaje de entrega para DIANA (su WhatsApp, nunca un grupo): accesos + enlace de la ficha del cliente
-  function rzTexto(d) {
+  function rzTexto(d, que) { // que: 'ambos' | 'acceso' | 'ficha' (R250)
+    que = que || 'ambos';
     var tit = d.tipo === 'reemplazo' ? '🔁 Reemplazo de acceso ' : d.tipo === 'actualizacion' ? '✏️ Actualización de acceso ' : '🔥 Entrega de acceso ';
     var base = String((window.AlianzasConfig || {}).apiBase || location.origin).replace(/\/$/, '');
     var esCorreo = /@/.test(d.correo || '');
-    var l = [tit + d.plataforma + (d.tipo === 'entrega' ? ' 🔥' : ''), '',
-      '👤 Cliente: *' + d.nombre + '* (' + d.codigo + ')',
-      (esCorreo ? '📧 Correo: ' : '👤 Usuario: ') + (d.correo || '—'),
-      '🔑 Contraseña: ' + (d.clave || '—')];
-    if (d.perfil) l.push('🙋 Perfil: ' + d.perfil);
-    if (d.pin) l.push('🔢 PIN: ' + d.pin);
-    if (d.dispositivo) l.push('📺 Dispositivo: ' + d.dispositivo);
+    var l = [tit + d.plataforma + (d.tipo === 'entrega' ? ' 🔥' : ''), '', '👤 Cliente: *' + d.nombre + '*'];
+    if (que !== 'ficha') {
+      l.push((esCorreo ? '📧 Correo: ' : '👤 Usuario: ') + (d.correo || '—'), '🔑 Contraseña: ' + (d.clave || '—'));
+      if (d.perfil) l.push('🙋 Perfil: ' + d.perfil);
+      if (d.pin) l.push('🔢 PIN: ' + d.pin);
+      if (d.dispositivo) l.push('📺 Dispositivo: ' + d.dispositivo);
+    }
     l.push('📅 Renovación: ' + (d.vence || '—'));
-    if (d.tipo !== 'entrega') l.push('', '⚠️ La cuenta anterior ya no sirve: use estos datos nuevos.');
-    if (d.token) l.push('', '🔗 Ficha del cliente (con su marca):', base + '/c/' + d.token);
-    l.push('', '🚨 Condiciones del servicio:', '📌 Garantía vigente durante el periodo contratado.', '', '🚀 Sublicuentas');
+    if (que !== 'acceso' && d.token) l.push('', '🔗 Ficha del cliente:', base + '/c/' + d.token);
+    l.push('', '🚨 Condiciones del servicio:', '📌 Garantía vigente durante el periodo contratado.', '', '🚀 Publinexthn');
     return l.join('\n');
   }
   function rzMsgHtml(m) {
     if (m.cargando) return '<div class="rz-msg"><p class="fz-sub">Armando el mensaje…</p></div>';
     if (m.error) return '<div class="rz-msg"><p class="fz-sub">' + esc(m.error) + '</p></div>';
-    return '<div class="rz-msg"><div class="fz-sub" style="margin-bottom:6px">Mensaje para Diana' + (m.d.telefonoDiana ? ' · WhatsApp +' + esc(m.d.telefonoDiana) : '') + ' <small>(mándelo a ella directo, no a grupos)</small></div><pre class="rz-pre">' + esc(rzTexto(m.d)) + '</pre>' +
+    return '<div class="rz-msg"><div class="fz-sub" style="margin-bottom:6px">Mensaje para Diana' + (m.d.telefonoDiana ? ' · WhatsApp +' + esc(m.d.telefonoDiana) : '') + ' <small>(mándelo a ella directo, no a grupos)</small></div><div class="vz-chips" style="margin:0 0 8px">' + [['ambos', 'Acceso + ficha'], ['acceso', 'Solo acceso'], ['ficha', 'Solo ficha (enlace)']].filter(function (o) { return m.d.token || o[0] === 'acceso'; }).map(function (o) { return '<button type="button" class="vz-chip" data-rz-que="' + o[0] + '" aria-pressed="' + (rzQue(m) === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div><pre class="rz-pre">' + esc(rzTexto(m.d, rzQue(m))) + '</pre>' +
       '<div class="rz-btns" style="justify-content:flex-start"><button type="button" class="fz-btn sm" data-rz-wa>WhatsApp a Diana</button><button type="button" class="fz-btn sec sm" data-rz-copiar>Copiar mensaje</button>' + (m.d.token ? '<button type="button" class="fz-btn sec sm" data-rz-copiar-link>Copiar enlace de la ficha</button>' : '') + '<button type="button" class="fz-btn sec sm" data-rz-msg-cerrar>Cerrar</button></div></div>';
   }
+  function rzQue(m) { return m.d && !m.d.token ? 'acceso' : (rzF.que || 'ambos'); }
   function rzAbrirMsg(x) {
     var k = rzClave(x); rzF.msg = { k: k, cargando: true }; var t0 = host.querySelector('[data-en-tabla]'); if (t0) t0.innerHTML = rzTabla();
     api('acceso_para_diana', { clienteId: x.clienteId, idx: x.idx }).then(function (d) { if (rzF.msg && rzF.msg.k === k) rzF.msg = { k: k, d: d }; })
@@ -435,10 +436,11 @@
   function enClick(e) {
     var b = e.target.closest('button'); if (!b || !host.contains(b)) return;
     if (b.dataset.rzMsg) { var xm = (datos.ent || []).filter(function (x) { return rzClave(x) === b.dataset.rzMsg; })[0]; if (rzF.msg && rzF.msg.k === b.dataset.rzMsg) { rzF.msg = null; rzRepintar(); return; } if (xm) rzAbrirMsg(xm); return; } // R249
+    if (b.dataset.rzQue) { rzF.que = b.dataset.rzQue; rzRepintar(); return; } // R250 · acceso, ficha o ambos
     if (b.hasAttribute('data-rz-msg-cerrar')) { rzF.msg = null; rzRepintar(); return; }
-    if (b.hasAttribute('data-rz-copiar') && rzF.msg && rzF.msg.d) { rzCopiar(rzTexto(rzF.msg.d), 'Mensaje copiado.'); return; }
+    if (b.hasAttribute('data-rz-copiar') && rzF.msg && rzF.msg.d) { rzCopiar(rzTexto(rzF.msg.d, rzQue(rzF.msg)), 'Mensaje copiado.'); return; }
     if (b.hasAttribute('data-rz-copiar-link') && rzF.msg && rzF.msg.d) { rzCopiar(String((window.AlianzasConfig || {}).apiBase || location.origin).replace(/\/$/, '') + '/c/' + rzF.msg.d.token, 'Enlace copiado.'); return; }
-    if (b.hasAttribute('data-rz-wa') && rzF.msg && rzF.msg.d) { var uw = 'https://wa.me/' + (rzF.msg.d.telefonoDiana || '') + '?text=' + encodeURIComponent(rzTexto(rzF.msg.d)); var CFw = window.AlianzasConfig || {}; if (typeof CFw.abrir === 'function') CFw.abrir(uw); else window.open(uw, '_blank', 'noopener'); return; }
+    if (b.hasAttribute('data-rz-wa') && rzF.msg && rzF.msg.d) { var uw = 'https://wa.me/' + (rzF.msg.d.telefonoDiana || '') + '?text=' + encodeURIComponent(rzTexto(rzF.msg.d, rzQue(rzF.msg))); var CFw = window.AlianzasConfig || {}; if (typeof CFw.abrir === 'function') CFw.abrir(uw); else window.open(uw, '_blank', 'noopener'); return; }
     if (b.dataset.rzAbrir) { rzF.abierta = rzF.abierta === b.dataset.rzAbrir ? '' : b.dataset.rzAbrir; rzF.modo = 'manual'; rzRepintar(); return; } // R246
     if (b.dataset.rzModo) { rzF.modo = b.dataset.rzModo; rzRepintar(); return; }
     if (b.dataset.rzOk) {
@@ -473,7 +475,7 @@
       }); return;
     }
     if (b.dataset.alVz) { vzF.est = b.dataset.alVz; pintar(); return; } // R239
-    if (b.dataset.alSub) { sub = b.dataset.alSub; rzF = { q: '', abierta: '', modo: 'manual', cuentas: null, msg: null, pend: null }; imp = { filas: null, previa: null, error: '', leyendo: false }; cargar(); return; }
+    if (b.dataset.alSub) { sub = b.dataset.alSub; rzF = { q: '', abierta: '', modo: 'manual', cuentas: null, msg: null, pend: null, que: 'ambos' }; imp = { filas: null, previa: null, error: '', leyendo: false }; cargar(); return; }
     if (b.hasAttribute('data-al-iplant')) { var aP = document.createElement('a'); aP.href = '/assets/alianza/Plantilla_Publinexthn.xlsx'; aP.download = 'Plantilla_Publinexthn.xlsx'; document.body.appendChild(aP); aP.click(); aP.remove(); return; }
     if (b.hasAttribute('data-al-iok')) { if (!imp.previa || !imp.previa.listo) return; if (!confirm('¿Importar ' + imp.previa.servicios + ' servicio(s) de ' + imp.previa.personas + ' cliente(s) de Diana?')) return; accion(b, function () { return api('importar_confirmar', Object.assign({ loteId: imp.previa.loteId }, imp.filas)).then(function (r) { imp = { filas: null, previa: null, error: '', leyendo: false }; alert(r.duplicado ? 'Ese archivo ya estaba importado.' : 'Listo: ' + r.clientesNuevos + ' clientes nuevos, ' + r.servicios + ' servicios y ' + (r.fichas || 0) + ' fichas.'); }); }); return; }
     if (b.dataset.alIrev) { var mI = prompt('Motivo para revertir la importación:', ''); if (!mI) return; accion(b, function () { return api('importar_revertir', { loteId: b.dataset.alIrev, motivo: mI }); }); return; }
