@@ -314,7 +314,7 @@ async function publicPortal(db, req, res) {
     const metodos = mp.autorizado ? (mp.lista || []).map(m => ({ nombre: clean(m.nombre, 60), titular: clean(m.titular, 80), cuenta: clean(m.cuenta, 40), nota: clean(m.nota, 120), logoKey: LOGO_KEYS.has(clean(m.logoKey, 30)) ? clean(m.logoKey, 30) : 'custom', activo: true })) : []; // R229 · logo de la biblioteca
     const hoyS = todayHonduras();
     const sor = await db.collection('alianza_sorteos').where('allianceId', '==', pd.allianceId).get();
-    const hayS = sor.docs.some(d => { const x = d.data() || {}; return x.allianceId === pd.allianceId && ['activo', 'sorteado'].includes(x.estado) && String(x.fechaInicio || '') <= hoyS; }); // R221
+    const hayS = true; void sor; void hoyS; // R251 · la sección Sorteos SIEMPRE se ve en la ficha de Publinexthn (sin sorteo publicado dice «No hay sorteos activos»)
     return res.status(200).json({ ok: true, marca: pd.allianceId, promociones: [], metodosPago: metodos, avisoPago: '', secciones: { promociones: false, pagos: metodos.length > 0, sorteos: hayS } });
   }
   const clientId = clean((pointer.data() || {}).clienteId, 150);

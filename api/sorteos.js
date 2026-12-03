@@ -960,7 +960,7 @@ async function publicLoadAlianza(db, enlace) {
         ganador: x.ganador ? { nombre: sorteoClean(x.ganador.clienteNombre, 100).split(" ")[0] || "Cliente", telefono: "", codigo: sorteoClean(x.ganador.codigo, 80) } : null,
         ganadorActual: gano, eleccion: gano ? { premioId: "premio", premioNombre: sorteoClean((x.premio || {}).nombre, 120), estado: "pendiente", codigo: "", cupon: "", instrucciones: "Publinexthn le contactará para entregarle su premio." } : null };
     }).sort((a, c) => String(c.fechaInicio).localeCompare(String(a.fechaInicio)));
-  return { ok: true, habilitado: sorteos.length > 0, cliente: { clientId, nivel: "inicial", nivelNombre: "Inicial", bono: 0, ciclos: 0 }, sorteos };
+  return { ok: true, habilitado: true, cliente: { clientId, nivel: "inicial", nivelNombre: "Inicial", bono: 0, ciclos: 0 }, sorteos };
 }
 
 async function publicLoad(db, token) {

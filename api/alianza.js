@@ -872,9 +872,22 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const allianceId = alianzaDe(); if (!allianceId) return no(400, 'Falta alianza.');
     const tabla = await costosTabla(allianceId);
     const combos = (await db.collection(C.COM).where('allianceId', '==', allianceId).get()).docs.map((x) => ({ id: x.id, ...(x.data() || {}) }))
-      .filter((c) => !c.archivado || b.todos === true).map((c) => ({ id: c.id, nombre: c.nombre, precio: L(c.precioCentavos), campana: c.campana || '', hasta: c.hasta || null, archivado: !!c.archivado, ...evaluarCombo(c, tabla) }))
+      .filter((c) => !c.borrado && (!c.archivado || b.todos === true)).map((c) => ({ id: c.id, nombre: c.nombre, precio: L(c.precioCentavos), campana: c.campana || '', hasta: c.hasta || null, archivado: !!c.archivado, ...evaluarCombo(c, tabla) }))
       .sort((a, c) => String(a.nombre).localeCompare(String(c.nombre)));
     return ok({ combos });
+  }
+
+  if (accion === 'borrar_combo') { // R251 · Diana borra un combo. Si ya tiene ventas, no se pierde la historia: queda oculto (borrado) y las ventas siguen igual.
+    const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
+    const doc = await leerPropio(db, C.COM, b.id, actor); if (!doc) return no(404, 'No existe.');
+    const usado = (await db.collection(C.COB).where('allianceId', '==', actor.allianceId).get()).docs.some((x) => ((x.data() || {}).comboId || null) === doc.id);
+    if (usado) {
+      await db.runTransaction(async (tx) => { tx.set(doc.ref, { archivado: true, borrado: true, borradoAt: ahora, actualizadoAt: ahora }, { merge: true }); auditar(tx, db, actor, { accion, objetivo: `${C.COM}/${doc.id}`, antes: { nombre: doc.data.nombre }, despues: { borrado: true, conVentas: true } }, ahora); });
+    } else {
+      await db.collection(C.AUD).add({ allianceId: actor.allianceId, actorTipo: actor.tipo, actorUsuario: actor.usuario, sid: actor.sid || null, at: ahora, accion, objetivo: `${C.COM}/${doc.id}`, antes: { nombre: doc.data.nombre, items: doc.data.items || [], precioCentavos: doc.data.precioCentavos || 0 }, despues: null });
+      await doc.ref.delete();
+    }
+    return ok({ id: doc.id, borrado: true, conVentas: usado });
   }
 
   if (accion === 'guardar_combo' || accion === 'archivar_combo') {
