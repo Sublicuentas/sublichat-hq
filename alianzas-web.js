@@ -13,12 +13,15 @@
   function corteAnterior() { var p = hoyHN().split('-').map(Number); if (p[2] > 15) return p[0] + '-' + String(p[1]).padStart(2, '0') + '-A'; return p[1] === 1 ? (p[0] - 1) + '-12-B' : p[0] + '-' + String(p[1] - 1).padStart(2, '0') + '-B'; }
 
   function api(accion, datos) {
+    // R241 · en la APK la llamada la hace la app (con su sesión de Firebase); en la web, el interceptor pone el token
+    var CFG = window.AlianzasConfig || {};
+    if (typeof CFG.post === 'function') return Promise.resolve(CFG.post(Object.assign({ accion: accion, allianceId: ALZ }, datos || {}))).then(function (j) { if (!j || j.ok === false) throw new Error((j && j.error) || 'No se pudo completar.'); return j; });
     return fetch('/api/alianza', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ accion: accion, allianceId: ALZ }, datos || {})) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.error || 'No se pudo completar.'); return j; }); });
   }
 
   var host = null, sub = 'resumen', datos = null, error = '', entregando = '';
-  var SUBS = [['resumen', 'Resumen'], ['ventas', 'Ventas para Diana'], ['pedidos', 'Pedidos'], ['renovaciones', 'Renovaciones'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sorteos', 'Sorteos'], ['sesiones', 'Accesos']];
+  var SUBS = [['resumen', 'Resumen'], ['entregar', 'Entregar cuenta'], ['ventas', 'Ventas para Diana'], ['pedidos', 'Pedidos'], ['renovaciones', 'Renovaciones'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sorteos', 'Sorteos'], ['sesiones', 'Accesos']];
 
   function cargar() {
     datos = null; error = ''; pintar();
@@ -27,6 +30,7 @@
     else if (sub === 'costos') p = Promise.all([api('mi_negocio'), api('listar_cobros'), api('listar_cargos'), api('listar_cuentas')]).then(function (r) { return { n: r[0], cobros: r[1].cobros.filter(function (x) { return !x.corteId; }), cg: r[2], ctas: r[3] }; });
     else if (sub === 'cortes') p = Promise.all([api('listar_cortes'), api('ver_corte', { periodoId: corteAnterior() }), api('ver_corte')]).then(function (r) { return { l: r[0], ant: r[1], act: r[2] }; });
     else if (sub === 'pedidos') p = api('listar_pedidos');
+    else if (sub === 'entregar') p = Promise.all([api('listar_clientes'), api('inventario_libre'), api('cuentas_entregadas')]).then(function (r) { enF.cuentas = null; enF.plat = ''; return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), plats: r[1].plataformas, ent: r[2].entregas }; }); // R241
     else if (sub === 'renovaciones') p = Promise.all([api('tablero'), api('listar_cobros')]).then(function (r) { return { t: r[0], cobros: r[1].cobros }; }); // R237
     else if (sub === 'ventas') p = Promise.all([api('listar_clientes'), api('listar_combos'), api('listar_cobros', { pendientes: true })]).then(function (r) { return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), combos: r[1].combos, pend: r[2].cobros }; });
     else if (sub === 'sorteos') p = api('listar_sorteos');
@@ -37,6 +41,25 @@
 
   function fila(a, b) { return '<div class="pw-row al-fila"><span>' + a + '</span><b>' + b + '</b></div>'; }
   function resumenCorte(r) { return fila('Cobrado (' + r.incluidos + ')', esc(r.ingresos)) + fila('Costo de cuentas', esc(r.costos)) + fila('Ganancia', esc(r.utilidad)) + fila('50 % Diana', esc(r.parteDiana)) + fila('50 % Sublicuentas', esc(r.parteSublicuentas)) + (r.cargos || []).map(function (c) { return fila(esc(c.descripcion) + (c.reparto === '50/50' ? ' (50/50)' : ''), esc(c.costo)); }).join('') + fila('<b>Diana paga</b>', '<span class="al-rojo">' + esc(r.aPagar) + '</span>'); }
+
+  // R241 · Entregar cuenta: estado del formulario y plazos
+  var enF = { plat: '', cuentas: null };
+  function enSumar(ymd, k) {
+    var p = ymd.split('-').map(Number);
+    if (k === 'd31') { var d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + 31, 12)); return d.toISOString().slice(0, 10); }
+    var n = Number(k.slice(1)), t = new Date(Date.UTC(p[0], p[1] - 1 + n, 1, 12)), ult = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0, 12)).getUTCDate();
+    t.setUTCDate(Math.min(p[2], ult)); return t.toISOString().slice(0, 10);
+  }
+  function enCargarCuentas(plat) {
+    var sel = host.querySelector('[data-en="inv"]'); if (!sel) return;
+    enF.plat = plat; sel.disabled = true; sel.innerHTML = '<option value="">' + (plat ? 'Buscando cuentas libres…' : 'Primero elija el servicio') + '</option>';
+    if (!plat) return;
+    api('inventario_libre', { plataforma: plat }).then(function (r) {
+      if (enF.plat !== plat) return;
+      sel.innerHTML = r.cuentas.length ? '<option value="">— Elegir cuenta (' + r.cuentas.length + ' con espacio) —</option>' + r.cuentas.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.correo) + ' · ' + c.libres + ' libre' + (c.libres === 1 ? '' : 's') + ' de ' + c.capacidad + (c.proveedor ? ' · ' + esc(c.proveedor) : '') + '</option>'; }).join('') : '<option value="">No hay cuentas libres de ' + esc(r.nombre) + ' en el inventario</option>';
+      sel.disabled = !r.cuentas.length;
+    }).catch(function (e) { sel.innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
+  }
 
   // R239 · Vencimientos con filtros y colores (estado, nombre, servicio, fechas); el filtro se conserva al actualizar
   var VZ_EST = [['urg', 'Urgentes'], ['vencido', 'Vencidos'], ['hoy', 'Vence hoy'], ['manana', 'Mañana'], ['semana', 'Próximos 7 días'], ['mes', 'Próximos 30 días'], ['todos', 'Todos']];
@@ -134,6 +157,22 @@
         '<div class="fz-card"><h3>Pendiente de pago Diana <small>' + datos.pend.length + '</small></h3>' + (datos.pend.length ? '<table class="pw-t"><thead><tr><th>Cliente</th><th>Servicio</th><th class="n">Precio</th><th>Registró</th><th></th></tr></thead><tbody>' + datos.pend.map(function (x) {
           return '<tr><td><b>' + esc(x.clienteCodigo) + '</b> ' + esc(x.clienteNombre) + '</td><td>' + esc(x.plataforma) + '<small> ' + (x.vence ? 'vence ' + fecha(x.vence) : '') + '</small></td><td class="n">' + esc(x.precio) + '</td><td>' + (x.origen === 'sublicuentas' ? 'Sublicuentas' : 'Diana') + '</td><td class="n"><button type="button" class="fz-btn sec sm" data-al-pagado="' + esc(x.id) + '">Marcar pagado</button> <button type="button" class="fz-btn sec sm" data-al-anular="' + esc(x.id) + '">Anular</button></td></tr>';
         }).join('') + '</tbody></table>' : '<p class="fz-sub">Nada pendiente.</p>') + '</div>';
+    }
+    if (sub === 'entregar') { // R241 · le entrega a Diana una cuenta de su inventario, directo a la ficha, sin precio
+      var hoyE = hoyHN();
+      return '<div class="fz-card"><h3>🎁 Entregar cuenta a Diana</h3><p class="fz-sub">Elija el cliente de Diana y una cuenta libre de su Inventario. Los accesos (correo, clave, perfil y PIN) quedan en la ficha del cliente en Publinexthn. <b>No lleva precio</b>: Diana pone el precio cuando le cobra. No crea venta ni entra al corte; el costo de la cuenta lo toma de Costos.</p>' +
+        '<div class="fz-form al-venta">' +
+        '<label>Cliente de Diana<select data-en="cli"><option value="">— Elegir —</option>' + datos.cl.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.codigo) + ' · ' + esc(c.nombre) + '</option>'; }).join('') + '<option value="__nuevo">+ Cliente nuevo…</option></select></label>' +
+        '<label data-en-nuevo hidden>Nombre del cliente nuevo<input data-en="nom" maxlength="80" placeholder="Nombre y apellido"></label>' +
+        '<label>Servicio<select data-en="plat"><option value="">— Elegir —</option>' + datos.plats.map(function (x) { return '<option value="' + esc(x.k) + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label>' +
+        '<label>Cuenta del inventario<select data-en="inv" disabled><option value="">Primero elija el servicio</option></select></label>' +
+        '<label>Perfil (opcional)<input data-en="perfil" maxlength="60" placeholder="Nombre del perfil"></label>' +
+        '<label>PIN del perfil (opcional)<input data-en="pin" inputmode="numeric" maxlength="8" placeholder="1234"></label>' +
+        '<div class="w2"><span class="fz-sub" style="display:block;margin-bottom:6px">¿Hasta cuándo es la cuenta? (desde hoy)</span><div class="vz-chips" style="margin:0">' + [['d31', '+31 días'], ['m1', '1 mes'], ['m2', '2 meses'], ['m3', '3 meses'], ['m6', '6 meses'], ['m12', '12 meses']].map(function (x) { return '<button type="button" class="vz-chip" data-en-plazo="' + x[0] + '" aria-pressed="' + (x[0] === 'm1') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+        '<label>Vence<input data-en="ven" type="date" value="' + enSumar(hoyE, 'm1') + '"></label>' +
+        '<div class="w2"><button type="button" class="fz-btn" data-al-entregar-cuenta>Entregar a Diana</button></div></div></div>' +
+        '<div class="fz-card"><h3>Cuentas entregadas a Diana <small>' + datos.ent.length + '</small></h3>' + (datos.ent.length ? '<div class="vz-scroll"><table class="pw-t"><thead><tr><th>Entregada</th><th>Cliente</th><th>Servicio</th><th>Cuenta</th><th>Perfil</th><th>Vence</th></tr></thead><tbody>' + datos.ent.map(function (x) {
+          return '<tr><td>' + fecha(x.entregadoAt) + '</td><td><b>' + esc(x.codigo) + '</b> ' + esc(x.nombre) + '</td><td>' + esc(x.plataforma) + '</td><td>' + esc(x.correo) + '</td><td>' + esc(x.perfil || '—') + '</td><td>' + fecha(x.vence) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="fz-sub">Todavía no le ha entregado cuentas desde aquí.</p>') + '</div>';
     }
     if (sub === 'renovaciones') { // R237/R239 · quiénes renuevan de Publinexthn, con filtros y colores; lo cobrado por banco
       var tq = datos.t.periodos.quincena, tm = datos.t.periodos.mes, VZ = vzLista();
@@ -285,6 +324,7 @@
     host.innerHTML = '<div class="al-head"><img src="/assets/alianza/publinexthn-logo.jpg" alt="Publinexthn"><div class="pw-chips">' + SUBS.map(function (x) { return '<button type="button" class="fz-tab' + (sub === x[0] ? ' on' : '') + '" data-al-sub="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' + vista();
     conectarSorteo();
     if (sub === 'renovaciones' && datos && datos.t) { vzCss(); vzAuto(); }
+    if (sub === 'entregar') vzCss();
   }
 
   function accion(btn, fn) { btn.disabled = true; fn().then(cargar).catch(function (e) { alert(e.message); btn.disabled = false; }); }
@@ -294,6 +334,8 @@
     vzF[el.dataset.alVf] = el.value; var l = host.querySelector('[data-al-vzlista]'); if (l) l.innerHTML = vzTabla(vzLista());
   }
   function enCambio(e) {
+    if (e.target.matches('[data-en="plat"]')) { enCargarCuentas(e.target.value); return; } // R241
+    if (e.target.matches('[data-en="cli"]')) { var nn = host.querySelector('[data-en-nuevo]'); if (nn) nn.hidden = e.target.value !== '__nuevo'; return; }
     if (e.target.matches('[data-al-iarch]')) {
       var f = e.target.files && e.target.files[0]; if (!f) return;
       imp = { filas: null, previa: null, error: '', leyendo: true }; pintar();
@@ -305,6 +347,20 @@
   function enCambioVenta(e) { if (e.target.matches('[data-v="cli"]')) { var n = host.querySelector('[data-v-nuevo]'); if (n) n.hidden = e.target.value !== '__nuevo'; } }
   function enClick(e) {
     var b = e.target.closest('button'); if (!b || !host.contains(b)) return;
+    if (b.dataset.enPlazo) { host.querySelectorAll('[data-en-plazo]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); host.querySelector('[data-en="ven"]').value = enSumar(hoyHN(), b.dataset.enPlazo); return; } // R241
+    if (b.hasAttribute('data-al-entregar-cuenta')) {
+      var ve = function (k) { var el = host.querySelector('[data-en="' + k + '"]'); return el ? el.value.trim() : ''; };
+      var cliE = ve('cli'), opE = 'ent-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      if (!cliE) { alert('Elija el cliente de Diana.'); return; }
+      if (cliE === '__nuevo' && !ve('nom')) { alert('Escriba el nombre del cliente nuevo.'); return; }
+      if (!ve('inv')) { alert('Elija la cuenta del inventario.'); return; }
+      if (!ve('ven')) { alert('Elija hasta cuándo es la cuenta.'); return; }
+      accion(b, function () {
+        var paso = cliE === '__nuevo' ? api('crear_cliente', { nombre: ve('nom'), operationId: opE + '-c' }).then(function (r) { return r.clienteId; }) : Promise.resolve(cliE);
+        return paso.then(function (id) { return api('entregar_cuenta', { clienteId: id, inventarioId: ve('inv'), perfil: ve('perfil'), pin: ve('pin'), vence: ve('ven'), operationId: opE }); })
+          .then(function (r) { alert('Listo: ' + r.codigo + ' · ' + r.plataforma + ' ya está en la ficha de Diana.'); });
+      }); return;
+    }
     if (b.dataset.alVz) { vzF.est = b.dataset.alVz; pintar(); return; } // R239
     if (b.dataset.alSub) { sub = b.dataset.alSub; imp = { filas: null, previa: null, error: '', leyendo: false }; cargar(); return; }
     if (b.hasAttribute('data-al-iplant')) { var aP = document.createElement('a'); aP.href = '/assets/alianza/Plantilla_Publinexthn.xlsx'; aP.download = 'Plantilla_Publinexthn.xlsx'; document.body.appendChild(aP); aP.click(); aP.remove(); return; }
