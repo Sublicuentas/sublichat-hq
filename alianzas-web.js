@@ -27,7 +27,7 @@
     datos = null; error = ''; pintar();
     var p;
     if (sub === 'resumen') p = Promise.all([api('tablero'), api('ver_corte')]).then(function (r) { return { t: r[0], c: r[1] }; });
-    else if (sub === 'costos') p = Promise.all([api('mi_negocio'), api('listar_cobros'), api('listar_cargos'), api('listar_cuentas')]).then(function (r) { return { n: r[0], cobros: r[1].cobros.filter(function (x) { return !x.corteId; }), cg: r[2], ctas: r[3] }; });
+    else if (sub === 'costos') p = Promise.all([api('mi_negocio'), api('listar_cobros'), api('listar_cargos'), api('listar_cuentas'), api('ver_reparto')]).then(function (r) { return { n: r[0], cobros: r[1].cobros.filter(function (x) { return !x.corteId; }), cg: r[2], ctas: r[3], rep: r[4] }; });
     else if (sub === 'cortes') p = Promise.all([api('listar_cortes'), api('ver_corte', { periodoId: corteAnterior() }), api('ver_corte')]).then(function (r) { return { l: r[0], ant: r[1], act: r[2] }; });
     else if (sub === 'pedidos') p = api('listar_pedidos');
     else if (sub === 'entregar') p = Promise.all([api('listar_clientes'), api('inventario_libre'), api('cuentas_entregadas')]).then(function (r) { enF.cuentas = null; enF.plat = ''; return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), plats: r[1].plataformas, ent: r[2].entregas }; }); // R241
@@ -40,7 +40,7 @@
   }
 
   function fila(a, b) { return '<div class="pw-row al-fila"><span>' + a + '</span><b>' + b + '</b></div>'; }
-  function resumenCorte(r) { return fila('Cobrado (' + r.incluidos + ')', esc(r.ingresos)) + fila('Costo de cuentas', esc(r.costos)) + fila('Ganancia', esc(r.utilidad)) + fila('50 % Diana', esc(r.parteDiana)) + fila('50 % Sublicuentas', esc(r.parteSublicuentas)) + (r.cargos || []).map(function (c) { return fila(esc(c.descripcion) + (c.reparto === '50/50' ? ' (50/50)' : ''), esc(c.costo)); }).join('') + fila('<b>Diana paga</b>', '<span class="al-rojo">' + esc(r.aPagar) + '</span>'); }
+  function resumenCorte(r) { return fila('Cobrado (' + r.incluidos + ')', esc(r.ingresos)) + fila('Costo de cuentas', esc(r.costos)) + fila('Ganancia', esc(r.utilidad)) + fila('Parte Diana', esc(r.parteDiana)) + fila('Parte Sublicuentas', esc(r.parteSublicuentas)) + (r.cargos || []).map(function (c) { return fila(esc(c.descripcion) + (c.reparto === '50/50' ? ' (50/50)' : ''), esc(c.costo)); }).join('') + fila('<b>Diana paga</b>', '<span class="al-rojo">' + esc(r.aPagar) + '</span>'); }
 
   // R241 · Entregar cuenta: estado del formulario y plazos
   var enF = { plat: '', cuentas: null };
@@ -184,17 +184,21 @@
       var q = datos.t.periodos.quincena, m = datos.t.periodos.mes, c = datos.c;
       return '<div class="al-kpis">' +
         kpi('Cobrado por Diana (quincena)', q.cobrado, q.ventas + ' nuevas · ' + q.renovaciones + ' renovaciones') +
-        kpi('Le toca a Sublicuentas (quincena)', q.cuota, 'costo + 50 %') + kpi('Cobrado del mes', m.cobrado, 'ganancia Diana ' + m.ganancia) +
+        kpi('Le toca a Sublicuentas (quincena)', q.cuota, 'costo + su parte de ganancia') + kpi('Cobrado del mes', m.cobrado, 'ganancia Diana ' + m.ganancia) +
         kpi('Clientes de Diana', datos.t.clientes.total, datos.t.clientes.conServicioVigente + ' con servicio vigente') + '</div>' +
         (q.sinCosto ? '<div class="fz-card pw-aviso">' + q.sinCosto + ' cobro(s) de la quincena sin costo. <button type="button" class="fz-btn sec" data-al-sub="costos">Poner costos</button></div>' : '') +
         '<div class="fz-card"><h3>Corte en curso</h3>' + (c.estado === 'ABIERTO' ? resumenCorte(c.resumen) + '<p class="fz-sub">Entra al libro solo cuando Diana lo cierre.</p>' : '<p class="fz-sub">' + esc(c.estado) + '</p>') + '</div>' +
         // R244 · lo que Diana le debe a Sublicuentas en el corte, por plataforma (lo mismo que ella ve en su Finanzas)
         (c.estado === 'ABIERTO' && c.resumen && c.resumen.costosPorPlataforma ? '<div class="fz-card"><h3>Lo que Diana le paga a Sublicuentas · por plataforma</h3>' + (c.resumen.costosPorPlataforma.length ? c.resumen.costosPorPlataforma.map(function (x) { return '<details class="al-desp"><summary><b>' + esc(x.plataforma) + '</b> <small>' + x.ventas + ' venta' + (x.ventas === 1 ? '' : 's') + '</small><span>' + esc(x.costo) + '</span></summary>' + fila('Vendido por Diana', esc(x.vendido)) + fila('Costo de las cuentas', esc(x.costo)) + '</details>'; }).join('') : '<p class="fz-sub">Todavía no hay ventas en este corte.</p>') +
-          fila('Costo de las cuentas vendidas', esc(c.resumen.costos)) + fila('50 % de la ganancia para Sublicuentas', esc(c.resumen.parteSublicuentas)) + (c.resumen.costosFijosDiana && c.resumen.costosFijosDiana !== 'L0.00' ? fila('Costos fijos', esc(c.resumen.costosFijosDiana)) : '') + (c.resumen.cuposVacios && c.resumen.cuposVacios !== 'L0.00' ? fila('Cupos vacíos (50/50)', esc(c.resumen.cuposVacios)) : '') + fila('<b>Total que paga Diana</b>', '<b>' + esc(c.resumen.aPagar) + '</b>') + '</div>' : '');
+          fila('Costo de las cuentas vendidas', esc(c.resumen.costos)) + fila('Parte de la ganancia para Sublicuentas', esc(c.resumen.parteSublicuentas)) + (c.resumen.costosFijosDiana && c.resumen.costosFijosDiana !== 'L0.00' ? fila('Costos fijos', esc(c.resumen.costosFijosDiana)) : '') + (c.resumen.cuposVacios && c.resumen.cuposVacios !== 'L0.00' ? fila('Cupos vacíos (50/50)', esc(c.resumen.cuposVacios)) : '') + fila('<b>Total que paga Diana</b>', '<b>' + esc(c.resumen.aPagar) + '</b>') + '</div>' : '');
     }
     if (sub === 'costos') {
       var sin = datos.cobros.filter(function (x) { return !x.costoVerificado; });
       var ctas = datos.ctas.cuentas;
+      // R252 · reparto de la ganancia por plataforma (% de Diana). Netflix VIP: 100 % Diana; lo demás 50/50.
+      var htmlRep = '<div class="fz-card"><h3>Reparto de la ganancia por plataforma</h3><p class="fz-sub">Lo que no está en la lista va ' + datos.rep.general + ' % Diana / ' + (100 - datos.rep.general) + ' % Sublicuentas. El costo de la cuenta siempre se le paga a Sublicuentas. Aplica a los cortes que no se han cerrado; los cerrados no cambian. Los combos van 50/50.</p>' +
+        '<table class="pw-t"><thead><tr><th>Plataforma</th><th class="n">Diana</th><th class="n">Sublicuentas</th></tr></thead><tbody>' + datos.rep.plataformas.map(function (x) { return '<tr><td>' + esc(x.plataforma) + '</td><td class="n"><b>' + x.diana + ' %</b></td><td class="n">' + x.sublicuentas + ' %</td></tr>'; }).join('') + '</tbody></table>' +
+        '<div class="fz-form al-venta" style="margin-top:10px"><label>Plataforma<input data-al-rplat list="alRepPl" placeholder="Netflix VIP"><datalist id="alRepPl">' + ['Netflix VIP', 'Netflix', 'Disney+', 'HBO Max', 'Prime Video', 'Crunchyroll', 'Paramount+', 'Spotify', 'YouTube', 'ViX', 'IPTV'].map(function (n) { return '<option value="' + n + '">'; }).join('') + '</datalist></label><label>% de la ganancia para Diana<input data-al-rpct inputmode="decimal" placeholder="100"></label><div class="w2"><button type="button" class="fz-btn" data-al-rep>Guardar reparto</button></div></div></div>';
       // R223 · costo de CADA cuenta que subió Diana: cada venta o renovación de un cliente de esa cuenta lo toma solo.
       var htmlCtas = '<div class="fz-card"><h3>Costo de cada cuenta de Diana <small>' + ctas.length + '</small></h3><p class="fz-sub">Ponga el costo por cliente al mes de cada cuenta. Cada venta o renovación de un cliente de esa cuenta lo toma solo; si una cuenta no tiene costo, se usa el de su plataforma.' + (datos.ctas.sinCosto ? ' <b class="al-rojo">' + datos.ctas.sinCosto + ' sin costo.</b>' : '') + '</p>' +
         (ctas.length ? '<table class="pw-t"><thead><tr><th>Plataforma</th><th>Cuenta</th><th>Clientes</th><th class="n">Costo</th><th></th></tr></thead><tbody>' + ctas.map(function (x) {
@@ -202,7 +206,7 @@
             '<td class="n"><input data-al-ccosto="' + esc(x.id) + '" inputmode="decimal" style="width:90px" value="' + (x.costoValor != null ? esc(x.costoValor) : '') + '" placeholder="' + esc(x.costoPlataforma ? String(x.costoPlataforma).replace(/^L/, '') : 'L') + '"></td>' +
             '<td><button type="button" class="fz-btn sm" data-al-gcosto="' + esc(x.id) + '">Guardar</button></td></tr>';
         }).join('') + '</tbody></table>' : '<p class="fz-sub">Cuando Diana suba su Excel o usted le entregue servicios, aquí salen sus cuentas.</p>') + '</div>';
-      return htmlCtas + '<div class="fz-card"><h3>Costo por plataforma</h3><p class="fz-sub">Se aplica a los cobros nuevos de Diana. Cada cambio queda en la bitácora.</p>' +
+      return htmlRep + htmlCtas + '<div class="fz-card"><h3>Costo por plataforma</h3><p class="fz-sub">Se aplica a los cobros nuevos de Diana. Cada cambio queda en la bitácora.</p>' +
         (datos.n.costos.length ? datos.n.costos.map(function (k) { return fila(esc(k.plataforma), esc(k.costo)); }).join('') : '<p class="fz-sub">Todavía no hay costos.</p>') +
         '<div class="fz-form in" style="margin-top:10px"><label>Plataforma<input data-al-plat placeholder="Netflix"></label><label>Costo por cupo<input data-al-cos inputmode="decimal" placeholder="75"></label><button type="button" class="fz-btn" data-al-fijar>Guardar costo</button></div></div>' +
         '<div class="fz-card"><h3>Costos fijos de Diana</h3><p class="fz-sub">Los paga completos en cada corte, venda o no venda (por ejemplo Netflix VIP). No se reparten.</p>' +
@@ -485,6 +489,7 @@
     if (b.hasAttribute('data-al-iok')) { if (!imp.previa || !imp.previa.listo) return; if (!confirm('¿Importar ' + imp.previa.servicios + ' servicio(s) de ' + imp.previa.personas + ' cliente(s) de Diana?')) return; accion(b, function () { return api('importar_confirmar', Object.assign({ loteId: imp.previa.loteId }, imp.filas)).then(function (r) { imp = { filas: null, previa: null, error: '', leyendo: false }; alert(r.duplicado ? 'Ese archivo ya estaba importado.' : 'Listo: ' + r.clientesNuevos + ' clientes nuevos, ' + r.servicios + ' servicios y ' + (r.fichas || 0) + ' fichas.'); }); }); return; }
     if (b.dataset.alIrev) { var mI = prompt('Motivo para revertir la importación:', ''); if (!mI) return; accion(b, function () { return api('importar_revertir', { loteId: b.dataset.alIrev, motivo: mI }); }); return; }
     if (b.hasAttribute('data-al-re')) { cargar(); return; }
+    if (b.hasAttribute('data-al-rep')) { var rp = host.querySelector('[data-al-rplat]').value.trim(), rc = host.querySelector('[data-al-rpct]').value.trim(); if (!rp || rc === '') { alert('Escriba la plataforma y el % de Diana.'); return; } if (!confirm('¿' + rp + ': ' + rc + ' % de la ganancia para Diana y ' + (100 - Number(rc)) + ' % para Sublicuentas?')) return; accion(b, function () { return api('fijar_reparto', { plataforma: rp, porcentajeDiana: rc }); }); return; } // R252
     if (b.hasAttribute('data-al-fijar')) { var pl = host.querySelector('[data-al-plat]').value, co = host.querySelector('[data-al-cos]').value.replace(/[L,\s]/gi, ''); accion(b, function () { return api('fijar_costo_plataforma', { plataforma: pl, costo: co }); }); return; }
     if (b.dataset.alEdit) {
       var c = prompt('Costo de este cobro (lempiras):', b.dataset.alCosto || ''); if (c == null) return;

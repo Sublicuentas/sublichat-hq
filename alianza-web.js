@@ -154,8 +154,8 @@
         <div class="az-per-fila"><div class="az-seg" role="group">${PERIODOS.map(([k, n]) => `<button type="button" data-per="${k}" aria-pressed="${k === periodoInicio}">${n}</button>`).join('')}</div><span class="az-per-rango" id="azRango">🗓️ ${esc(rango)}</span></div>
         <div class="az-grid az-g4">
           ${kpi('Cobrado', p.cobrado, `${p.ventas + p.renovaciones} cobros · ticket ${p.ticket}`)}
-          ${kpi('Mi ganancia', p.ganancia, '50 % de la ganancia', true)}
-          ${kpi('Cuota de liquidación', p.cuota, 'Costo + 50 % de Sublicuentas')}
+          ${kpi('Mi ganancia', p.ganancia, 'Netflix VIP 100 % suyo · lo demás 50 %', true)}
+          ${kpi('Cuota de liquidación', p.cuota, 'Costo + parte de Sublicuentas')}
           ${kpi('Ventas / renovaciones', `${p.ventas} / ${p.renovaciones}`, `${t.clientes.activos} clientes activos · ${t.clientes.conServicioVigente} con servicio vigente`)}
         </div>
         ${p.sinCosto ? `<p class="az-aviso" style="margin-top:12px">${p.sinCosto} cobro(s) sin costo todavía: no entran en la ganancia hasta que Sublicuentas ponga el costo.</p>` : ''}
@@ -239,12 +239,12 @@
       const t = await api('tablero'); const m = t.periodos.mes, a = t.periodos.anio; if (yo !== navSeq) return;
       $('azVista').innerHTML = `<div class="az-grid az-g4">
           ${kpi('Mi ganancia del mes', m.ganancia, `Cobrado ${m.cobrado}`, true)}
-          ${kpi('Cuota del mes', m.cuota, 'Costo + 50 % de Sublicuentas')}
+          ${kpi('Cuota del mes', m.cuota, 'Costo + parte de Sublicuentas')}
           ${kpi('Mi ganancia del año', a.ganancia, `Cobrado ${a.cobrado}`)}
           ${kpi('Ticket medio del mes', m.ticket, `${m.ventas} nuevas · ${m.renovaciones} renovaciones`)}
         </div>
         <div class="az-card az-scroll" style="margin-top:12px"><h2>Por servicio <small>todo el historial</small></h2>
-          ${t.porPlataforma.length ? `<table class="az-tabla"><thead><tr><th>Servicio</th><th class="num">Cobros</th><th class="num">Cobrado</th><th class="num">Costo</th><th class="num">Ganancia</th><th class="num">Mi 50 %</th><th class="num">Sublicuentas 50 %</th></tr></thead><tbody>${t.porPlataforma.map((q) => `<tr><td>${esc(q.plataforma)}${q.sinCosto ? ` <span class="az-chip az-chip-av">${q.sinCosto} sin costo</span>` : ''}</td><td class="num">${q.cobros}</td><td class="num">${esc(q.ingreso)}</td><td class="num">${esc(q.costo)}</td><td class="num">${esc(q.utilidad)}</td><td class="num"><b>${esc(q.diana)}</b></td><td class="num">${esc(q.sublicuentas)}</td></tr>`).join('')}</tbody></table>` : '<div class="az-vacio">Todavía no hay cobros confirmados.</div>'}
+          ${t.porPlataforma.length ? `<table class="az-tabla"><thead><tr><th>Servicio</th><th class="num">Cobros</th><th class="num">Cobrado</th><th class="num">Costo</th><th class="num">Ganancia</th><th class="num">Mi parte</th><th class="num">Sublicuentas</th></tr></thead><tbody>${t.porPlataforma.map((q) => `<tr><td>${esc(q.plataforma)}${q.sinCosto ? ` <span class="az-chip az-chip-av">${q.sinCosto} sin costo</span>` : ''}</td><td class="num">${q.cobros}</td><td class="num">${esc(q.ingreso)}</td><td class="num">${esc(q.costo)}</td><td class="num">${esc(q.utilidad)}</td><td class="num"><b>${esc(q.diana)}</b></td><td class="num">${esc(q.sublicuentas)}</td></tr>`).join('')}</tbody></table>` : '<div class="az-vacio">Todavía no hay cobros confirmados.</div>'}
           <p class="az-nota">La ganancia de cada cobro es precio − costo de la cuenta, repartida 50/50. El costo lo pone Sublicuentas.</p></div>`;
     },
 
@@ -263,8 +263,8 @@
         <div class="az-fila"><span>Cobrado (${r.incluidos} cobros)</span><b>${esc(r.ingresos)}</b></div>
         <div class="az-fila"><span>Costo de cuentas${(r.cargos || []).some((c) => c.reparto === '50/50') ? ` (incluye cupos vacíos ${esc(r.cuposVacios)})` : ''}</span><b>${esc(r.costos)}</b></div>
         <div class="az-fila"><span>Ganancia</span><b>${esc(r.utilidad)}</b></div>
-        <div class="az-fila"><span>Mi 50 %</span><b>${esc(r.parteDiana)}</b></div>
-        <div class="az-fila"><span>50 % Sublicuentas</span><b>${esc(r.parteSublicuentas)}</b></div>
+        <div class="az-fila"><span>Mi parte</span><b>${esc(r.parteDiana)}</b></div>
+        <div class="az-fila"><span>Parte de Sublicuentas</span><b>${esc(r.parteSublicuentas)}</b></div>
         ${(r.cargos || []).filter((c) => c.reparto === 'diana').map((c) => `<div class="az-fila"><span>${esc(c.descripcion)}</span><b>${esc(c.costo)}</b></div>`).join('')}
         <div class="az-fila az-total"><span>A pagar a Sublicuentas</span><b>${esc(r.aPagar)}</b></div>
         ${r.porVerificarCosto ? `<p class="az-aviso" style="margin:10px 0 0">${r.porVerificarCosto} cobro(s) sin costo: Sublicuentas debe ponerlo antes del cierre.</p>` : ''}
@@ -330,7 +330,7 @@
       const pagar = r ? `<div class="az-card vk-pagar" style="margin-top:12px"><h2>A pagar a Sublicuentas <small>corte ${r.periodo && r.periodo.inicio ? `${fecha(r.periodo.inicio)} – ${fecha(r.periodo.fin)}` : esc(k.periodoId || '')} · se actualiza con cada venta</small></h2>
         ${(r.costosPorPlataforma || []).map((x) => `<details class="vk-desp"><summary>${esc(x.plataforma)} <small>${x.ventas} venta${x.ventas === 1 ? '' : 's'}</small><b>${esc(x.costo)}</b></summary><div><div class="az-fila"><span>Vendido</span><b>${esc(x.vendido)}</b></div><div class="az-fila"><span>Costo de las cuentas</span><b>${esc(x.costo)}</b></div></div></details>`).join('') || '<div class="az-vacio">Todavía no hay ventas en este corte.</div>'}
         <div class="az-fila"><span>Costo de las cuentas vendidas</span><b>${esc(r.costos)}</b></div>
-        <div class="az-fila"><span>50 % de la ganancia para Sublicuentas</span><b>${esc(r.parteSublicuentas)}</b></div>
+        <div class="az-fila"><span>Parte de la ganancia para Sublicuentas</span><b>${esc(r.parteSublicuentas)}</b></div>
         ${cen(r.costosFijosDiana) ? `<div class="az-fila"><span>Costos fijos</span><b>${esc(r.costosFijosDiana)}</b></div>` : ''}
         ${cen(r.cuposVacios) ? `<div class="az-fila"><span>Cupos vacíos (50/50)</span><b>${esc(r.cuposVacios)}</b></div>` : ''}
         <div class="vk-total"><span>Total a pagar</span><b>${esc(r.aPagar)}</b></div>
@@ -379,8 +379,8 @@
       let ult = null;
       const COLS = {
         cobros: [['fecha', 'Fecha', 'f'], ['cliente', 'Cliente'], ['servicio', 'Servicio'], ['tipo', 'Tipo'], ['canal', 'Canal', 'c'], ['precio', 'Precio', 'L'], ['corte', 'Corte', 'k'], ['cerrado', 'Cerrado']],
-        costos: [['fecha', 'Fecha', 'f'], ['cliente', 'Cliente'], ['servicio', 'Servicio'], ['precio', 'Precio', 'L'], ['costo', 'Costo', 'L'], ['ganancia', 'Ganancia', 'L'], ['diana', 'Mi 50 %', 'L'], ['sublicuentas', 'Sublicuentas 50 %', 'L']],
-        cortes: [['corte', 'Corte', 'k'], ['cerrado', 'Cerrado', 'f'], ['cobrado', 'Cobrado', 'L'], ['costo', 'Costo', 'L'], ['ganancia', 'Ganancia', 'L'], ['diana', 'Mi 50 %', 'L'], ['sublicuentas', 'Sublicuentas 50 %', 'L'], ['aPagar', 'A pagar', 'L'], ['avisado', 'Pago avisado', 'L'], ['huella', 'Huella']],
+        costos: [['fecha', 'Fecha', 'f'], ['cliente', 'Cliente'], ['servicio', 'Servicio'], ['precio', 'Precio', 'L'], ['costo', 'Costo', 'L'], ['ganancia', 'Ganancia', 'L'], ['diana', 'Mi parte', 'L'], ['sublicuentas', 'Parte Sublicuentas', 'L']],
+        cortes: [['corte', 'Corte', 'k'], ['cerrado', 'Cerrado', 'f'], ['cobrado', 'Cobrado', 'L'], ['costo', 'Costo', 'L'], ['ganancia', 'Ganancia', 'L'], ['diana', 'Mi parte', 'L'], ['sublicuentas', 'Parte Sublicuentas', 'L'], ['aPagar', 'A pagar', 'L'], ['avisado', 'Pago avisado', 'L'], ['huella', 'Huella']],
         clientes: [['codigo', 'Código'], ['nombre', 'Nombre'], ['estado', 'Estado'], ['compras', 'Compras'], ['total', 'Total comprado', 'L'], ['ultimoCobro', 'Último cobro', 'f'], ['proximoVence', 'Próximo vencimiento', 'f']],
       };
       const Lf = (n) => (n == null ? 'Sin costo' : 'L' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
