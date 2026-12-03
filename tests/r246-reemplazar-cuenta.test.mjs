@@ -112,7 +112,7 @@ test("otra cuenta del Inventario: toma correo y clave de ahí; sin costo nuevo s
 test("pantalla de Sublicuentas tiene Editar / Reemplazar con PIN opcional", async () => {
   const fs = await import("node:fs");
   const w = fs.readFileSync(new URL("../alianzas-web.js", import.meta.url), "utf8");
-  assert.match(w, /Editar \/ Reemplazar/); assert.match(w, /reemplazar_cuenta/); assert.match(w, /PIN del perfil/);
+  assert.match(w, /✏️ Editar/); assert.match(w, /reemplazar_cuenta/); assert.match(w, /PIN del perfil/);
 });
 
 test("R247 · buscar por correo: Diana ve el correo (nunca la clave) en su lista y el buscador lo usa", async () => {
