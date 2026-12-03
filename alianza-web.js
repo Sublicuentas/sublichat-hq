@@ -182,11 +182,14 @@
       const r = await api('listar_clientes'); cacheClientes = r.clientes; if (yo !== navSeq) return;
       const pintar = (q) => {
         const qq = q.trim().toLowerCase();
-        const xs = r.clientes.filter((c) => !qq || `${c.codigo} ${c.nombre} ${c.telefono}`.toLowerCase().includes(qq));
-        $('azTablaCli').innerHTML = xs.length ? xs.map((c) => `<tr class="az-click" data-id="${esc(c.id)}"><td><span class="az-cod">${esc(c.codigo)}</span></td><td>${esc(c.nombre)}</td><td class="az-ocultar-movil">${esc(c.telefono || '—')}</td><td><span class="az-chip ${c.estado === 'activo' ? 'az-chip-ok' : ''}">${c.estado === 'activo' ? 'Activo' : 'Inactivo'}</span></td></tr>`).join('') : `<tr><td colspan="4" class="az-vacio">${r.clientes.length ? 'Nadie coincide con la búsqueda.' : 'Aún no tiene clientes. Agregue el primero.'}</td></tr>`;
+        // R247 · también busca por correo de la cuenta y por servicio; si coincide un correo, se muestra debajo del nombre
+        const svs = (c) => c.servicios || [];
+        const xs = r.clientes.filter((c) => !qq || `${c.codigo} ${c.nombre} ${c.telefono} ${svs(c).map((s) => s.correo + ' ' + s.plataforma).join(' ')}`.toLowerCase().includes(qq));
+        const enCorreo = (c) => qq ? svs(c).filter((s) => s.correo && s.correo.toLowerCase().includes(qq)) : [];
+        $('azTablaCli').innerHTML = xs.length ? xs.map((c) => `<tr class="az-click" data-id="${esc(c.id)}"><td><span class="az-cod">${esc(c.codigo)}</span></td><td>${esc(c.nombre)}${enCorreo(c).map((s) => `<div class="az-kpi-s">📧 ${esc(s.correo)} · ${esc(s.plataforma)}</div>`).join('')}</td><td class="az-ocultar-movil">${esc(c.telefono || '—')}</td><td><span class="az-chip ${c.estado === 'activo' ? 'az-chip-ok' : ''}">${c.estado === 'activo' ? 'Activo' : 'Inactivo'}</span></td></tr>`).join('') : `<tr><td colspan="4" class="az-vacio">${r.clientes.length ? 'Nadie coincide con la búsqueda.' : 'Aún no tiene clientes. Agregue el primero.'}</td></tr>`;
         $('azTablaCli').querySelectorAll('[data-id]').forEach((tr) => tr.addEventListener('click', () => fichaCliente(tr.dataset.id)));
       };
-      $('azVista').innerHTML = `<div class="az-barra"><input class="az-buscar" id="azBuscarCli" placeholder="Buscar por código, nombre o teléfono" autocomplete="off"><button class="az-btn az-btn-main" id="azNuevoCli" type="button">Nuevo cliente</button></div>
+      $('azVista').innerHTML = `<div class="az-barra"><input class="az-buscar" id="azBuscarCli" placeholder="Buscar por nombre, código, correo o teléfono" autocomplete="off"><button class="az-btn az-btn-main" id="azNuevoCli" type="button">Nuevo cliente</button></div>
         <div class="az-card az-scroll"><table class="az-tabla"><thead><tr><th>Código</th><th>Nombre</th><th class="az-ocultar-movil">WhatsApp</th><th>Estado</th></tr></thead><tbody id="azTablaCli"></tbody></table><p class="az-nota">${r.total} cliente(s).</p></div>`;
       pintar('');
       $('azBuscarCli').addEventListener('input', (e) => pintar(e.target.value));
@@ -280,18 +283,20 @@
 
     async pedidos() {
       cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
-      const [t, l, cb] = await Promise.all([api('tablero'), api('listar_pedidos'), api('listar_cobros')]); if (yo !== navSeq) return;
+      const [t, l, cb, pv] = await Promise.all([api('tablero'), api('listar_pedidos'), api('listar_cobros'), api('por_vender').catch(() => ({ items: [] }))]); if (yo !== navSeq) return;
       const nuevas = cb.cobros.filter((x) => x.tipo === 'nueva' && x.cobrado).slice(0, 8);
       const m = t.periodos.mes;
       $('azVista').innerHTML = `<div class="az-barra"><button class="az-btn az-btn-main" id="azNuevoPed" type="button">Pedir a Sublicuentas</button><button class="az-btn" id="azNuevaVenta" type="button">Registrar venta</button><button class="az-btn" type="button" id="azVerEntregas"><i class="azi azi-box-open" aria-hidden="true"></i> Entregas</button></div>
         <div class="az-grid az-g4">${kpi('Ventas nuevas del mes', String(m.ventas), `Cobrado ${m.cobrado}`)}${kpi('Pedidos por atender', String((l.conteo.SOLICITADO || 0) + (l.conteo.EN_PROCESO || 0)), 'Sublicuentas los entrega')}${kpi('Entregados', String((l.conteo.ENTREGADO || 0) + (l.conteo.RESUELTO || 0)), '')}${kpi('Incidencias abiertas', String(l.conteo.INCIDENCIA || 0), '', !!l.conteo.INCIDENCIA)}</div>
+        ${pv.items.length ? `<div class="az-card" style="margin-top:12px"><h2>Por registrar la venta <small>${pv.items.length} · Sublicuentas ya los entregó</small></h2><div class="vk-porvender">${pv.items.map((x, i) => `<button type="button" class="vk-pv" data-pvv="${i}"><b>${x.pedidoCodigo ? esc(x.pedidoCodigo) : 'Cuenta entregada'}</b><span>${esc(x.codigo)} ${esc(x.nombre)}</span><span>${esc(x.plataforma)}${x.dispositivo ? ' · ' + esc(x.dispositivo) : ''}</span><small>Registrar venta →</small></button>`).join('')}</div></div>` : ''}
         <div class="az-grid az-g2" style="margin-top:12px">
           <div class="az-card az-scroll"><h2>Pedidos recientes</h2>${tablaPedidos(l.pedidos.slice(0, 10), false)}</div>
           <div class="az-card az-scroll"><h2>Ventas nuevas recientes</h2>${nuevas.length ? `<table class="az-tabla"><tbody>${nuevas.map((x) => `<tr><td><span class="az-cod">${esc(x.clienteCodigo)}</span> ${esc(x.clienteNombre)}<div class="az-kpi-s">${esc(x.plataforma)} · ${fecha(x.fechaCobro)}</div></td><td class="num">${esc(x.precio)}</td></tr>`).join('')}</tbody></table>` : '<div class="az-vacio">Sin ventas nuevas todavía.</div>'}</div>
         </div>`;
       $('azNuevoPed').addEventListener('click', () => formPedido());
       $('azVerEntregas').addEventListener('click', () => ir('entregas'));
-      $('azNuevaVenta').addEventListener('click', () => formCobro(null, 'nueva'));
+      $('azVista').querySelectorAll('[data-pvv]').forEach((b) => b.addEventListener('click', () => { const x = pv.items[Number(b.dataset.pvv)]; formCobro(x.clienteId, 'nueva', undefined, { plataforma: x.plataforma, vence: null }, x); }));
+      $('azNuevaVenta').addEventListener('click', () => formVenta());
     },
 
     async combos() {
@@ -605,7 +610,20 @@
     host.querySelectorAll('[data-vf]').forEach((el) => el.addEventListener('input', () => { f[el.dataset.vf] = el.value; pintar(); }));
     pintar();
   }
-  async function formCobro(clienteId, tipoDef, comboDef, plataformaDef) {
+  // R245 · Registrar venta: se elige lo que Sublicuentas entregó (pedido o cuenta a la ficha); así la venta queda enlazada
+  // al pedido, al cliente y a la cuenta, y el corte toma el costo de ESA cuenta cuando Diana pone el precio.
+  async function formVenta() {
+    const r = await api('por_vender');
+    const xs = r.items || [];
+    modal(`<h3>Registrar venta</h3><p class="az-nota" style="margin-top:0">Elija lo que Sublicuentas le entregó. Después pone lo que le pagó, el banco y por cuántos meses.</p>
+      <div class="vk-porvender">${xs.length ? xs.map((x, i) => `<button type="button" class="vk-pv" data-pv="${i}"><b>${x.pedidoCodigo ? esc(x.pedidoCodigo) : 'Cuenta entregada'}</b><span>${esc(x.codigo)} ${esc(x.nombre)}</span><span>${esc(x.plataforma)}${x.dispositivo ? ' · ' + esc(x.dispositivo) : ''}${x.perfil ? ' · perfil ' + esc(x.perfil) : ''}</span><small>${x.entregadoAt ? 'Entregado el ' + fecha(x.entregadoAt) : ''}</small></button>`).join('') : '<div class="az-vacio">No hay pedidos entregados pendientes de venta.</div>'}</div>
+      <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn" id="fSinPed" type="button">Venta sin pedido</button></div>`, (m, cerrar) => {
+      m.querySelectorAll('[data-pv]').forEach((b) => b.addEventListener('click', () => { const x = xs[Number(b.dataset.pv)]; cerrar(); formCobro(x.clienteId, 'nueva', undefined, { plataforma: x.plataforma, vence: null }, x); }));
+      m.querySelector('#fSinPed').addEventListener('click', () => { cerrar(); formCobro(null, 'nueva'); });
+    });
+  }
+
+  async function formCobro(clienteId, tipoDef, comboDef, plataformaDef, enlace) {
     if (!cacheClientes) cacheClientes = (await api('listar_clientes')).clientes;
     const [combos, neg] = await Promise.all([api('listar_combos').then((r) => r.combos).catch(() => []), api('mi_negocio').catch(() => null)]);
     const activos = cacheClientes.filter((c) => c.estado === 'activo');
@@ -613,9 +631,10 @@
     const hoy = hoyHN();
     const misBancos = ((neg && neg.mediosPago && neg.mediosPago.lista) || []).map((x) => x.nombre).filter(Boolean);
     const bancos = [...new Set([...misBancos, ...BANCOS_COBRO])];
-    modal(`<h3>Registrar cobro</h3><div class="az-form">
-      <label class="az-field"><span>Cliente</span><select id="fCli">${activos.map((c) => `<option value="${esc(c.id)}"${c.id === clienteId ? ' selected' : ''}>${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}</select></label>
-      <label class="az-field"><span>Servicio</span><select id="fSv"></select></label>
+    modal(`<h3>${enlace ? 'Registrar venta' : 'Registrar cobro'}</h3><div class="az-form">
+      ${enlace ? `<div class="vk-enlace"><b>${enlace.pedidoCodigo ? 'Pedido ' + esc(enlace.pedidoCodigo) : 'Cuenta entregada'}</b> · ${esc(enlace.codigo)} ${esc(enlace.nombre)} · ${esc(enlace.plataforma)}${enlace.dispositivo ? ' · ' + esc(enlace.dispositivo) : ''}${enlace.perfil ? ' · perfil ' + esc(enlace.perfil) : ''}<small>Entregado por Sublicuentas${enlace.entregadoAt ? ' el ' + fecha(enlace.entregadoAt) : ''}. Ponga lo que le pagó y por cuántos meses.</small></div>` : ''}
+      <label class="az-field"${enlace ? ' hidden' : ''}><span>Cliente</span><select id="fCli">${activos.map((c) => `<option value="${esc(c.id)}"${c.id === clienteId ? ' selected' : ''}>${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}</select></label>
+      <label class="az-field"${enlace ? ' hidden' : ''}><span>Servicio</span><select id="fSv"></select></label>
       <label class="az-field" id="fOtroBox" hidden><span>¿Qué servicio?</span><input id="fPlat" maxlength="60" placeholder="Netflix" list="fPlats"></label>${datalistPlats()}
       <div class="az-form-2"><label class="az-field"><span>Lo que pagó</span><input id="fPre" inputmode="decimal" placeholder="L150"></label>
         <label class="az-field"><span>Banco donde pagó</span><select id="fBanco"><option value="">— Elegir —</option>${bancos.map((x) => `<option>${esc(x)}</option>`).join('')}<option value="__pend">Todavía no me paga</option></select></label></div>
@@ -651,8 +670,8 @@
         if (v.startsWith('s')) {
           const x = sv[Number(v.slice(1))] || {};
           tipo = tipoDef === 'nueva' ? 'nueva' : 'renovacion';
-          base = x.vence && x.vence >= hoy ? x.vence : hoy; // si ya venció, cuenta desde hoy
-          $m('#fBase').textContent = x.vence ? (x.vence >= hoy ? `· desde que vence (${fecha(x.vence)})` : `· venció el ${fecha(x.vence)}, cuenta desde hoy`) : '· desde hoy';
+          base = !enlace && x.vence && x.vence >= hoy ? x.vence : hoy; // si ya venció (o es venta de un pedido nuevo), cuenta desde hoy
+          $m('#fBase').textContent = enlace ? '· desde hoy' : x.vence ? (x.vence >= hoy ? `· desde que vence (${fecha(x.vence)})` : `· venció el ${fecha(x.vence)}, cuenta desde hoy`) : '· desde hoy';
           if (x.precio) $m('#fPre').value = x.precio.replace(/\.00$/, '');
         } else if (v.startsWith('c:')) {
           const c = combos.find((y) => y.id === v.slice(2)) || {}; tipo = tipoDef === 'renovacion' ? 'renovacion' : 'nueva'; base = hoy; $m('#fBase').textContent = '· desde hoy';
@@ -687,7 +706,8 @@
         const plataforma = v.startsWith('s') ? (sv[Number(v.slice(1))] || {}).plataforma : v === 'otro' ? $m('#fPlat').value.trim() : '';
         if (v === 'otro' && !plataforma) throw new Error('Escriba qué servicio es.');
         await api('registrar_cobro', { clienteId: $m('#fCli').value, comboId: v.startsWith('c:') ? v.slice(2) : undefined, plataforma, tipo, precio: pre, vence: $m('#fVen').value || null,
-          cobrado: bn !== '__pend', banco: bn === '__pend' || dos ? undefined : bn, pagos: dos ? pagos : undefined, fechaCobro: hoy, operationId: op });
+          cobrado: bn !== '__pend', banco: bn === '__pend' || dos ? undefined : bn, pagos: dos ? pagos : undefined, fechaCobro: hoy, operationId: op,
+          pedidoId: enlace && enlace.pedidoId ? enlace.pedidoId : undefined, entregaCompraId: enlace && enlace.entregaCompraId ? enlace.entregaCompraId : undefined });
         cacheClientes = null; toast('Cobro registrado.'); cerrar(); if (VISTAS[actual]) VISTAS[actual]();
       }));
     });
