@@ -83,6 +83,7 @@
     '.vz-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.vz-filtros input,.vz-filtros select{border:1px solid #e3e8ef;border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;background:#fff}.vz-filtros input[type=search]{flex:1 1 240px;min-width:0}.vz-filtros label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#5b6675}' +
     '.vz-scroll{max-height:560px;overflow:auto}.vz-t tr.vz-f td:first-child{border-left:4px solid transparent}.vz-t tr.vz-vencido td:first-child{border-left-color:#d71920}.vz-t tr.vz-hoy td:first-child{border-left-color:#e8590c}.vz-t tr.vz-manana td:first-child{border-left-color:#e0a526}.vz-t tr.vz-semana td:first-child{border-left-color:#f0c419}.vz-t tr.vz-mes td:first-child{border-left-color:#1f6fd1}.vz-t tr.vz-ok td:first-child{border-left-color:#1a7f3c}' +
     '.vz-t tr.vz-vencido{background:#fff7f7}.vz-t tr.vz-hoy{background:#fff8f2}.vz-pill{display:inline-block;padding:3px 9px;border-radius:999px;font-weight:800;font-size:12px;white-space:nowrap}.vz-pill.vz-vencido{background:#fdecec;color:#b4141a}.vz-pill.vz-hoy{background:#fff1e6;color:#c2410c}.vz-pill.vz-manana{background:#fff6dc;color:#9a5b00}.vz-pill.vz-semana{background:#fffbe6;color:#8a6a00}.vz-pill.vz-mes{background:#eaf2fd;color:#1a5fb4}.vz-pill.vz-ok{background:#e8f6ee;color:#1a7f3c}' +
+    '.al-desp{border:1px solid #e3e8ef;border-radius:10px;margin:8px 0;padding:0 12px}.al-desp summary{display:flex;gap:8px;align-items:baseline;padding:10px 0;cursor:pointer}.al-desp summary span{margin-left:auto;font-weight:800}.al-desp[open]{padding-bottom:8px}' +
     '.vz-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start}.vz-cobrado{border-top:4px solid #1a7f3c}.vz-tot{color:#1a7f3c;font-size:1.1em}';
   function vzCss() { if (document.getElementById('alVzCss')) return; var st = document.createElement('style'); st.id = 'alVzCss'; st.textContent = VZ_CSS; document.head.appendChild(st); }
   var vzTimer = null;
@@ -105,7 +106,10 @@
         kpi('Le toca a Sublicuentas (quincena)', q.cuota, 'costo + 50 %') + kpi('Cobrado del mes', m.cobrado, 'ganancia Diana ' + m.ganancia) +
         kpi('Clientes de Diana', datos.t.clientes.total, datos.t.clientes.conServicioVigente + ' con servicio vigente') + '</div>' +
         (q.sinCosto ? '<div class="fz-card pw-aviso">' + q.sinCosto + ' cobro(s) de la quincena sin costo. <button type="button" class="fz-btn sec" data-al-sub="costos">Poner costos</button></div>' : '') +
-        '<div class="fz-card"><h3>Corte en curso</h3>' + (c.estado === 'ABIERTO' ? resumenCorte(c.resumen) + '<p class="fz-sub">Entra al libro solo cuando Diana lo cierre.</p>' : '<p class="fz-sub">' + esc(c.estado) + '</p>') + '</div>';
+        '<div class="fz-card"><h3>Corte en curso</h3>' + (c.estado === 'ABIERTO' ? resumenCorte(c.resumen) + '<p class="fz-sub">Entra al libro solo cuando Diana lo cierre.</p>' : '<p class="fz-sub">' + esc(c.estado) + '</p>') + '</div>' +
+        // R244 · lo que Diana le debe a Sublicuentas en el corte, por plataforma (lo mismo que ella ve en su Finanzas)
+        (c.estado === 'ABIERTO' && c.resumen && c.resumen.costosPorPlataforma ? '<div class="fz-card"><h3>Lo que Diana le paga a Sublicuentas · por plataforma</h3>' + (c.resumen.costosPorPlataforma.length ? c.resumen.costosPorPlataforma.map(function (x) { return '<details class="al-desp"><summary><b>' + esc(x.plataforma) + '</b> <small>' + x.ventas + ' venta' + (x.ventas === 1 ? '' : 's') + '</small><span>' + esc(x.costo) + '</span></summary>' + fila('Vendido por Diana', esc(x.vendido)) + fila('Costo de las cuentas', esc(x.costo)) + '</details>'; }).join('') : '<p class="fz-sub">Todavía no hay ventas en este corte.</p>') +
+          fila('Costo de las cuentas vendidas', esc(c.resumen.costos)) + fila('50 % de la ganancia para Sublicuentas', esc(c.resumen.parteSublicuentas)) + (c.resumen.costosFijosDiana && c.resumen.costosFijosDiana !== 'L0.00' ? fila('Costos fijos', esc(c.resumen.costosFijosDiana)) : '') + (c.resumen.cuposVacios && c.resumen.cuposVacios !== 'L0.00' ? fila('Cupos vacíos (50/50)', esc(c.resumen.cuposVacios)) : '') + fila('<b>Total que paga Diana</b>', '<b>' + esc(c.resumen.aPagar) + '</b>') + '</div>' : '');
     }
     if (sub === 'costos') {
       var sin = datos.cobros.filter(function (x) { return !x.costoVerificado; });
@@ -324,7 +328,7 @@
     host.innerHTML = '<div class="al-head"><img src="/assets/alianza/publinexthn-logo.jpg" alt="Publinexthn"><div class="pw-chips">' + SUBS.map(function (x) { return '<button type="button" class="fz-tab' + (sub === x[0] ? ' on' : '') + '" data-al-sub="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' + vista();
     conectarSorteo();
     if (sub === 'renovaciones' && datos && datos.t) { vzCss(); vzAuto(); }
-    if (sub === 'entregar') vzCss();
+    if (sub === 'entregar' || sub === 'resumen') vzCss();
   }
 
   function accion(btn, fn) { btn.disabled = true; fn().then(cargar).catch(function (e) { alert(e.message); btn.disabled = false; }); }

@@ -314,15 +314,30 @@
 
     async finanzas() { // R242 · Analítica + costo de las cuentas + acceso a Mejores clientes
       const yo0 = navSeq; await VISTAS.analitica(); if (yo0 !== navSeq) return;
-      const n = await api('mi_negocio').catch(() => null); if (yo0 !== navSeq || !n) return;
+      const [n, k] = await Promise.all([api('mi_negocio').catch(() => null), api('ver_corte').catch(() => null)]); if (yo0 !== navSeq || !n) return;
       const v = $('azVista'), cc = n.costosCuenta || [], fj = n.fijos || [];
-      const porPlat = {}; cc.forEach((c) => { (porPlat[c.plataforma] = porPlat[c.plataforma] || []).push(c); });
+      const cen = (t) => Math.round(Number(String(t || '0').replace(/[L,\s]/gi, '')) * 100) || 0;
+      const Lf = (c) => 'L' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       v.insertAdjacentHTML('afterbegin', `<div class="az-barra"><button class="az-btn" type="button" data-ir="mejores"><i class="azi azi-crown" aria-hidden="true"></i> Mejores clientes</button></div>`);
-      v.insertAdjacentHTML('beforeend', `<div class="az-card" style="margin-top:12px"><h2>Costo de las cuentas <small>lo pone Sublicuentas</small></h2>
-        ${n.costos.length ? `<h3 class="az-sub">Por plataforma</h3>${n.costos.map((c) => `<div class="az-fila"><span>${esc(c.plataforma)}</span><b>${esc(c.costo)}</b></div>`).join('')}` : ''}
-        ${cc.length ? Object.entries(porPlat).map(([pl, xs]) => `<h3 class="az-sub">${esc(pl)} <small>${xs.length} cuenta${xs.length === 1 ? '' : 's'}</small></h3>${xs.map((c) => `<div class="az-fila"><span>${esc(c.cuenta)}</span><b>${esc(c.costo)}</b></div>`).join('')}`).join('') : ''}
-        ${fj.length ? `<h3 class="az-sub">Costos fijos</h3>${fj.map((f) => `<div class="az-fila"><span>${esc(f.plataforma)}${f.cuentaRef ? ' · ' + esc(f.cuentaRef) : ''}</span><b>${esc(f.costo)}</b></div>`).join('')}` : ''}
-        ${!n.costos.length && !cc.length && !fj.length ? '<div class="az-vacio">Sublicuentas aún no ha puesto costos.</div>' : ''}</div>`);
+      // Lo que se le paga a Sublicuentas en el corte abierto (se actualiza con cada venta y renovación)
+      const r = k && k.resumen;
+      const pagar = r ? `<div class="az-card vk-pagar" style="margin-top:12px"><h2>A pagar a Sublicuentas <small>corte ${r.periodo && r.periodo.inicio ? `${fecha(r.periodo.inicio)} – ${fecha(r.periodo.fin)}` : esc(k.periodoId || '')} · se actualiza con cada venta</small></h2>
+        ${(r.costosPorPlataforma || []).map((x) => `<details class="vk-desp"><summary>${esc(x.plataforma)} <small>${x.ventas} venta${x.ventas === 1 ? '' : 's'}</small><b>${esc(x.costo)}</b></summary><div><div class="az-fila"><span>Vendido</span><b>${esc(x.vendido)}</b></div><div class="az-fila"><span>Costo de las cuentas</span><b>${esc(x.costo)}</b></div></div></details>`).join('') || '<div class="az-vacio">Todavía no hay ventas en este corte.</div>'}
+        <div class="az-fila"><span>Costo de las cuentas vendidas</span><b>${esc(r.costos)}</b></div>
+        <div class="az-fila"><span>50 % de la ganancia para Sublicuentas</span><b>${esc(r.parteSublicuentas)}</b></div>
+        ${cen(r.costosFijosDiana) ? `<div class="az-fila"><span>Costos fijos</span><b>${esc(r.costosFijosDiana)}</b></div>` : ''}
+        ${cen(r.cuposVacios) ? `<div class="az-fila"><span>Cupos vacíos (50/50)</span><b>${esc(r.cuposVacios)}</b></div>` : ''}
+        <div class="vk-total"><span>Total a pagar</span><b>${esc(r.aPagar)}</b></div>
+        ${r.porVerificarCosto ? `<p class="az-nota">${r.porVerificarCosto} venta(s) esperan que Sublicuentas ponga su costo; se suman cuando lo ponga.</p>` : ''}</div>` : '';
+      // Costo de cada cuenta, agrupado por plataforma (se despliega)
+      const grupos = {}; cc.forEach((c) => { (grupos[c.plataforma] = grupos[c.plataforma] || []).push(c); });
+      n.costos.forEach((c) => { grupos[c.plataforma] = grupos[c.plataforma] || []; });
+      const costoPlat = Object.fromEntries(n.costos.map((c) => [c.plataforma, c.costo]));
+      const costos = Object.keys(grupos).sort().map((pl) => { const xs = grupos[pl], tot = xs.reduce((a, c) => a + (c.centavos || cen(c.costo)), 0);
+        return `<details class="vk-desp"><summary>${esc(pl)} <small>${xs.length ? `${xs.length} cuenta${xs.length === 1 ? '' : 's'}` : 'por plataforma'}</small><b>${xs.length ? (xs.length > 1 ? 'prom. ' + Lf(Math.round(tot / xs.length)) : Lf(tot)) : esc(costoPlat[pl] || '')}</b></summary><div>${costoPlat[pl] ? `<div class="az-fila"><span>Costo general de ${esc(pl)}</span><b>${esc(costoPlat[pl])}</b></div>` : ''}${xs.map((c) => `<div class="az-fila"><span>${esc(c.cuenta)}</span><b>${esc(c.costo)}</b></div>`).join('')}</div></details>`; }).join('');
+      v.insertAdjacentHTML('beforeend', pagar + `<div class="az-card" style="margin-top:12px"><h2>Costo de las cuentas <small>lo pone Sublicuentas · toque cada una para ver el detalle</small></h2>
+        ${costos || ''}${fj.length ? `<details class="vk-desp"><summary>Costos fijos <small>${fj.length}</small></summary><div>${fj.map((f) => `<div class="az-fila"><span>${esc(f.plataforma)}${f.cuentaRef ? ' · ' + esc(f.cuentaRef) : ''}</span><b>${esc(f.costo)}</b></div>`).join('')}</div></details>` : ''}
+        ${!costos && !fj.length ? '<div class="az-vacio">Sublicuentas aún no ha puesto costos.</div>' : ''}</div>`);
       v.querySelectorAll('[data-ir]').forEach((b) => { if (!b._ir) { b._ir = 1; b.addEventListener('click', () => ir(b.dataset.ir)); } });
     },
 
@@ -722,16 +737,17 @@
     modal(`<h3>Pedir a Sublicuentas</h3><div class="az-form">
       <label class="az-field"><span>Cliente</span><select id="fCli">${activos.map((c) => `<option value="${esc(c.id)}">${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}<option value="__nuevo"${activos.length ? '' : ' selected'}>+ Cliente nuevo</option></select></label>
       <label class="az-field" id="fNuevoBox"${activos.length ? ' hidden' : ''}><span>Nombre y apellido</span><input id="fNom" maxlength="80" placeholder="Ej.: María López" autocomplete="off"></label>
-      <label class="az-field"><span>Servicio</span><select id="fPlat"><option value="">— Elegir —</option>${PLATS.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
+      <div class="az-field"><span>¿Qué servicio pide? <b class="vk-cat-elegido" id="fPlatTxt"></b></span>${catalogoHtml()}<input type="hidden" id="fPlat"></div>
       <div class="az-field"><span>¿Dónde tendrá la cuenta?</span><div class="az-seg az-disp" role="group" style="margin:0">${['TV', 'Celular', 'PC', 'Tablet'].map((d) => `<button type="button" data-disp="${d}" aria-pressed="false">${d}</button>`).join('')}</div></div>
       <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="fOk" type="button">Enviar pedido</button></div></div>`, (m, cerrar) => {
       const op = opId(); let disp = '';
       m.querySelector('#fCli').addEventListener('change', (e) => { m.querySelector('#fNuevoBox').hidden = e.target.value !== '__nuevo'; });
+      m.querySelectorAll('[data-prod]').forEach((b) => b.addEventListener('click', () => { m.querySelector('#fPlat').value = b.dataset.prod; m.querySelector('#fPlatTxt').textContent = '· ' + b.dataset.prod; m.querySelectorAll('[data-prod]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
       m.querySelectorAll('[data-disp]').forEach((b) => b.addEventListener('click', () => { disp = b.dataset.disp; m.querySelectorAll('[data-disp]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
       m.querySelector('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
         let cli = m.querySelector('#fCli').value; const plat = m.querySelector('#fPlat').value;
         if (cli === '__nuevo') { const nom = m.querySelector('#fNom').value.trim(); if (nom.split(/\s+/).length < 2) throw new Error('Escriba nombre y apellido del cliente.'); cli = (await api('crear_cliente', { nombre: nom, operationId: op + '-c' })).clienteId; cacheClientes = null; }
-        if (!plat) throw new Error('Elija el servicio.');
+        if (!plat) throw new Error('Elija el servicio del catálogo.');
         if (!disp) throw new Error('Elija dónde tendrá la cuenta: TV, Celular, PC o Tablet.');
         const r = await api('crear_pedido', { clienteId: cli, plataforma: plat, tipo: 'nueva', dispositivo: disp, operationId: op });
         toast(`Pedido ${r.codigo} enviado.`); cerrar(); if (VISTAS[actual]) VISTAS[actual]();
@@ -746,6 +762,16 @@
     });
   }
 
+  // R244 · Catálogo de Sublicuentas (mismas categorías y nombres que Finanzas) con sus logos
+  const LG = (f) => `/assets/platformas/${f}.jpg`;
+  const CATALOGO = [
+    ['Perfiles de streaming', [['Netflix VIP', 'netflix'], ['Netflix Premium', 'netflix'], ['Disney Premium', 'disney'], ['Disney Premium sin ESPN', 'disney'], ['HBO Max', 'hbo'], ['Prime Video', 'prime'], ['Paramount+', 'paramount'], ['Crunchyroll', 'crunchyroll'], ['ViX', 'vix'], ['Apple TV', 'appletv'], ['Universal+', 'universal']]],
+    ['TV Digital', [['Stella TV', 'stella-tv'], ['Oleada TV', 'oleada'], ['LatinTV', 'latin-tv'], ['ICOMPLAY', 'icomplay'], ['IPTV', 'iptv'], ['LionTV', '']]],
+    ['Música', [['Spotify', 'spotify'], ['YouTube Premium', 'youtube'], ['Deezer', 'deezer'], ['Eleven Reader', 'elevenreader']]],
+    ['Software', [['Canva', 'canva'], ['Gemini Pro', 'gemini'], ['ChatGPT', 'chatgpt'], ['Duolingo', 'duolingo'], ['Office 365', 'office365'], ['Adobe Express', 'adobeexpress'], ['Windows 10', 'windows10'], ['Windows 11', 'windows11'], ['ESET NOD32', 'eset'], ['Autodesk AutoCAD', 'autocad']]],
+    ['Cuentas completas', [['Viki Rakuten', 'viki']]],
+  ];
+  const catalogoHtml = () => `<div class="vk-cat" role="group" aria-label="Catálogo de Sublicuentas">${CATALOGO.map(([cat, xs]) => `<h4>${esc(cat)}</h4><div class="vk-cat-g">${xs.map(([n, f]) => `<button type="button" data-prod="${esc(n)}" aria-pressed="false">${f ? `<img src="${LG(f)}" alt="" loading="lazy">` : `<span class="vk-ini">${esc(n.slice(0, 2))}</span>`}<span>${esc(n)}</span></button>`).join('')}</div>`).join('')}</div>`;
   const PLATS = ['Netflix VIP', 'Netflix', 'Disney+', 'Max', 'Prime Video', 'Spotify', 'YouTube Premium', 'Crunchyroll', 'Paramount+', 'Vix', 'IPTV', 'Canva', 'Deezer', 'Viki Rakuten'];
   const datalistPlats = () => `<datalist id="fPlats">${PLATS.map((p) => `<option value="${p}">`).join('')}</datalist>`;
 

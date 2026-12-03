@@ -146,7 +146,7 @@ html.az-valki .az-hero p,html.az-valki .az-hero .az-kpi-s{color:#b3b9d4}
 html.az-valki .az-hero .az-etq{background:transparent;color:var(--vk-rojo);border:0;padding:0;font:700 13px var(--az-ft);text-transform:uppercase;letter-spacing:.06em}
 html.az-valki .az-hero::after{content:"";position:absolute;right:0;bottom:0;width:260px;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='22'%3E%3Cpath d='M16 0h30L30 22H0z' fill='%23ff4654'/%3E%3C/svg%3E") repeat-x right/60px 22px;z-index:2}
 html.az-valki .az-hero-ola path{fill:var(--vk-page)}
-html.az-valki .az-hero-circ{background:#172231}
+html.az-valki .az-hero-circ{background:#fff}
 html.az-valki .az-hero .az-dec{opacity:.25}
 
 /* ---------- celular: cabecera fija con ☰ y menú lateral que entra de lado ---------- */
@@ -195,7 +195,7 @@ html.az-valki .az-login-hero h1{font-family:var(--az-ft);text-transform:uppercas
 html.az-valki .az-login-hero h1 b{color:var(--vk-rojo)}
 html.az-valki .az-login-hero p{color:#b3b9d4}
 html.az-valki .az-login-hero .az-etq{background:transparent;border:0;color:var(--vk-rojo);font:700 14px var(--az-ft);text-transform:uppercase;letter-spacing:.08em;padding:0}
-html.az-valki .az-login-hero .az-hero-circ{background:#172231}
+html.az-valki .az-login-hero .az-hero-circ{background:#fff}
 html.az-valki .az-login-hero .az-hero-ola path{fill:var(--vk-page)}
 html.az-valki .az-login-hero .az-dec{opacity:.2}
 html.az-valki .az-login-hero::after{content:"";position:absolute;left:0;bottom:0;width:62%;height:26px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='26'%3E%3Cpath d='M18 0h32L32 26H0z' fill='%23ff4654'/%3E%3C/svg%3E") repeat-x left/64px 26px;z-index:3;animation:vkRayas 1.4s linear infinite}
@@ -221,5 +221,33 @@ html.az-valki.az-valki .nvz-fiestas{background:var(--vk-card);border-radius:2px;
 html.az-valki.az-noche .nvz-nieve svg path,html.az-valki.az-noche .nvz-nieve-barra svg path{fill:var(--vk-card);stroke:var(--vk-ln)}
 html.az-valki .az-side .vk-tema b{color:inherit}
 html.az-valki .vk-tema b{color:inherit;font-weight:700}
-html.az-valki.az-noche .az-hero-circ{background:#101823}
+
 html.az-valki.az-noche .az-esq{opacity:.8}
+
+/* R244 · el emblema de Publinexthn se ve completo (antes la mezcla lo dejaba negro sobre el fondo oscuro) */
+html.az-valki .az-hero-pj{mix-blend-mode:normal!important;border-radius:50%;background:#fff;box-shadow:0 0 0 6px rgba(255,255,255,.08)}
+html.az-valki .az-side-logo,html.az-valki .vk-mhead img,html.az-valki .az-login-logo{mix-blend-mode:normal!important;filter:none!important;background:#fff}
+
+/* R244 · catálogo en «Pedir a Sublicuentas» */
+.vk-cat{max-height:46dvh;overflow:auto;margin:2px 0 4px;border:1px solid var(--vk-ln);padding:8px;background:var(--vk-page)}
+.vk-cat h4{margin:8px 2px 6px;font:700 13px var(--az-ft);text-transform:uppercase;letter-spacing:.05em;color:var(--vk-rojo)}
+.vk-cat-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.vk-cat button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 6px;border:2px solid var(--vk-ln);background:var(--vk-card);cursor:pointer;border-radius:2px;color:var(--vk-h);font:700 12px/1.1 var(--az-ft);text-transform:uppercase;text-align:center;transition:border-color .2s,transform .2s}
+.vk-cat button img,.vk-cat button .vk-ini{width:46px;height:46px;border-radius:10px;object-fit:cover;background:#fff}
+.vk-cat button .vk-ini{display:grid;place-items:center;background:var(--vk-chip);color:var(--vk-h);font-size:16px}
+.vk-cat button:hover{transform:translateY(-2px);border-color:var(--vk-rojo)}
+.vk-cat button[aria-pressed="true"]{border-color:var(--vk-rojo);box-shadow:0 0 0 3px var(--vk-rojo-s)}
+.vk-cat-elegido{font:700 14px var(--az-ft);text-transform:uppercase;color:var(--vk-rojo);min-height:18px}
+
+/* R244 · Finanzas: costos por plataforma que se despliegan y lo que se le paga a Sublicuentas */
+.vk-desp{border:1px solid var(--vk-ln);margin:8px 0;background:var(--vk-card)}
+.vk-desp>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;font:700 15px var(--az-ft);text-transform:uppercase;color:var(--vk-h)}
+.vk-desp>summary::-webkit-details-marker{display:none}
+.vk-desp>summary small{font:600 13px var(--az-f);text-transform:none;color:var(--vk-tx)}
+.vk-desp>summary b{margin-left:auto;color:var(--vk-h)}
+.vk-desp>summary::after{content:"";width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 2px 0 6px;transition:transform .3s}
+.vk-desp[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+.vk-desp>div{padding:0 14px 10px;animation:vkEntra .35s ease both}
+.vk-pagar{border-top:4px solid var(--vk-rojo)!important}
+.vk-pagar .vk-total{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding-top:10px;border-top:2px solid var(--vk-h);font:700 22px var(--az-ft);text-transform:uppercase;color:var(--vk-h)}
+.vk-pagar .vk-total b{color:var(--vk-rojo);font-size:28px}
