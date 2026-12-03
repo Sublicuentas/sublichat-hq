@@ -1171,6 +1171,23 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     return ok(r);
   }
 
+  // R249 · Sublicuentas arma el mensaje de entrega para DIANA (al WhatsApp de ella, nunca a grupos): accesos de esa línea +
+  // enlace de la ficha. La clave solo viaja en esta respuesta; la bitácora anota que se armó, sin clave ni PIN.
+  if (accion === 'acceso_para_diana') {
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const aid = idSeguro(b.allianceId); if (!ALZ.MARCAS[aid]) return no(400, 'Falta alianza.');
+    const cliRef = db.collection(C.CLI).doc(String(b.clienteId || '').replace(/[\/]/g, '').slice(0, 200) || '-');
+    const cs = await cliRef.get(); if (!cs.exists || (cs.data() || {}).allianceId !== aid) return no(404, 'Ese cliente no es de Publinexthn.');
+    const cd = cs.data() || {}, sv = (cd.servicios || [])[Number(b.idx)];
+    if (!sv) return no(404, 'Esa cuenta ya no está en la ficha.');
+    let token = null;
+    if (cd.tokenAcceso) { const enl = await db.collection('enlaces').doc(cd.tokenAcceso).get(); if (enl.exists && (enl.data() || {}).activo !== false) token = cd.tokenAcceso; }
+    const ult = Array.isArray(sv.reemplazos) && sv.reemplazos.length ? sv.reemplazos[sv.reemplazos.length - 1] : null;
+    await db.collection(C.AUD).add({ allianceId: aid, actorTipo: actor.tipo, actorUsuario: actor.usuario, sid: actor.sid || null, at: ahora, accion: 'acceso_para_diana', objetivo: `${C.CLI}/${cs.id}`, antes: null, despues: { plataforma: sv.plataformaNombre || sv.plataforma, cuenta: enmascarar(sv.correo || '') } });
+    return ok({ codigo: cd.codigo, nombre: cd.nombre, plataforma: sv.plataformaNombre || sv.plataforma, correo: sv.correo || '', clave: sv.clave || '', perfil: sv.perfil || '', pin: sv.pinPerfil || '', dispositivo: sv.dispositivo || '', vence: sv.fechaRenovacion || '', token,
+      tipo: ult ? (ult.tipo === 'edicion' ? 'actualizacion' : 'reemplazo') : 'entrega', telefonoDiana: String((ALZ.MARCAS[aid] || {}).telefono || '').replace(/\D/g, '') });
+  }
+
   if (accion === 'ficha_cliente') { // enlace de la ficha + servicios SIN claves (Diana la comparte por WhatsApp)
     const doc = await leerPropio(db, C.CLI, b.id, actor); if (!doc) return no(404, 'No existe.');
     const d = doc.data;
