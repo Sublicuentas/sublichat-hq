@@ -35,7 +35,7 @@ const CAMPOS_CLIENTE = ['nombre', 'telefono', 'notas', 'estado'];
 const ESTADOS_CLIENTE = ['activo', 'inactivo'];
 const aYmdF = (f) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(f || '')); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
 // R238 · resumen de los servicios de la ficha para «Registrar cobro» (solo plataforma, vence y precio; nunca correo ni clave)
-const resumenServicios = (d) => (Array.isArray(d.servicios) ? d.servicios : []).map((sv) => ({ plataforma: sv.plataformaNombre || sv.plataforma || '', vence: aYmdF(sv.fechaRenovacion) || null, precio: sv.precioReferenciaCentavos ? (sv.precioReferenciaCentavos / 100).toFixed(2) : '' })).filter((x) => x.plataforma);
+const resumenServicios = (d) => (Array.isArray(d.servicios) ? d.servicios : []).map((sv) => ({ plataforma: sv.plataformaNombre || sv.plataforma || '', vence: aYmdF(sv.fechaRenovacion) || null, precio: sv.precioReferenciaCentavos ? (sv.precioReferenciaCentavos / 100).toFixed(2) : '', correo: String(sv.correo || '').slice(0, 120) })).filter((x) => x.plataforma); // R247 · solo el correo, para buscar en qué cuenta está el cliente
 const vista = (id, d) => ({ id, codigo: d.codigo, allianceId: d.allianceId, nombre: d.nombre, telefono: d.telefono || '', notas: d.notas || '', estado: d.estado || 'activo', creadoAt: d.creadoAt, actualizadoAt: d.actualizadoAt || null, servicios: resumenServicios(d) });
 
 // ------------------------------------------------------------------ quién llama
