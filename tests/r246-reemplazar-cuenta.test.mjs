@@ -139,3 +139,11 @@ test("R249 · mensaje de entrega para Diana: solo Sublicuentas, con accesos y en
   const w = fs.readFileSync(new URL("../alianzas-web.js", import.meta.url), "utf8");
   assert.match(w, /📲 Enviar a Diana/); assert.match(w, /WhatsApp a Diana/); assert.match(w, /no a grupos/);
 });
+
+test("R250 · mensaje para Diana: sin código del cliente, firma Publinexthn, sin «la cuenta anterior…», y elegir acceso / ficha / ambos", async () => {
+  const fs = await import("node:fs");
+  const w = fs.readFileSync(new URL("../alianzas-web.js", import.meta.url), "utf8");
+  const f = w.slice(w.indexOf("function rzTexto("), w.indexOf("function rzMsgHtml("));
+  assert.doesNotMatch(f, /cuenta anterior ya no sirve/); assert.doesNotMatch(f, /d\.codigo/); assert.doesNotMatch(f, /🚀 Sublicuentas/);
+  assert.match(f, /'🚀 Publinexthn'/); assert.match(w, /Solo acceso/); assert.match(w, /Solo ficha \(enlace\)/); assert.match(w, /Acceso \+ ficha/);
+});
