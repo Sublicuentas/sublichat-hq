@@ -366,3 +366,27 @@ html,body{font-family:var(--az-f)}
 .vz-pill.vz-vencido{background:#fdecec;color:#b4141a}.vz-pill.vz-hoy{background:#fff1e6;color:#c2410c}.vz-pill.vz-manana{background:#fff6dc;color:#9a5b00}
 .vz-pill.vz-semana{background:#fffbe6;color:#8a6a00}.vz-pill.vz-mes{background:#eaf2fd;color:#1a5fb4}.vz-pill.vz-ok{background:#e8f6ee;color:#1a7f3c}
 @media (max-width:820px){.vz-t th:nth-child(5),.vz-t td:nth-child(5){display:none}}
+/* R242 · Vencimientos en celular: cada cliente es una tarjeta (nada se sale de la pantalla) */
+@media (max-width:700px){
+  .vz-filtros{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .vz-filtros input[type=search],.vz-filtros select{grid-column:1/-1;width:100%;box-sizing:border-box}
+  .vz-filtros label{flex-direction:column;align-items:stretch;gap:4px}
+  .vz-filtros label input{width:100%;box-sizing:border-box;min-width:0}
+  .vz-t,.vz-t tbody{display:block;width:100%}
+  .vz-t thead{display:none}
+  .vz-t tr.vz-f{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"cli est" "srv pre" "ven ven" "btn btn";gap:4px 10px;padding:12px 12px 12px 14px;margin:0 0 10px;border:1px solid var(--az-ln);border-left-width:5px;border-radius:14px;background:#fff}
+  .vz-t tr.vz-f td{border:0!important;padding:0;display:block;min-width:0}
+  .vz-t tr.vz-f td:first-child{border-left:0!important;grid-area:cli;font-weight:700;overflow-wrap:anywhere}
+  .vz-t tr.vz-f td:nth-child(2){grid-area:srv;color:var(--az-tx2);font-size:13px}
+  .vz-t tr.vz-f td:nth-child(3){grid-area:ven;font-size:13px;color:var(--az-tx2)}
+  .vz-t tr.vz-f td:nth-child(3)::before{content:"Vence: "}
+  .vz-t tr.vz-f td:nth-child(4){grid-area:est;justify-self:end}
+  .vz-t tr.vz-f td:nth-child(5){grid-area:pre;display:block!important;justify-self:end;font-weight:800}
+  .vz-t tr.vz-f td:nth-child(6){grid-area:btn;margin-top:6px}
+  .vz-t tr.vz-f td:nth-child(6) .az-btn{width:100%}
+  .vz-t tr.vz-vencido{border-left-color:#d71920}.vz-t tr.vz-hoy{border-left-color:#e8590c}.vz-t tr.vz-manana{border-left-color:#e0a526}
+  .vz-t tr.vz-semana{border-left-color:#f0c419}.vz-t tr.vz-mes{border-left-color:#1f6fd1}.vz-t tr.vz-ok{border-left-color:#1a7f3c}
+  .vz-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .vz-chip{flex:0 0 auto}
+}
+.az-sub{font-size:14px;margin:14px 0 6px}
