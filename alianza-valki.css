@@ -268,3 +268,12 @@ html.az-valki .az-side-logo,html.az-valki .vk-mhead img,html.az-valki .az-login-
 .az-tabla-venta small{grid-column:1/-1;color:#64748b}.az-tabla-venta .az-neg{color:#dc2626}
 html.az-valki.az-noche .az-tabla-venta{background:var(--vk-card,#172231);border-color:#24324a}html.az-valki.az-noche .az-tabla-venta span,html.az-valki.az-noche .az-tabla-venta small{color:#94a3b8}
 .vk-tabla-precios td.n,.vk-tabla-precios th.n{text-align:right}
+
+/* R256 · Logo de Publinexthn COMPLETO (el texto de abajo no se corta): tarjeta blanca redondeada en vez de círculo, dentro del banner y arriba de las franjas */
+html.az-valki .az-hero .az-hero-circ,html.az-valki .az-login-hero .az-hero-circ{display:none}
+html.az-valki .az-hero .az-hero-pj{border-radius:22px;background:#fff;padding:8px;box-sizing:border-box;object-fit:contain;width:190px;height:auto;max-height:none;right:44px;bottom:30px;top:auto;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+html.az-valki .az-login-hero .az-hero-pj{border-radius:26px;background:#fff;padding:10px;box-sizing:border-box;object-fit:contain;width:min(26vw,300px);height:auto;max-height:none;right:8%;bottom:9%;top:auto;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+@media (max-width:820px){
+  html.az-valki .az-hero .az-hero-pj{width:118px;right:10px;bottom:26px;padding:5px;border-radius:16px}
+  html.az-valki .az-login-hero .az-hero-pj{width:170px;right:50%;margin-right:-85px;bottom:64px;padding:7px;border-radius:20px}
+}
