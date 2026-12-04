@@ -85,9 +85,9 @@ test("Sublicuentas marca el pago cuando Diana paga (o Diana lo confirma); entra 
 });
 
 test("entregar un pedido y registrar su venta a la vez; anular una venta pendiente con motivo (nunca se borra)", async () => {
-  ped = (await diana({ accion: "crear_pedido", clienteId: cli, plataforma: "Disney+", operationId: "op-s-ped01" })).pedidoId;
+  ped = (await diana({ accion: "crear_pedido", clienteId: cli, plataforma: "Deezer", operationId: "op-s-ped01" })).pedidoId;
   await sub({ accion: "actualizar_pedido", id: ped, estado: "ENTREGADO", cuentaRef: "Disney #3 perfil 1" });
-  const v = await sub({ accion: "registrar_cobro", clienteId: cli, pedidoId: ped, plataforma: "Disney+", precio: "120", operationId: "op-s-ven03" });
+  const v = await sub({ accion: "registrar_cobro", clienteId: cli, pedidoId: ped, plataforma: "Deezer", precio: "120", operationId: "op-s-ven03" });
   const x = (await diana({ accion: "listar_cobros", pendientes: true })).cobros.find((k) => k.id === v.cobroId);
   assert.equal(x.pedidoId, ped); assert.equal(x.costoVerificado, false, "Disney sin costo en la tabla");
   assert.equal((await diana({ accion: "anular_cobro", cobroId: v.cobroId })).status, 400, "sin motivo no");

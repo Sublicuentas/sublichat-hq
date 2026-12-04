@@ -15,11 +15,11 @@ test('pedido: sin tipo ni notas; nombre y apellido, servicio y TV/Celular/PC/Tab
   assert.match(a, /const DISPOSITIVOS = \['TV', 'Celular', 'PC', 'Tablet'\];/);
   assert.match(a, /dispositivo: DISPOSITIVOS\.includes\(b\.dispositivo\) \? b\.dispositivo : '',/);
 });
-test('costos: fuera de Mi negocio, dentro de Finanzas, con costo por cuenta (VIP) y fijos', () => {
+test('costos: fuera de Mi negocio; en Finanzas su tabla de precios (R253)', () => {
   const s = R('alianza-web.js');
   const neg = s.slice(s.indexOf('async negocio()'), s.indexOf('async negocio()') + 3000);
   assert.doesNotMatch(neg, /Costo de las cuentas/);
-  assert.match(s, /async finanzas\(\) \{[\s\S]*Costo de las cuentas/);
+  assert.match(s, /async finanzas\(\) \{[\s\S]*Mi tabla de precios Sublicuentas/); // R253 · con el plan de tabla, Diana ve su tabla de precios en vez de los costos de Sublicuentas
   assert.match(R('api/alianza.js'), /const costosCuenta = Object\.values\(d\.costosCuenta \|\| \{\}\)/);
 });
 test('vencimientos en celular como tarjetas', () => {

@@ -78,7 +78,7 @@ test("Juan María: L150 − L75 = L75 → L37.50 cada parte; paga L112.50", asyn
 });
 
 test("cobro sin costo bloquea el cierre; Sublicuentas lo edita con motivo; pendiente no cuenta; Diana no edita costos", async () => {
-  cobroMax = (await diana({ accion: "registrar_cobro", clienteId: juan, plataforma: "Max", precio: "100", fechaCobro: "2026-11-10", operationId: "op-c-cob02" })).cobroId;
+  cobroMax = (await diana({ accion: "registrar_cobro", clienteId: juan, plataforma: "Deezer", precio: "100", fechaCobro: "2026-11-10", operationId: "op-c-cob02" })).cobroId;
   cobroPend = (await diana({ accion: "registrar_cobro", clienteId: juan, plataforma: "Netflix", precio: "150", cobrado: false, operationId: "op-c-cob03" })).cobroId;
   const c = await diana({ accion: "cerrar_corte", periodoId: "2026-11-A" });
   assert.equal(c.status, 409); assert.match(c.error, /sin costo/); assert.equal(c.resumen.porVerificarCosto, 1);

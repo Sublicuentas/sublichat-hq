@@ -1,4 +1,4 @@
-// R252 · Reparto de la ganancia por plataforma: Netflix VIP 100 % Diana (Sublicuentas solo el costo); lo demás 50/50 (datos ficticios).
+// R252 · Reparto de la ganancia por plataforma (servicios fuera de la tabla de precios de R253) (datos ficticios).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -66,22 +66,13 @@ await sub({ accion: "fijar_costo_plataforma", plataforma: "Netflix", costo: "100
 const hoy = M.hoyHN();
 const vender = (plat, precio, op) => diana({ accion: "registrar_cobro", clienteId: cli, plataforma: plat, precio, banco: "Tigo Money", vence: "2027-06-01", cobrado: true, fechaCobro: hoy, operationId: op });
 
-test("VIP: Diana se queda toda la ganancia (L66), Sublicuentas solo el costo (L84); Netflix normal 50/50", async () => {
-  const a = await vender("Netflix VIP", "150", "op-r252-v1"); assert.equal(a.ok, true, JSON.stringify(a));
+test("fuera de la tabla (Netflix normal) sigue el reparto por %: 50/50 y Sublicuentas lo puede cambiar; Diana no", async () => {
   const b = await vender("Netflix", "160", "op-r252-v2"); assert.equal(b.ok, true, JSON.stringify(b));
-  const c = (await diana({ accion: "ver_corte" })).resumen;
-  assert.ok(c, "hay resumen");
-  // VIP: 150-84 = 66 todo Diana. Netflix: 160-100 = 60 → 30/30.
-  assert.equal(c.parteDiana, "L96.00"); assert.equal(c.parteSublicuentas, "L30.00");
-  assert.equal(c.costos, "L184.00"); assert.equal(c.aPagar, "L214.00");
-});
-
-test("Sublicuentas cambia el % de una plataforma (con bitácora); Diana no puede", async () => {
-  assert.equal((await diana({ accion: "fijar_reparto", plataforma: "Netflix VIP", porcentajeDiana: "50" })).status, 403);
-  assert.equal((await sub({ accion: "fijar_reparto", plataforma: "Netflix VIP", porcentajeDiana: "120" })).status, 400);
-  const r = await sub({ accion: "fijar_reparto", plataforma: "Netflix VIP", porcentajeDiana: "80" });
-  assert.equal(r.ok, true); assert.deepEqual(r.plataformas.find((x) => x.clave === "vipnetflix"), { clave: "vipnetflix", plataforma: "Netflix VIP", diana: 80, sublicuentas: 20 });
-  const c = (await diana({ accion: "ver_corte" })).resumen;
-  assert.equal(c.parteDiana, "L82.80"); assert.equal(c.parteSublicuentas, "L43.20");
-  const t = await diana({ accion: "tablero" }); assert.equal(t.ok, true);
+  let c = (await diana({ accion: "ver_corte" })).resumen;
+  assert.equal(c.parteDiana, "L30.00"); assert.equal(c.parteSublicuentas, "L30.00"); // 160 − 100 = 60 → 30/30
+  assert.equal((await diana({ accion: "fijar_reparto", plataforma: "Netflix", porcentajeDiana: "50" })).status, 403);
+  assert.equal((await sub({ accion: "fijar_reparto", plataforma: "Netflix", porcentajeDiana: "120" })).status, 400);
+  const r = await sub({ accion: "fijar_reparto", plataforma: "Netflix", porcentajeDiana: "80" }); assert.equal(r.ok, true);
+  c = (await diana({ accion: "ver_corte" })).resumen;
+  assert.equal(c.parteDiana, "L48.00"); assert.equal(c.parteSublicuentas, "L12.00");
 });

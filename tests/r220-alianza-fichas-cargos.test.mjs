@@ -75,24 +75,15 @@ test("motor: costo fijo lo paga Diana completo aunque no venda; cupos vacíos se
 });
 
 let cli, ped;
-test("API: costo fijo y cupos vacíos entran al corte; Diana no puede ponerlos; se cierra aunque solo haya fijos", async () => {
+test("API: costo fijo y cupos vacíos quedan de registro; con la tabla de precios (R253) ya no entran al corte; Diana no puede ponerlos", async () => {
   assert.equal((await diana({ accion: "guardar_fijo", plataforma: "Netflix VIP", costo: "300" })).status, 403);
   const f = await sub({ accion: "guardar_fijo", plataforma: "Netflix VIP", cuentaRef: "VIP #3", costo: "300", desde: "2026-10-01" });
   assert.ok(f.id);
   const vacio = await sub({ accion: "agregar_cupos_vacios", periodoId: "2026-10-B", plataforma: "Disney+", cuentaRef: "Disney #7", cupos: 2, costoCupo: "45" });
-  assert.equal(vacio.costo, "L90.00"); assert.equal(vacio.parteDiana, "L45.00");
+  assert.equal(vacio.costo, "L90.00");
   const v = await diana({ accion: "ver_corte", periodoId: "2026-10-B" });
-  assert.equal(v.resumen.costosFijosDiana, "L300.00"); assert.equal(v.resumen.cuposVacios, "L90.00");
-  assert.equal(v.resumen.aPagar, "L345.00"); // 300 fijo + 90 cupos − 45 (mitad de la pérdida de Diana)
-  assert.equal(v.resumen.conPerdida, true);
-  assert.equal((await diana({ accion: "cerrar_corte", periodoId: "2026-10-B" })).status, 409, "pérdida: Sublicuentas la revisa");
-  await sub({ accion: "revisar_perdida", periodoId: "2026-10-B", nota: "Cupos vacíos de octubre" });
-  const c = await diana({ accion: "cerrar_corte", periodoId: "2026-10-B" });
-  assert.equal(c.status, 200, JSON.stringify(c)); assert.equal(c.aPagar, "L345.00");
-  assert.equal((await sub({ accion: "agregar_cupos_vacios", periodoId: "2026-10-B", plataforma: "Disney+", cupos: 1, costoCupo: "45" })).status, 409, "corte cerrado no cambia");
+  assert.equal(v.resumen.costosFijosDiana, "L0.00"); assert.equal(v.resumen.cuposVacios, "L0.00"); assert.equal(v.resumen.aPagar, "L0.00");
   await sub({ accion: "quitar_fijo", id: f.id });
-  const futuro = await diana({ accion: "ver_corte", periodoId: "2027-01-A" });
-  assert.equal(futuro.resumen.costosFijosDiana, "L0.00", "quitado: ya no se cobra");
 });
 
 test("medios de pago: solo con autorización de Diana; nunca números de identidad; bitácora enmascarada", async () => {

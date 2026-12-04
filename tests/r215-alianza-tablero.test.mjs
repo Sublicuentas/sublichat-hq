@@ -69,7 +69,7 @@ test("tablero: KPIs del período, ganancia 50 %, cuota, sin costo y pendientes s
   beto = (await diana({ accion: "crear_cliente", nombre: "Beto (prueba)", operationId: "op-d-beto1" })).clienteId;
   await diana({ accion: "registrar_cobro", clienteId: ana, plataforma: "Netflix", tipo: "nueva", precio: "150", fechaCobro: hoy, vence: dia(3), operationId: "op-d-c0001" });
   await diana({ accion: "registrar_cobro", clienteId: ana, plataforma: "Netflix", tipo: "renovacion", precio: "150", fechaCobro: hoy, vence: dia(30), operationId: "op-d-c0002" });
-  await diana({ accion: "registrar_cobro", clienteId: beto, plataforma: "Max", tipo: "renovacion", precio: "100", fechaCobro: hoy, vence: dia(-5), operationId: "op-d-c0003" });
+  await diana({ accion: "registrar_cobro", clienteId: beto, plataforma: "Deezer", tipo: "renovacion", precio: "100", fechaCobro: hoy, vence: dia(-5), operationId: "op-d-c0003" });
   await diana({ accion: "registrar_cobro", clienteId: beto, plataforma: "Netflix", tipo: "renovacion", precio: "150", cobrado: false, operationId: "op-d-c0004" });
   const t = await diana({ accion: "tablero" });
   assert.equal(t.status, 200, JSON.stringify(t));
@@ -83,7 +83,7 @@ test("tablero: KPIs del período, ganancia 50 %, cuota, sin costo y pendientes s
 test("vencimientos: vence pronto usa el último servicio; vencido sin renovar = en riesgo", async () => {
   const t = await diana({ accion: "tablero" });
   assert.deepEqual(t.vencenPronto.map((v) => v.nombre), [], "Ana renovó Netflix hasta +30: no aparece por el +3 viejo");
-  assert.deepEqual(t.enRiesgo.map((v) => [v.nombre, v.plataforma]), [["Beto (prueba)", "Max"]]);
+  assert.deepEqual(t.enRiesgo.map((v) => [v.nombre, v.plataforma]), [["Beto (prueba)", "Deezer"]]);
 });
 
 test("mejores clientes y ganancias por servicio", async () => {
@@ -92,7 +92,7 @@ test("mejores clientes y ganancias por servicio", async () => {
   assert.equal(t.mejores.porGanancia[0].ganancia, "L75.00");
   const nf = t.porPlataforma.find((q) => q.plataforma === "Netflix");
   assert.deepEqual([nf.cobros, nf.ingreso, nf.costo, nf.utilidad, nf.diana, nf.sublicuentas], [2, "L300.00", "L150.00", "L150.00", "L75.00", "L75.00"]);
-  assert.equal(t.porPlataforma.find((q) => q.plataforma === "Max").sinCosto, 1);
+  assert.equal(t.porPlataforma.find((q) => q.plataforma === "Deezer").sinCosto, 1);
 });
 
 test("Sublicuentas ve el mismo tablero; otra alianza no existe para Diana", async () => {
