@@ -68,17 +68,19 @@ const corte = async () => (await diana({ accion: "ver_corte" })).resumen;
 const cobro = async (id) => (await diana({ accion: "listar_cobros" })).cobros.find((x) => x.id === id);
 
 test("Canva L70 un mes: Diana le da L30 a Sublicuentas y le quedan L40", async () => {
-  const r = await vender("Canva Edu", "70", 1, "op-r253-c1"); assert.equal(r.ok, true, JSON.stringify(r));
+  const r = await vender("Canva Edu", "70", 12, "op-r253-c1"); // activación: una vez, aunque dure el año assert.equal(r.ok, true, JSON.stringify(r));
   const c = await cobro(r.cobroId);
   assert.equal(c.deTabla, true); assert.equal(c.paraSublicuentas, "L30.00"); assert.equal(c.miGanancia, "L40.00");
   assert.equal(c.costoRealCentavos, undefined, "Diana nunca ve el costo real de Sublicuentas");
   const k = await corte(); assert.equal(k.aPagar, "L30.00"); assert.equal(k.parteDiana, "L40.00"); assert.equal(k.parteSublicuentas, "L0.00");
 });
 
-test("por mes se multiplica (HBO 3 meses = L90); planes no (ViX plan 3 meses = L50; Office L200)", async () => {
+test("perfiles por mes (HBO 3 meses = L90); activaciones una vez (Office, Open English, Gemini); ViX plan 3 meses = L50", async () => {
   const h = await vender("HBO Max", "240", 3, "op-r253-h3"); assert.equal((await cobro(h.cobroId)).paraSublicuentas, "L90.00");
   const v = await vender("ViX", "120", 3, "op-r253-v3"); assert.equal((await cobro(v.cobroId)).paraSublicuentas, "L50.00");
   const o = await vender("Office 2021", "350", 12, "op-r253-o1"); assert.equal((await cobro(o.cobroId)).paraSublicuentas, "L200.00");
+  const oe = await vender("Open English", "300", 3, "op-r253-oe"); assert.equal((await cobro(oe.cobroId)).paraSublicuentas, "L110.00");
+  const ge = await vender("Gemini Plus", "150", 2, "op-r253-ge"); assert.equal((await cobro(ge.cobroId)).paraSublicuentas, "L69.00", "IA: por activación");
   const ol = await vender("Oleada TV 3 pantallas", "180", 1, "op-r253-ol3"); assert.equal((await cobro(ol.cobroId)).paraSublicuentas, "L120.00");
   const mc = await vender("McAfee 1 dispositivo", "250", 12, "op-r253-mc1"); assert.equal((await cobro(mc.cobroId)).paraSublicuentas, "L150.00");
 });
