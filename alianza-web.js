@@ -154,8 +154,8 @@
         <div class="az-per-fila"><div class="az-seg" role="group">${PERIODOS.map(([k, n]) => `<button type="button" data-per="${k}" aria-pressed="${k === periodoInicio}">${n}</button>`).join('')}</div><span class="az-per-rango" id="azRango">🗓️ ${esc(rango)}</span></div>
         <div class="az-grid az-g4">
           ${kpi('Cobrado', p.cobrado, `${p.ventas + p.renovaciones} cobros · ticket ${p.ticket}`)}
-          ${kpi('Mi ganancia', p.ganancia, 'Netflix VIP 100 % suyo · lo demás 50 %', true)}
-          ${kpi('Cuota de liquidación', p.cuota, 'Costo + parte de Sublicuentas')}
+          ${kpi('Mi ganancia', p.ganancia, 'lo que cobré − mi tabla', true)}
+          ${kpi('Le doy a Sublicuentas', p.cuota, 'según mi tabla de precios')}
           ${kpi('Ventas / renovaciones', `${p.ventas} / ${p.renovaciones}`, `${t.clientes.activos} clientes activos · ${t.clientes.conServicioVigente} con servicio vigente`)}
         </div>
         ${p.sinCosto ? `<p class="az-aviso" style="margin-top:12px">${p.sinCosto} cobro(s) sin costo todavía: no entran en la ganancia hasta que Sublicuentas ponga el costo.</p>` : ''}
@@ -163,7 +163,7 @@
           <div class="az-card"><h2>Corte actual <small>${esc(corteNombre(c.periodoId || (() => { const [yy, mm, dd] = hoyHN().split('-'); return `${yy}-${mm}-${+dd <= 15 ? 'A' : 'B'}`; })()))}${c.inicioAlianza && hoyHN() < c.inicioAlianza ? ' · empieza el ' + esc(fecha(c.inicioAlianza)) : ''}</small></h2>
             ${c.estado === 'ABIERTO' ? `
               <div class="az-fila"><span>Cobrado</span><b>${esc(r.ingresos)}</b></div>
-              <div class="az-fila"><span>Costo de cuentas</span><b>${esc(r.costos)}</b></div>
+              <div class="az-fila"><span>Le doy a Sublicuentas</span><b>${esc(r.costos)}</b></div>
               <div class="az-fila"><span>Mi ganancia</span><b>${esc(r.parteDiana)}</b></div>
               <div class="az-fila az-total"><span>A pagar a Sublicuentas</span><b>${esc(r.aPagar)}</b></div>
               <button class="az-btn az-btn-chico" type="button" data-ir="cortes" style="margin-top:10px">Ver corte</button>` : `<div class="az-vacio">Corte ${esc(c.estado)}</div>`}
@@ -239,12 +239,12 @@
       const t = await api('tablero'); const m = t.periodos.mes, a = t.periodos.anio; if (yo !== navSeq) return;
       $('azVista').innerHTML = `<div class="az-grid az-g4">
           ${kpi('Mi ganancia del mes', m.ganancia, `Cobrado ${m.cobrado}`, true)}
-          ${kpi('Cuota del mes', m.cuota, 'Costo + parte de Sublicuentas')}
+          ${kpi('Le doy a Sublicuentas (mes)', m.cuota, 'según mi tabla de precios')}
           ${kpi('Mi ganancia del año', a.ganancia, `Cobrado ${a.cobrado}`)}
           ${kpi('Ticket medio del mes', m.ticket, `${m.ventas} nuevas · ${m.renovaciones} renovaciones`)}
         </div>
         <div class="az-card az-scroll" style="margin-top:12px"><h2>Por servicio <small>todo el historial</small></h2>
-          ${t.porPlataforma.length ? `<table class="az-tabla"><thead><tr><th>Servicio</th><th class="num">Cobros</th><th class="num">Cobrado</th><th class="num">Costo</th><th class="num">Ganancia</th><th class="num">Mi parte</th><th class="num">Sublicuentas</th></tr></thead><tbody>${t.porPlataforma.map((q) => `<tr><td>${esc(q.plataforma)}${q.sinCosto ? ` <span class="az-chip az-chip-av">${q.sinCosto} sin costo</span>` : ''}</td><td class="num">${q.cobros}</td><td class="num">${esc(q.ingreso)}</td><td class="num">${esc(q.costo)}</td><td class="num">${esc(q.utilidad)}</td><td class="num"><b>${esc(q.diana)}</b></td><td class="num">${esc(q.sublicuentas)}</td></tr>`).join('')}</tbody></table>` : '<div class="az-vacio">Todavía no hay cobros confirmados.</div>'}
+          ${t.porPlataforma.length ? `<table class="az-tabla"><thead><tr><th>Servicio</th><th class="num">Cobros</th><th class="num">Cobrado</th><th class="num">Le doy a Sublicuentas</th><th class="num">Ganancia</th><th class="num">Mi parte</th><th class="num">Sublicuentas</th></tr></thead><tbody>${t.porPlataforma.map((q) => `<tr><td>${esc(q.plataforma)}${q.sinCosto ? ` <span class="az-chip az-chip-av">${q.sinCosto} sin costo</span>` : ''}</td><td class="num">${q.cobros}</td><td class="num">${esc(q.ingreso)}</td><td class="num">${esc(q.costo)}</td><td class="num">${esc(q.utilidad)}</td><td class="num"><b>${esc(q.diana)}</b></td><td class="num">${esc(q.sublicuentas)}</td></tr>`).join('')}</tbody></table>` : '<div class="az-vacio">Todavía no hay cobros confirmados.</div>'}
           <p class="az-nota">La ganancia de cada cobro es precio − costo de la cuenta, repartida 50/50. El costo lo pone Sublicuentas.</p></div>`;
     },
 
@@ -261,7 +261,7 @@
       if (yo !== navSeq) return;
       const bloque = (id, v, actualCorte) => { const r = v.resumen; return `<div class="az-card"><h2>${esc(corteNombre(id))} <small>${actualCorte ? 'en curso' : 'listo para cerrar'}</small></h2>
         <div class="az-fila"><span>Cobrado (${r.incluidos} cobros)</span><b>${esc(r.ingresos)}</b></div>
-        <div class="az-fila"><span>Costo de cuentas${(r.cargos || []).some((c) => c.reparto === '50/50') ? ` (incluye cupos vacíos ${esc(r.cuposVacios)})` : ''}</span><b>${esc(r.costos)}</b></div>
+        <div class="az-fila"><span>Le doy a Sublicuentas (mi tabla)</span><b>${esc(r.costos)}</b></div>
         <div class="az-fila"><span>Ganancia</span><b>${esc(r.utilidad)}</b></div>
         <div class="az-fila"><span>Mi parte</span><b>${esc(r.parteDiana)}</b></div>
         <div class="az-fila"><span>Parte de Sublicuentas</span><b>${esc(r.parteSublicuentas)}</b></div>
@@ -320,30 +320,24 @@
 
     async finanzas() { // R242 · Analítica + costo de las cuentas + acceso a Mejores clientes
       const yo0 = navSeq; await VISTAS.analitica(); if (yo0 !== navSeq) return;
-      const [n, k] = await Promise.all([api('mi_negocio').catch(() => null), api('ver_corte').catch(() => null)]); if (yo0 !== navSeq || !n) return;
-      const v = $('azVista'), cc = n.costosCuenta || [], fj = n.fijos || [];
+      // R253 · plan con tabla de precios: por cada venta Diana le da a Sublicuentas el precio de su tabla; lo demás es su ganancia
+      const [tb, k] = await Promise.all([api('ver_tabla_diana').catch(() => null), api('ver_corte').catch(() => null)]); if (yo0 !== navSeq) return;
+      const v = $('azVista');
       const cen = (t) => Math.round(Number(String(t || '0').replace(/[L,\s]/gi, '')) * 100) || 0;
-      const Lf = (c) => 'L' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const Lf = (c) => (c < 0 ? '-' : '') + 'L' + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       v.insertAdjacentHTML('afterbegin', `<div class="az-barra"><button class="az-btn" type="button" data-ir="mejores"><i class="azi azi-crown" aria-hidden="true"></i> Mejores clientes</button></div>`);
-      // Lo que se le paga a Sublicuentas en el corte abierto (se actualiza con cada venta y renovación)
       const r = k && k.resumen;
-      const pagar = r ? `<div class="az-card vk-pagar" style="margin-top:12px"><h2>A pagar a Sublicuentas <small>corte ${r.periodo && r.periodo.inicio ? `${fecha(r.periodo.inicio)} – ${fecha(r.periodo.fin)}` : esc(k.periodoId || '')} · se actualiza con cada venta</small></h2>
-        ${(r.costosPorPlataforma || []).map((x) => `<details class="vk-desp"><summary>${esc(x.plataforma)} <small>${x.ventas} venta${x.ventas === 1 ? '' : 's'}</small><b>${esc(x.costo)}</b></summary><div><div class="az-fila"><span>Vendido</span><b>${esc(x.vendido)}</b></div><div class="az-fila"><span>Costo de las cuentas</span><b>${esc(x.costo)}</b></div></div></details>`).join('') || '<div class="az-vacio">Todavía no hay ventas en este corte.</div>'}
-        <div class="az-fila"><span>Costo de las cuentas vendidas</span><b>${esc(r.costos)}</b></div>
-        <div class="az-fila"><span>Parte de la ganancia para Sublicuentas</span><b>${esc(r.parteSublicuentas)}</b></div>
-        ${cen(r.costosFijosDiana) ? `<div class="az-fila"><span>Costos fijos</span><b>${esc(r.costosFijosDiana)}</b></div>` : ''}
-        ${cen(r.cuposVacios) ? `<div class="az-fila"><span>Cupos vacíos (50/50)</span><b>${esc(r.cuposVacios)}</b></div>` : ''}
-        <div class="vk-total"><span>Total a pagar</span><b>${esc(r.aPagar)}</b></div>
-        ${r.porVerificarCosto ? `<p class="az-nota">${r.porVerificarCosto} venta(s) esperan que Sublicuentas ponga su costo; se suman cuando lo ponga.</p>` : ''}</div>` : '';
-      // Costo de cada cuenta, agrupado por plataforma (se despliega)
-      const grupos = {}; cc.forEach((c) => { (grupos[c.plataforma] = grupos[c.plataforma] || []).push(c); });
-      n.costos.forEach((c) => { grupos[c.plataforma] = grupos[c.plataforma] || []; });
-      const costoPlat = Object.fromEntries(n.costos.map((c) => [c.plataforma, c.costo]));
-      const costos = Object.keys(grupos).sort().map((pl) => { const xs = grupos[pl], tot = xs.reduce((a, c) => a + (c.centavos || cen(c.costo)), 0);
-        return `<details class="vk-desp"><summary>${esc(pl)} <small>${xs.length ? `${xs.length} cuenta${xs.length === 1 ? '' : 's'}` : 'por plataforma'}</small><b>${xs.length ? (xs.length > 1 ? 'prom. ' + Lf(Math.round(tot / xs.length)) : Lf(tot)) : esc(costoPlat[pl] || '')}</b></summary><div>${costoPlat[pl] ? `<div class="az-fila"><span>Costo general de ${esc(pl)}</span><b>${esc(costoPlat[pl])}</b></div>` : ''}${xs.map((c) => `<div class="az-fila"><span>${esc(c.cuenta)}</span><b>${esc(c.costo)}</b></div>`).join('')}</div></details>`; }).join('');
-      v.insertAdjacentHTML('beforeend', pagar + `<div class="az-card" style="margin-top:12px"><h2>Costo de las cuentas <small>lo pone Sublicuentas · toque cada una para ver el detalle</small></h2>
-        ${costos || ''}${fj.length ? `<details class="vk-desp"><summary>Costos fijos <small>${fj.length}</small></summary><div>${fj.map((f) => `<div class="az-fila"><span>${esc(f.plataforma)}${f.cuentaRef ? ' · ' + esc(f.cuentaRef) : ''}</span><b>${esc(f.costo)}</b></div>`).join('')}</div></details>` : ''}
-        ${!costos && !fj.length ? '<div class="az-vacio">Sublicuentas aún no ha puesto costos.</div>' : ''}</div>`);
+      const pagar = r ? `<div class="az-card vk-pagar" style="margin-top:12px"><h2>Mi corte <small>${r.periodo && r.periodo.inicio ? `${fecha(r.periodo.inicio)} – ${fecha(r.periodo.fin)}` : esc(k.periodoId || '')} · se actualiza con cada venta</small></h2>
+        ${(r.costosPorPlataforma || []).map((x) => `<details class="vk-desp"><summary>${esc(x.plataforma)} <small>${x.ventas} venta${x.ventas === 1 ? '' : 's'}</small><b>${esc(x.costo)}</b></summary><div><div class="az-fila"><span>Lo que cobré</span><b>${esc(x.vendido)}</b></div><div class="az-fila"><span>Le doy a Sublicuentas</span><b>${esc(x.costo)}</b></div><div class="az-fila"><span>Mi ganancia</span><b>${Lf(cen(x.vendido) - cen(x.costo))}</b></div></div></details>`).join('') || '<div class="az-vacio">Todavía no hay ventas en este corte.</div>'}
+        <div class="az-fila"><span>Lo que cobré a mis clientes</span><b>${esc(r.ingresos)}</b></div>
+        <div class="az-fila"><span>Mi ganancia</span><b>${esc(r.parteDiana)}</b></div>
+        ${cen(r.parteSublicuentas) ? `<div class="az-fila"><span>Parte de ganancia para Sublicuentas <small>(servicios fuera de la tabla)</small></span><b>${esc(r.parteSublicuentas)}</b></div>` : ''}
+        <div class="vk-total"><span>Le doy a Sublicuentas el ${r.periodo && r.periodo.fin ? fecha(r.periodo.fin) : 'cierre'}</span><b>${esc(r.aPagar)}</b></div>
+        ${r.porVerificarCosto ? `<p class="az-nota">${r.porVerificarCosto} venta(s) de servicios que no están en la tabla esperan que Sublicuentas ponga su costo.</p>` : ''}</div>` : '';
+      const lista = tb && tb.productos ? `<div class="az-card" style="margin-top:12px"><h2>Mi tabla de precios Sublicuentas <small>esto le doy a Sublicuentas por cada venta · usted vende al precio que quiera</small></h2>
+        <table class="az-tabla vk-tabla-precios"><thead><tr><th>Servicio</th><th class="num">Le doy</th><th>Cómo</th></tr></thead><tbody>${tb.productos.map((p) => `<tr><td>${esc(p.nombre)}</td><td class="num"><b>${esc(p.precio)}</b></td><td>${esc(p.unidad)}</td></tr>`).join('')}</tbody></table>
+        <p class="az-nota" style="margin:8px 0 0">Ejemplo: si vende un Canva Edu a L70, le da L30 a Sublicuentas y le quedan L40. Si lo vende por 3 meses, le da L30 × 3.</p></div>` : '';
+      v.insertAdjacentHTML('beforeend', pagar + lista);
       v.querySelectorAll('[data-ir]').forEach((b) => { if (!b._ir) { b._ir = 1; b.addEventListener('click', () => ir(b.dataset.ir)); } });
     },
 
@@ -379,8 +373,8 @@
       let ult = null;
       const COLS = {
         cobros: [['fecha', 'Fecha', 'f'], ['cliente', 'Cliente'], ['servicio', 'Servicio'], ['tipo', 'Tipo'], ['canal', 'Canal', 'c'], ['precio', 'Precio', 'L'], ['corte', 'Corte', 'k'], ['cerrado', 'Cerrado']],
-        costos: [['fecha', 'Fecha', 'f'], ['cliente', 'Cliente'], ['servicio', 'Servicio'], ['precio', 'Precio', 'L'], ['costo', 'Costo', 'L'], ['ganancia', 'Ganancia', 'L'], ['diana', 'Mi parte', 'L'], ['sublicuentas', 'Parte Sublicuentas', 'L']],
-        cortes: [['corte', 'Corte', 'k'], ['cerrado', 'Cerrado', 'f'], ['cobrado', 'Cobrado', 'L'], ['costo', 'Costo', 'L'], ['ganancia', 'Ganancia', 'L'], ['diana', 'Mi parte', 'L'], ['sublicuentas', 'Parte Sublicuentas', 'L'], ['aPagar', 'A pagar', 'L'], ['avisado', 'Pago avisado', 'L'], ['huella', 'Huella']],
+        costos: [['fecha', 'Fecha', 'f'], ['cliente', 'Cliente'], ['servicio', 'Servicio'], ['precio', 'Precio', 'L'], ['costo', 'Le doy a Sublicuentas', 'L'], ['ganancia', 'Ganancia', 'L'], ['diana', 'Mi parte', 'L'], ['sublicuentas', 'Parte Sublicuentas', 'L']],
+        cortes: [['corte', 'Corte', 'k'], ['cerrado', 'Cerrado', 'f'], ['cobrado', 'Cobrado', 'L'], ['costo', 'Le doy a Sublicuentas', 'L'], ['ganancia', 'Ganancia', 'L'], ['diana', 'Mi parte', 'L'], ['sublicuentas', 'Parte Sublicuentas', 'L'], ['aPagar', 'A pagar', 'L'], ['avisado', 'Pago avisado', 'L'], ['huella', 'Huella']],
         clientes: [['codigo', 'Código'], ['nombre', 'Nombre'], ['estado', 'Estado'], ['compras', 'Compras'], ['total', 'Total comprado', 'L'], ['ultimoCobro', 'Último cobro', 'f'], ['proximoVence', 'Próximo vencimiento', 'f']],
       };
       const Lf = (n) => (n == null ? 'Sin costo' : 'L' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -646,6 +640,7 @@
         <div class="az-seg az-plazos" role="group" style="margin:0">${PLAZOS.map(([k, n]) => `<button type="button" data-plazo="${k}" aria-pressed="${k === 'm1'}">${n}</button>`).join('')}</div></div>
       <label class="az-field"><span>Vence</span><input id="fVen" type="date"></label>
       <p class="az-nota" id="fResumen" style="margin:0"></p>
+      <div class="az-tabla-venta" id="fTabla" hidden></div>
       <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="fOk" type="button">Guardar</button></div></div>`, (m, cerrar) => {
       const op = opId();
       const $m = (q) => m.querySelector(q);
@@ -681,17 +676,29 @@
         } else { tipo = 'nueva'; base = hoy; $m('#fBase').textContent = '· desde hoy'; }
         ponerVence();
       };
-      const ponerVence = () => { $m('#fVen').value = plazo === 'd31' ? sumarDiasF(base, 31) : sumarMeses(base, Number(plazo.slice(1))); resumen(); };
+      const ponerVence = () => { if (!plazo) { resumen(); return; } $m('#fVen').value = plazo === 'd31' ? sumarDiasF(base, 31) : sumarMeses(base, Number(plazo.slice(1))); resumen(); };
+      // R253 · lo que le da a Sublicuentas por esta venta (tabla) y lo que le queda a ella
+      const mesesSel = () => (!plazo ? undefined : plazo === 'd31' ? 1 : Number(plazo.slice(1)));
+      let tCot = null, nCot = 0;
+      const cotizar = () => { clearTimeout(tCot); tCot = setTimeout(async () => {
+        const v = $m('#fSv').value, sv = servicios(), n = ++nCot;
+        const plataforma = v.startsWith('s') ? (sv[Number(v.slice(1))] || {}).plataforma : v === 'otro' ? $m('#fPlat').value.trim() : '';
+        if (!v.startsWith('c:') && !plataforma) { $m('#fTabla').hidden = true; return; }
+        try { const r = await api('cotizar_tabla', { clienteId: $m('#fCli').value, plataforma, comboId: v.startsWith('c:') ? v.slice(2) : undefined, meses: mesesSel() || 1, precio: $m('#fPre').value.replace(/[L,\s]/gi, ''), pedidoId: enlace && enlace.pedidoId || undefined, entregaCompraId: enlace && enlace.entregaCompraId || undefined });
+          if (n !== nCot) return; const box = $m('#fTabla'); if (!r.enTabla) { box.hidden = true; return; }
+          box.hidden = false; box.innerHTML = `<div><span>Le da a Sublicuentas</span><b>${esc(r.paraSublicuentas)}</b></div><div><span>Su ganancia</span><b class="${r.gananciaNegativa ? 'az-neg' : ''}">${r.miGanancia ? esc(r.miGanancia) : '—'}</b></div><small>${esc(r.producto)} · ${r.meses} ${r.meses === 1 ? 'mes' : 'meses'}</small>`;
+        } catch (_) { $m('#fTabla').hidden = true; } }, 250); };
       const resumen = () => { const bn = $m('#fDos') && $m('#fDos').checked ? [$m('#fB1').value, $m('#fB2').value].filter(Boolean).join(' y ') : $m('#fBanco').value; $m('#fResumen').textContent = `${tipo === 'renovacion' ? 'Renovación' : 'Venta nueva'} · ${$m('#fVen').value ? 'vence ' + fecha($m('#fVen').value) : 'sin fecha'}${bn === '__pend' ? ' · queda como pago pendiente' : bn ? ' · pagó en ' + bn : ''}.`; };
-      m.querySelectorAll('[data-plazo]').forEach((bt) => bt.addEventListener('click', () => { plazo = bt.dataset.plazo; m.querySelectorAll('[data-plazo]').forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); ponerVence(); }));
+      m.querySelectorAll('[data-plazo]').forEach((bt) => bt.addEventListener('click', () => { plazo = bt.dataset.plazo; m.querySelectorAll('[data-plazo]').forEach((x) => x.setAttribute('aria-pressed', String(x === bt))); ponerVence(); cotizar(); }));
       $m('#fCli').addEventListener('change', pintarServicios);
       $m('#fSv').addEventListener('change', elegirServicio);
       $m('#fBanco').addEventListener('change', resumen);
+      ['#fPre', '#fPlat'].forEach((q) => { const el = $m(q); if (el) el.addEventListener('input', cotizar); }); $m('#fSv').addEventListener('change', cotizar); $m('#fCli').addEventListener('change', cotizar);
       $m('#fDos').addEventListener('change', (e) => { const dos = e.target.checked; $m('#fDosBox').hidden = !dos; $m('#fBanco').closest('.az-field').hidden = dos; if (dos && !$m('#fM1').value) $m('#fM1').value = $m('#fPre').value; resumen(); });
       const restar = () => { const t = Number($m('#fPre').value.replace(/[L,\s]/gi, '')) || 0, a1 = Number($m('#fM1').value.replace(/[L,\s]/gi, '')) || 0; if (t > a1) $m('#fM2').value = String(Math.round((t - a1) * 100) / 100); };
       $m('#fM1').addEventListener('input', restar);
-      $m('#fVen').addEventListener('change', () => { m.querySelectorAll('[data-plazo]').forEach((x) => x.setAttribute('aria-pressed', 'false')); resumen(); });
-      pintarServicios();
+      $m('#fVen').addEventListener('change', () => { plazo = ''; m.querySelectorAll('[data-plazo]').forEach((x) => x.setAttribute('aria-pressed', 'false')); resumen(); cotizar(); });
+      pintarServicios(); cotizar();
       $m('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
         const pre = $m('#fPre').value.replace(/[L,\s]/gi, '');
         if (!/^\d+(\.\d{1,2})?$/.test(pre)) throw new Error('Escriba lo que pagó en lempiras, por ejemplo 150');
@@ -708,7 +715,7 @@
         const plataforma = v.startsWith('s') ? (sv[Number(v.slice(1))] || {}).plataforma : v === 'otro' ? $m('#fPlat').value.trim() : '';
         if (v === 'otro' && !plataforma) throw new Error('Escriba qué servicio es.');
         await api('registrar_cobro', { clienteId: $m('#fCli').value, comboId: v.startsWith('c:') ? v.slice(2) : undefined, plataforma, tipo, precio: pre, vence: $m('#fVen').value || null,
-          cobrado: bn !== '__pend', banco: bn === '__pend' || dos ? undefined : bn, pagos: dos ? pagos : undefined, fechaCobro: hoy, operationId: op,
+          cobrado: bn !== '__pend', banco: bn === '__pend' || dos ? undefined : bn, pagos: dos ? pagos : undefined, fechaCobro: hoy, operationId: op, meses: mesesSel(),
           pedidoId: enlace && enlace.pedidoId ? enlace.pedidoId : undefined, entregaCompraId: enlace && enlace.entregaCompraId ? enlace.entregaCompraId : undefined });
         cacheClientes = null; toast('Cobro registrado.'); cerrar(); if (VISTAS[actual]) VISTAS[actual]();
       }));
