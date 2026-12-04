@@ -336,7 +336,8 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     // R253 · plan de tabla: lo que Diana le da a Sublicuentas por esta venta y lo que le queda a ella (nunca el costo real de Sublicuentas)
     deTabla: d.costoOrigen === 'tabla_diana', tablaProducto: d.tablaProducto || null, meses: d.meses || null, paraSublicuentas: d.costoCentavos != null && d.costoVerificado ? L(d.costoCentavos) : null, miGanancia: d.costoCentavos != null && d.costoVerificado ? L(d.ingresoCentavos - d.costoCentavos) : null });
   // ================================================================ R253 · TABLA DE PRECIOS DE DIANA (plan nuevo)
-  // Diana vende al precio que quiera; por cada venta le paga a Sublicuentas el precio de esta tabla (× meses, o por plan).
+  // Diana vende al precio que quiera; por cada venta le paga a Sublicuentas el precio de esta tabla: perfiles, IPTV y Spotify
+  // × meses; programas por activación/serial (Canva, IA, Open English, Duolingo, Office, 365, McAfee) una vez por venta; ViX por plan de 3 meses.
   // Ese precio es el «costo» de la venta para ella, y TODA la ganancia (venta − tabla) es de ella. Se aplica a los cobros que no
   // están en un corte cerrado; al cerrar, el precio usado queda guardado en el cobro y en la instantánea. Sublicuentas puede
   // cambiar cada precio (bitácora). Lo que no está en la tabla sigue como antes (costo + reparto).
@@ -350,11 +351,11 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     { k: 'oleada3', n: 'Oleada TV · 3 pantallas', c: 12000, u: 'mes', re: /oleada.*(3|tres)/ }, { k: 'oleada1', n: 'Oleada TV · 1 pantalla', c: 6500, u: 'mes', re: /oleada/ },
     { k: 'icomplay', n: 'IPTV Icomplay · 5 pantallas', c: 10000, u: 'mes', re: /icomplay|icom/ }, { k: 'lion', n: 'IPTV Lion · 3 pantallas', c: 15000, u: 'mes', re: /lion/ },
     { k: 'stella', n: 'Stella TV · 3 dispositivos', c: 13000, u: 'mes', re: /stella/ }, { k: 'spotify', n: 'Spotify', c: 8000, u: 'mes', re: /spotify/ },
-    { k: 'canva', n: 'Canva Edu', c: 3000, u: 'mes', re: /canva/ },
+    { k: 'canva', n: 'Canva Edu', c: 3000, u: 'plan', re: /canva/ },
     { k: 'office2021', n: 'Office 2021', c: 20000, u: 'plan', re: /office.*2021|2021/ }, { k: 'm365', n: 'Microsoft 365', c: 25000, u: 'plan', re: /microsoft|365|office/ },
     { k: 'mcafee3', n: 'Antivirus McAfee · 3 dispositivos', c: 30000, u: 'plan', re: /mcafee.*(3|tres)/ }, { k: 'mcafee1', n: 'Antivirus McAfee · 1 dispositivo', c: 15000, u: 'plan', re: /mcafee|antivirus/ },
-    { k: 'duolingo', n: 'Duolingo', c: 5000, u: 'mes', re: /duolingo/ }, { k: 'openenglish', n: 'Open English (plan 3 meses)', c: 11000, u: 'plan', m: 3, re: /open\s*english/ },
-    { k: 'gemini', n: 'Gemini Plus', c: 6900, u: 'mes', re: /gemini/ },
+    { k: 'duolingo', n: 'Duolingo', c: 5000, u: 'plan', re: /duolingo/ }, { k: 'openenglish', n: 'Open English', c: 11000, u: 'plan', re: /open\s*english/ },
+    { k: 'gemini', n: 'Gemini Plus', c: 6900, u: 'plan', re: /gemini|chatgpt|copilot|claude|perplexity/ },
   ];
   const tablaDianaDe = (alzData) => { const o = (alzData || {}).preciosDiana || {}; return TABLA_DIANA.map((t) => ({ ...t, c: Number.isInteger(o[t.k] && o[t.k].c) ? o[t.k].c : t.c })); };
   const normP = (p) => String(p || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\+/g, ' ');
@@ -485,7 +486,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
         auditar(tx, db, actor, { allianceId, accion, objetivo: `${C.ALZ}/${allianceId}`, antes: { producto: t.k, centavos: act[t.k] ? act[t.k].c : t.c }, despues: { producto: t.k, centavos: c } }, ahora); });
     }
     const sn = await ref.get();
-    return ok({ productos: tablaDianaDe(sn.exists ? sn.data() : null).map((t) => ({ producto: t.k, nombre: t.n, precio: L(t.c), valor: t.c / 100, unidad: t.u === 'mes' ? 'por mes' : t.m ? `por plan de ${t.m} meses` : 'por venta' })) });
+    return ok({ productos: tablaDianaDe(sn.exists ? sn.data() : null).map((t) => ({ producto: t.k, nombre: t.n, precio: L(t.c), valor: t.c / 100, unidad: t.u === 'mes' ? 'por mes' : t.m ? `por plan de ${t.m} meses` : 'por activación' })) });
   }
 
   if (accion === 'ver_reparto' || accion === 'fijar_reparto') { // R252 · % de la ganancia que es de Diana, por plataforma
