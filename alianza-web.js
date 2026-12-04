@@ -336,7 +336,7 @@
         ${r.porVerificarCosto ? `<p class="az-nota">${r.porVerificarCosto} venta(s) de servicios que no están en la tabla esperan que Sublicuentas ponga su costo.</p>` : ''}</div>` : '';
       const lista = tb && tb.productos ? `<div class="az-card" style="margin-top:12px"><h2>Mi tabla de precios Sublicuentas <small>esto le doy a Sublicuentas por cada venta · usted vende al precio que quiera</small></h2>
         <table class="az-tabla vk-tabla-precios"><thead><tr><th>Servicio</th><th class="num">Le doy</th><th>Cómo</th></tr></thead><tbody>${tb.productos.map((p) => `<tr><td>${esc(p.nombre)}</td><td class="num"><b>${esc(p.precio)}</b></td><td>${esc(p.unidad)}</td></tr>`).join('')}</tbody></table>
-        <p class="az-nota" style="margin:8px 0 0">Ejemplo: si vende un Canva Edu a L70, le da L30 a Sublicuentas y le quedan L40. Si lo vende por 3 meses, le da L30 × 3.</p></div>` : '';
+        <p class="az-nota" style="margin:8px 0 0">Ejemplo: si vende un Canva Edu a L70, le da L30 a Sublicuentas y le quedan L40. Los perfiles se pagan por mes: HBO por 3 meses = L30 × 3. Los programas por activación (Canva, IA, Open English, Office…) se pagan una vez.</p></div>` : '';
       v.insertAdjacentHTML('beforeend', pagar + lista);
       v.querySelectorAll('[data-ir]').forEach((b) => { if (!b._ir) { b._ir = 1; b.addEventListener('click', () => ir(b.dataset.ir)); } });
     },
