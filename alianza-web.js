@@ -336,7 +336,7 @@
         ${r.porVerificarCosto ? `<p class="az-nota">${r.porVerificarCosto} venta(s) de servicios que no están en la tabla esperan que Sublicuentas ponga su costo.</p>` : ''}</div>` : '';
       const lista = tb && tb.productos ? `<div class="az-card" style="margin-top:12px"><h2>Mi tabla de precios Sublicuentas <small>esto le doy a Sublicuentas por cada venta · usted vende al precio que quiera</small></h2>
         <table class="az-tabla vk-tabla-precios"><thead><tr><th>Servicio</th><th class="num">Le doy</th><th>Cómo</th></tr></thead><tbody>${tb.productos.map((p) => `<tr><td>${esc(p.nombre)}</td><td class="num"><b>${esc(p.precio)}</b></td><td>${esc(p.unidad)}</td></tr>`).join('')}</tbody></table>
-        <p class="az-nota" style="margin:8px 0 0">Ejemplo: si vende un Canva Edu a L70, le da L30 a Sublicuentas y le quedan L40. Los perfiles se pagan por mes: HBO por 3 meses = L30 × 3. Los programas por activación (Canva, IA, Open English, Office…) se pagan una vez.</p></div>` : '';
+        <p class="az-nota" style="margin:8px 0 0">Ejemplo: si vende un Canva Edu de un mes a L70, le da L30 a Sublicuentas y le quedan L40. Lo mensual se paga por cada mes: HBO o Canva por 3 meses = L30 × 3. Lo que va por activación (Open English, Office, Microsoft 365, McAfee) se paga una vez.</p></div>` : '';
       v.insertAdjacentHTML('beforeend', pagar + lista);
       v.querySelectorAll('[data-ir]').forEach((b) => { if (!b._ir) { b._ir = 1; b.addEventListener('click', () => ir(b.dataset.ir)); } });
     },
@@ -514,14 +514,77 @@
       <label class="az-field"><span>WhatsApp <small>(opcional, con código de país si no es de Honduras)</small></span><input id="fTel" inputmode="tel" value="${esc(c ? c.telefono : '')}"></label>
       <label class="az-field"><span>Notas</span><textarea id="fNot" rows="2" maxlength="500">${esc(c ? c.notas : '')}</textarea></label>
       ${c ? `<label class="az-check"><input type="checkbox" id="fAct"${c.estado === 'activo' ? ' checked' : ''}> Cliente activo</label>` : ''}
-      <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="fOk" type="button">Guardar</button></div></div>`, (m, cerrar) => {
+      <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="fOk" type="button">Guardar</button></div>
+      ${c ? '<h3 class="vk-sv-tit">Sus servicios</h3><div id="fSvs" class="vk-svs"><p class="az-nota">Cargando…</p></div>' : ''}</div>`, (m, cerrar) => {
       const op = opId();
+      if (c) serviciosEditables(m, c, cerrar); // R257
       m.querySelector('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
         if (c) await api('actualizar_cliente', { id: c.id, operationId: op, cambios: { nombre: m.querySelector('#fNom').value, telefono: m.querySelector('#fTel').value, notas: m.querySelector('#fNot').value, estado: m.querySelector('#fAct').checked ? 'activo' : 'inactivo' } });
         else { const r = await api('crear_cliente', { nombre: m.querySelector('#fNom').value, telefono: m.querySelector('#fTel').value, notas: m.querySelector('#fNot').value, operationId: op }); toast(`Cliente ${r.codigo} creado.`); }
         cerrar(); if (actual === 'clientes') VISTAS.clientes();
       }));
     });
+  }
+
+  // R257 · Servicios del cliente: editar (sus Netflix VIP: correo, clave, perfil, PIN), pasar la cuenta a otro cliente o quitarla.
+  // La fecha de vencimiento solo cambia con una venta. Sublicuentas ve cada movimiento (correo sí, clave nunca).
+  async function serviciosEditables(m, c, cerrarCliente) {
+    const host = m.querySelector('#fSvs'); let datos;
+    const cargar = async () => { datos = await api('servicios_cliente', { id: c.id }); pintar(); };
+    const abiertos = {};
+    const pintar = () => {
+      const xs = datos.servicios;
+      host.innerHTML = (xs.length ? xs.map((v, i) => `<div class="vk-sv" data-i="${i}">
+        <div class="vk-sv-cab"><b>${esc(v.plataforma)}</b>${v.perfil ? ` <small>· perfil ${esc(v.perfil)}</small>` : ''}<span class="vk-sv-vence">vence ${v.vence ? fecha(v.vence) : '—'}</span></div>
+        <div class="vk-sv-cor">📧 ${esc(v.correo || '—')}${v.deSublicuentas ? ' <span class="az-chip">de Sublicuentas</span>' : ''}</div>
+        <div class="vk-sv-btns"><button type="button" class="az-btn az-btn-chico" data-sv-ed="${i}">✏️ Editar</button><button type="button" class="az-btn az-btn-chico" data-sv-mv="${i}">🔁 Pasar a otro cliente</button><button type="button" class="az-btn az-btn-chico" data-sv-q="${i}">🗑️ Quitar</button></div>
+        ${abiertos[i] === 'ed' ? `<div class="vk-sv-form">${v.editable ? `
+          <label class="az-field"><span>Correo</span><input data-f="correo" value="${esc(v.correo)}" autocomplete="off"></label>
+          <label class="az-field"><span>Clave</span><input data-f="clave" value="${esc(v.clave)}" autocomplete="off"></label>
+          <label class="az-field"><span>Perfil</span><input data-f="perfil" maxlength="60" value="${esc(v.perfil)}"></label>
+          <label class="az-field"><span>PIN <small>(opcional)</small></span><input data-f="pin" inputmode="numeric" maxlength="8" value="${esc(v.pin)}"></label>`
+          : '<p class="az-nota" style="margin:0 0 6px">El correo, la clave y el PIN de esta cuenta los cambia Sublicuentas. Usted puede cambiar dónde la usa.</p>'}
+          <div class="az-field"><span>Dónde la usa</span><div class="vz-chips">${datos.dispositivos.map((d) => `<button type="button" class="vz-chip" data-disp="${esc(d)}" aria-pressed="${v.dispositivo === d}">${esc(d)}</button>`).join('')}</div></div>
+          <p class="az-nota" style="margin:4px 0">La fecha de vencimiento cambia solo cuando registra una venta.</p>
+          <div class="az-acciones"><button type="button" class="az-btn az-btn-main az-btn-chico" data-sv-ok="${i}">Guardar cambios</button></div></div>` : ''}
+        ${abiertos[i] === 'mv' ? `<div class="vk-sv-form">
+          <label class="az-field"><span>¿A quién le pasa esta cuenta?</span><select data-f="dest"><option value="">— Elegir cliente —</option><option value="__nuevo">+ Cliente nuevo</option>${(cacheClientes || []).filter((k) => k.id !== c.id && k.estado === 'activo').map((k) => `<option value="${esc(k.id)}">${esc(k.codigo)} · ${esc(k.nombre)}</option>`).join('')}</select></label>
+          <label class="az-field" data-nuevo hidden><span>Nombre y apellido del cliente nuevo</span><input data-f="nom" maxlength="80"></label>
+          <label class="az-field"><span>Motivo <small>(opcional)</small></span><input data-f="mot" maxlength="200" placeholder="Ej.: no renovó"></label>
+          <p class="az-nota" style="margin:4px 0">${esc(c.nombre)} deja de ver esta cuenta en su enlace. No se borra nada: queda en su historial.</p>
+          <div class="az-acciones"><button type="button" class="az-btn az-btn-main az-btn-chico" data-sv-mvok="${i}">Pasar cuenta</button></div></div>` : ''}
+      </div>`).join('') : '<p class="az-nota">Este cliente no tiene servicios con cuenta.</p>') +
+      (datos.anteriores.length ? `<details class="vk-desp" style="margin-top:8px"><summary>Cuentas que tuvo antes <small>${datos.anteriores.length}</small></summary><div>${datos.anteriores.map((a) => `<div class="az-fila"><span>${esc(a.plataforma)} · ${esc(a.correo || '—')}${a.pasoA ? ` <small>→ ${esc(a.pasoA.codigo)} ${esc(a.pasoA.nombre)}</small>` : a.motivo ? ` <small>· ${esc(a.motivo)}</small>` : ''}</span><b>${fecha(String(a.quitadoAt || '').slice(0, 10))}</b></div>`).join('')}</div></details>` : '');
+    };
+    host.addEventListener('change', (e) => { if (e.target.matches('[data-f="dest"]')) { const n = e.target.closest('.vk-sv').querySelector('[data-nuevo]'); if (n) n.hidden = e.target.value !== '__nuevo'; } });
+    host.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const tog = (i, k) => { abiertos[i] = abiertos[i] === k ? null : k; pintar(); };
+      if (b.dataset.svEd) return tog(b.dataset.svEd, 'ed');
+      if (b.dataset.svMv) { if (!cacheClientes) api('listar_clientes').then((r) => { cacheClientes = r.clientes; tog(b.dataset.svMv, 'mv'); }).catch((er) => toast(er.message)); else tog(b.dataset.svMv, 'mv'); return; }
+      if (b.dataset.disp) { b.parentNode.querySelectorAll('[data-disp]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); return; }
+      const card = b.closest('.vk-sv'); const v = card ? datos.servicios[Number(card.dataset.i)] : null; if (!v) return;
+      const val = (k) => { const el = card.querySelector(`[data-f="${k}"]`); return el ? el.value.trim() : undefined; };
+      if (b.dataset.svOk) enviar(b, async () => {
+        const disp = card.querySelector('[data-disp][aria-pressed="true"]');
+        await api('editar_servicio', { clienteId: c.id, idx: v.idx, huella: v.huella, operationId: opId(), dispositivo: disp ? disp.dataset.disp : undefined, ...(v.editable ? { correo: val('correo'), clave: card.querySelector('[data-f="clave"]').value, perfil: val('perfil'), pin: val('pin') } : {}) });
+        toast('Cambios guardados. Sublicuentas ya lo ve.'); abiertos[v.idx] = null; await cargar(); });
+      if (b.dataset.svQ) { if (!confirm(`¿Quitar ${v.plataforma} (${v.correo || 'sin correo'}) a ${c.nombre}? Deja de verlo en su enlace. Queda en su historial.`)) return;
+        const mot = prompt('Motivo (opcional):', 'No renovó'); if (mot === null) return;
+        enviar(b, async () => { await api('quitar_servicio', { clienteId: c.id, idx: v.idx, huella: v.huella, motivo: mot, operationId: opId() }); toast('Servicio quitado.'); await cargar(); }); }
+      if (b.dataset.svMvok) {
+        const dest = val('dest'); if (!dest) { toast('Elija a quién le pasa la cuenta.'); return; }
+        const nom = val('nom'); if (dest === '__nuevo' && (!nom || nom.split(/\s+/).length < 2)) { toast('Escriba nombre y apellido del cliente nuevo.'); return; }
+        enviar(b, async () => {
+          const r = await api('mover_servicio', { clienteId: c.id, idx: v.idx, huella: v.huella, destinoId: dest === '__nuevo' ? undefined : dest, nuevoNombre: dest === '__nuevo' ? nom : undefined, motivo: val('mot'), operationId: opId() });
+          cacheClientes = null;
+          if (confirm(`Listo: ${v.plataforma} ya es de ${r.destino.codigo} ${r.destino.nombre}.\n\n¿${r.destino.nombre} le pagó? Toque «Aceptar» para registrar la venta.`)) {
+            cerrarCliente(); formCobro(r.destino.id, 'nueva', undefined, { plataforma: v.plataforma, vence: null }, { clienteId: r.destino.id, codigo: r.destino.codigo, nombre: r.destino.nombre, plataforma: v.plataforma, perfil: v.perfil, dispositivo: v.dispositivo, entregaCompraId: r.compraId, etiqueta: 'Cuenta pasada', nota: `Venía de ${c.codigo} ${c.nombre}` });
+          } else { toast('Cuenta pasada (sin venta: reemplazo).'); await cargar(); }
+        });
+      }
+    });
+    try { await cargar(); } catch (e) { host.innerHTML = `<p class="az-nota">${esc(e.message)}</p>`; }
   }
 
   // R229 · Las 6 plantillas de entrega de Publinexthn: iguales a las de Sublicuentas (cortas, garantía pequeña dentro),
@@ -627,7 +690,7 @@
     const misBancos = ((neg && neg.mediosPago && neg.mediosPago.lista) || []).map((x) => x.nombre).filter(Boolean);
     const bancos = [...new Set([...misBancos, ...BANCOS_COBRO])];
     modal(`<h3>${enlace ? 'Registrar venta' : 'Registrar cobro'}</h3><div class="az-form">
-      ${enlace ? `<div class="vk-enlace"><b>${enlace.pedidoCodigo ? 'Pedido ' + esc(enlace.pedidoCodigo) : 'Cuenta entregada'}</b> · ${esc(enlace.codigo)} ${esc(enlace.nombre)} · ${esc(enlace.plataforma)}${enlace.dispositivo ? ' · ' + esc(enlace.dispositivo) : ''}${enlace.perfil ? ' · perfil ' + esc(enlace.perfil) : ''}<small>Entregado por Sublicuentas${enlace.entregadoAt ? ' el ' + fecha(enlace.entregadoAt) : ''}. Ponga lo que le pagó y por cuántos meses.</small></div>` : ''}
+      ${enlace ? `<div class="vk-enlace"><b>${enlace.pedidoCodigo ? 'Pedido ' + esc(enlace.pedidoCodigo) : esc(enlace.etiqueta || 'Cuenta entregada')}</b> · ${esc(enlace.codigo)} ${esc(enlace.nombre)} · ${esc(enlace.plataforma)}${enlace.dispositivo ? ' · ' + esc(enlace.dispositivo) : ''}${enlace.perfil ? ' · perfil ' + esc(enlace.perfil) : ''}<small>${enlace.nota ? esc(enlace.nota) : 'Entregado por Sublicuentas'}${enlace.entregadoAt ? ' el ' + fecha(enlace.entregadoAt) : ''}. Ponga lo que le pagó y por cuántos meses.</small></div>` : ''}
       <label class="az-field"${enlace ? ' hidden' : ''}><span>Cliente</span><select id="fCli">${activos.map((c) => `<option value="${esc(c.id)}"${c.id === clienteId ? ' selected' : ''}>${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}</select></label>
       <label class="az-field"${enlace ? ' hidden' : ''}><span>Servicio</span><select id="fSv"></select></label>
       <label class="az-field" id="fOtroBox" hidden><span>¿Qué servicio?</span><input id="fPlat" maxlength="60" placeholder="Netflix" list="fPlats"></label>${datalistPlats()}

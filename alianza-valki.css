@@ -277,3 +277,13 @@ html.az-valki .az-login-hero .az-hero-pj{border-radius:26px;background:#fff;padd
   html.az-valki .az-hero .az-hero-pj{width:118px;right:10px;bottom:26px;padding:5px;border-radius:16px}
   html.az-valki .az-login-hero .az-hero-pj{width:170px;right:50%;margin-right:-85px;bottom:64px;padding:7px;border-radius:20px}
 }
+
+/* R257 · Servicios editables del cliente (Diana) */
+.vk-sv-tit{margin:18px 0 8px;font-size:15px}
+.vk-svs{display:grid;gap:10px}
+.vk-sv{border:1px solid #e3e8ef;border-radius:12px;padding:10px 12px;background:#fff}
+.vk-sv-cab{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}.vk-sv-vence{margin-left:auto;font-weight:700;font-size:13px}
+.vk-sv-cor{font-size:13px;color:#475569;margin:4px 0 8px;overflow-wrap:anywhere}
+.vk-sv-btns{display:flex;flex-wrap:wrap;gap:6px}
+.vk-sv-form{margin-top:10px;padding-top:10px;border-top:1px dashed #e3e8ef}
+html.az-valki.az-noche .vk-sv{background:var(--vk-card,#172231);border-color:#24324a}html.az-valki.az-noche .vk-sv-cor{color:#94a3b8}
