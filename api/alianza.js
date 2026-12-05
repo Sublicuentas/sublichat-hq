@@ -22,7 +22,7 @@ function getApp() {
   return admin.initializeApp({ credential: admin.credential.cert({ projectId, clientEmail, privateKey }) });
 }
 
-const C = { CLI: 'alianza_clientes', OPS: 'alianza_operaciones', AUD: 'alianza_auditoria', ALZ: 'alianzas', SES: ALZ.COL, COB: 'alianza_cobros', COR: 'alianza_cortes', PED: 'alianza_pedidos', COM: 'alianza_combos', CAR: 'alianza_cargos', SOR: 'alianza_sorteos', LOT: 'alianza_lotes', AVI: 'alianza_avisos', TG: 'alianza_telegram', TGT: 'alianza_tg_tokens' };
+const C = { CLI: 'alianza_clientes', OPS: 'alianza_operaciones', AUD: 'alianza_auditoria', ALZ: 'alianzas', SES: ALZ.COL, COB: 'alianza_cobros', COR: 'alianza_cortes', PED: 'alianza_pedidos', COM: 'alianza_combos', CAR: 'alianza_cargos', SOR: 'alianza_sorteos', LOT: 'alianza_lotes', AVI: 'alianza_avisos', TG: 'alianza_telegram', TGT: 'alianza_tg_tokens', MOV: 'alianza_movimientos' };
 const txt = (v, n = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const idSeguro = (v) => /^[A-Za-z0-9_-]{1,80}$/.test(String(v || '')) ? String(v) : '';
 // Teléfono con código de país (Honduras y otros). Solo dígitos y un «+» inicial; vacío si no parece teléfono.
@@ -337,7 +337,8 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     deTabla: d.costoOrigen === 'tabla_diana', tablaProducto: d.tablaProducto || null, meses: d.meses || null, paraSublicuentas: d.costoCentavos != null && d.costoVerificado ? L(d.costoCentavos) : null, miGanancia: d.costoCentavos != null && d.costoVerificado ? L(d.ingresoCentavos - d.costoCentavos) : null });
   // ================================================================ R253 · TABLA DE PRECIOS DE DIANA (plan nuevo)
   // Diana vende al precio que quiera; por cada venta le paga a Sublicuentas el precio de esta tabla: perfiles, IPTV y Spotify
-  // × meses; programas por activación/serial (Canva, IA, Open English, Duolingo, Office, 365, McAfee) una vez por venta; ViX por plan de 3 meses.
+  // × meses (también Canva, Duolingo, Gemini, ChatGPT y Eleven Reader); por activación/serial una vez por venta: Open English, Office, 365
+  // y McAfee; ViX por plan de 3 meses.
   // Ese precio es el «costo» de la venta para ella, y TODA la ganancia (venta − tabla) es de ella. Se aplica a los cobros que no
   // están en un corte cerrado; al cerrar, el precio usado queda guardado en el cobro y en la instantánea. Sublicuentas puede
   // cambiar cada precio (bitácora). Lo que no está en la tabla sigue como antes (costo + reparto).
@@ -351,11 +352,12 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     { k: 'oleada3', n: 'Oleada TV · 3 pantallas', c: 12000, u: 'mes', re: /oleada.*(3|tres)/ }, { k: 'oleada1', n: 'Oleada TV · 1 pantalla', c: 6500, u: 'mes', re: /oleada/ },
     { k: 'icomplay', n: 'IPTV Icomplay · 5 pantallas', c: 10000, u: 'mes', re: /icomplay|icom/ }, { k: 'lion', n: 'IPTV Lion · 3 pantallas', c: 15000, u: 'mes', re: /lion/ },
     { k: 'stella', n: 'Stella TV · 3 dispositivos', c: 13000, u: 'mes', re: /stella/ }, { k: 'spotify', n: 'Spotify', c: 8000, u: 'mes', re: /spotify/ },
-    { k: 'canva', n: 'Canva Edu', c: 3000, u: 'plan', re: /canva/ },
+    { k: 'canva', n: 'Canva Edu', c: 3000, u: 'mes', re: /canva/ },
     { k: 'office2021', n: 'Office 2021', c: 20000, u: 'plan', re: /office.*2021|2021/ }, { k: 'm365', n: 'Microsoft 365', c: 25000, u: 'plan', re: /microsoft|365|office/ },
     { k: 'mcafee3', n: 'Antivirus McAfee · 3 dispositivos', c: 30000, u: 'plan', re: /mcafee.*(3|tres)/ }, { k: 'mcafee1', n: 'Antivirus McAfee · 1 dispositivo', c: 15000, u: 'plan', re: /mcafee|antivirus/ },
-    { k: 'duolingo', n: 'Duolingo', c: 5000, u: 'plan', re: /duolingo/ }, { k: 'openenglish', n: 'Open English', c: 11000, u: 'plan', re: /open\s*english/ },
-    { k: 'gemini', n: 'Gemini Plus', c: 6900, u: 'plan', re: /gemini|chatgpt|copilot|claude|perplexity/ },
+    { k: 'duolingo', n: 'Duolingo', c: 5000, u: 'mes', re: /duolingo/ }, { k: 'openenglish', n: 'Open English', c: 11000, u: 'plan', re: /open\s*english/ },
+    { k: 'gemini', n: 'Gemini Plus', c: 6900, u: 'mes', re: /gemini/ }, { k: 'chatgpt', n: 'ChatGPT', c: 6900, u: 'mes', re: /chat\s*gpt|openai/ },
+    { k: 'elevenreader', n: 'Eleven Reader', c: 2000, u: 'mes', re: /eleven/ },
   ];
   const tablaDianaDe = (alzData) => { const o = (alzData || {}).preciosDiana || {}; return TABLA_DIANA.map((t) => ({ ...t, c: Number.isInteger(o[t.k] && o[t.k].c) ? o[t.k].c : t.c })); };
   const normP = (p) => String(p || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\+/g, ' ');
@@ -910,6 +912,122 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     estado: d.estado, cuentaRef: d.cuentaRef || '', respuesta: d.respuesta || '', incidencia: d.incidencia || '', creadoAt: d.creadoAt, actualizadoAt: d.actualizadoAt || d.creadoAt, historial: d.historial || [] });
 
   const DISPOSITIVOS = ['TV', 'Celular', 'PC', 'Tablet'];
+  // ================================================================ R257 · Diana edita los servicios de su cliente y mueve cuentas
+  // · Sus cuentas Netflix VIP: puede cambiar correo, clave, perfil, PIN y dispositivo. Las que entregó Sublicuentas: solo dispositivo.
+  // · La fecha de vencimiento NO se cambia aquí: solo con una venta.
+  // · Quitar servicio y pasar la cuenta a otro cliente: lo hace sola. Nada se borra: la línea queda en «serviciosAnteriores».
+  // · Cada movimiento queda en alianza_movimientos (correo sí, clave NUNCA) y Sublicuentas recibe un aviso.
+  const svVista = (sv, idx, conClave) => { const plat = sv.plataformaNombre || sv.plataforma || ''; const vip = esVip(plat);
+    return { idx, huella: huellaCuenta(plat, sv.correo || ''), plataforma: plat, correo: sv.correo || '', perfil: sv.perfil || '', pin: vip && conClave ? (sv.pinPerfil || '') : '', clave: vip && conClave ? (sv.clave || '') : '', dispositivo: sv.dispositivo || '',
+      vence: (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(sv.fechaRenovacion || '') || []).slice(1).reverse().join('-') || null, esVip: vip, editable: vip, deSublicuentas: sv.origenEntrega === 'sublicuentas', compraId: sv.compraId || null, conVenta: !!sv.ventaId }; };
+  const movimiento = (tx, datos) => tx.set(db.collection(C.MOV).doc(), { allianceId: actor.allianceId, por: actor.usuario, actorTipo: actor.tipo, at: ahora, ...datos });
+  const svDe = (cd, b) => { const servicios = Array.isArray(cd.servicios) ? cd.servicios.slice() : []; const idx = Number(b.idx); const sv = Number.isInteger(idx) ? servicios[idx] : null;
+    if (!sv) return { error: 'Esa cuenta ya no está en la ficha. Actualice.' };
+    if (b.huella && b.huella !== huellaCuenta(sv.plataformaNombre || sv.plataforma, sv.correo || '')) return { error: 'La ficha cambió mientras tanto. Actualice.' };
+    return { servicios, idx, sv }; };
+
+  if (accion === 'servicios_cliente') {
+    const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
+    const doc = await leerPropio(db, C.CLI, b.id, actor); if (!doc) return no(404, 'No existe.');
+    return ok({ servicios: (doc.data.servicios || []).map((sv, i) => svVista(sv, i, true)), anteriores: (doc.data.serviciosAnteriores || []).slice(-20).reverse().map((x) => ({ plataforma: x.plataforma, correo: x.correo || '', quitadoAt: x.quitadoAt, motivo: x.motivo || '', pasoA: x.pasoA || null })), dispositivos: DISPOSITIVOS });
+  }
+
+  if (accion === 'editar_servicio' || accion === 'quitar_servicio' || accion === 'mover_servicio') {
+    const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
+    const operationId = idSeguro(b.operationId); if (!operationId || operationId.length < 8) return no(400, 'Falta operationId.');
+    const cliRef = db.collection(C.CLI).doc(String(b.clienteId || '').replace(/[\/]/g, '').slice(0, 200) || '-');
+    const destId = accion === 'mover_servicio' && b.destinoId ? String(b.destinoId).replace(/[\/]/g, '').slice(0, 200) : null;
+    const nuevoNombre = accion === 'mover_servicio' && !destId ? txt(b.nuevoNombre, 80) : null;
+    if (accion === 'mover_servicio' && !destId && !nuevoNombre) return no(400, 'Elija el cliente que recibe la cuenta o escriba el nombre del cliente nuevo.');
+    if (destId && destId === cliRef.id) return no(400, 'Elija otro cliente.');
+    const opRef = db.collection(C.OPS).doc(`${actor.allianceId}_${operationId}`);
+    const alzRef = db.collection(C.ALZ).doc(actor.allianceId);
+    const r = await db.runTransaction(async (tx) => {
+      const op = await tx.get(opRef); if (op.exists) return { duplicado: true, ...(op.data() || {}) };
+      const cs = await tx.get(cliRef); if (!cs.exists || (cs.data() || {}).allianceId !== actor.allianceId) return { error: 'Ese cliente no es suyo.' };
+      const cd = cs.data() || {}; const q = svDe(cd, b); if (q.error) return q;
+      const { servicios, idx, sv } = q; const plat = sv.plataformaNombre || sv.plataforma || ''; const vip = esVip(plat);
+      const base = { clienteId: cs.id, clienteCodigo: cd.codigo, clienteNombre: cd.nombre, plataforma: plat, correo: sv.correo || '', perfil: sv.perfil || '' };
+      if (accion === 'editar_servicio') {
+        const nuevo = { ...sv }, cambios = [];
+        if (b.dispositivo != null && b.dispositivo !== '' && b.dispositivo !== sv.dispositivo) { if (!DISPOSITIVOS.includes(b.dispositivo)) return { error: 'Dispositivo no válido.' }; nuevo.dispositivo = b.dispositivo; cambios.push('dispositivo'); }
+        if (vip) {
+          if (b.correo != null) { const c = txt(b.correo, 120); if (!c) return { error: 'El correo no puede quedar vacío.' }; if (c !== sv.correo) { nuevo.correo = c; cambios.push('correo'); } }
+          if (b.clave != null && String(b.clave) !== '' && String(b.clave) !== String(sv.clave || '')) { nuevo.clave = String(b.clave).slice(0, 120); cambios.push('clave'); }
+          if (b.perfil != null) { const p2 = txt(b.perfil, 60); if (p2 !== (sv.perfil || '')) { nuevo.perfil = p2; nuevo.nombrePerfil = p2 || cd.nombre; cambios.push('perfil'); } }
+          if (b.pin != null) { const pn = txt(b.pin, 12); if (pn && !/^\d{4,8}$/.test(pn)) return { error: 'El PIN lleva solo números (4 a 8).' }; if (pn !== (sv.pinPerfil || '')) { nuevo.pinPerfil = pn; cambios.push('PIN'); } }
+        } else if (b.correo != null || b.clave != null || b.pin != null) {
+          if ((b.correo != null && txt(b.correo, 120) !== (sv.correo || '')) || (b.clave != null && String(b.clave) !== '') || (b.pin != null && txt(b.pin, 12) !== '')) return { error: 'Esta cuenta es de Sublicuentas: el correo, la clave y el PIN los cambia Sublicuentas.' };
+        }
+        if (!cambios.length) return { error: 'No cambió nada.' };
+        nuevo.cuentaRef = `${plat} · ${String(nuevo.correo || '').slice(0, 60)}${nuevo.perfil ? ' · perfil ' + nuevo.perfil : ''}`.slice(0, 120); nuevo.editadoAt = ahora;
+        servicios[idx] = nuevo;
+        // el costo de la cuenta sigue al correo nuevo (la tabla de VIP depende del costo de SU cuenta)
+        if (cambios.includes('correo')) { const alz = await tx.get(alzRef); const pc = ((alz.exists && alz.data()) || {}).costosCuenta || {}; const hv = huellaCuenta(plat, sv.correo || ''), hn = huellaCuenta(plat, nuevo.correo);
+          if (pc[hv] && !pc[hn]) tx.set(alzRef, { costosCuenta: { ...pc, [hn]: { ...pc[hv], cuenta: enmascarar(nuevo.correo), at: ahora } } }, { merge: true }); }
+        tx.set(cliRef, { servicios, actualizadoAt: ahora }, { merge: true });
+        movimiento(tx, { ...base, tipo: 'edicion', cambios, correoNuevo: nuevo.correo !== sv.correo ? nuevo.correo : null });
+        auditar(tx, db, actor, { accion, objetivo: `${C.CLI}/${cs.id}`, antes: { plataforma: plat, cuenta: enmascarar(sv.correo || '') }, despues: { cambios, cuenta: enmascarar(nuevo.correo || '') }, operationId }, ahora);
+        avisar(tx, db, { para: 'sublicuentas', allianceId: actor.allianceId, tipo: 'servicio_editado', ref: cs.id, texto: `✏️ Diana cambió ${cambios.join(', ')} de ${plat}\n${cd.codigo} ${cd.nombre}${nuevo.correo !== sv.correo ? `\nCorreo: ${sv.correo} → ${nuevo.correo}` : ''}` }, ahora);
+        tx.set(opRef, { accion, clienteId: cs.id, at: ahora });
+        return { duplicado: false, cambios };
+      }
+      // quitar o mover: la línea sale de la ficha y queda guardada (sin clave) en serviciosAnteriores
+      let destRef = null, dd = null, nuevoCod = null;
+      if (accion === 'mover_servicio') {
+        if (destId) { destRef = db.collection(C.CLI).doc(destId); const ds = await tx.get(destRef); if (!ds.exists || (ds.data() || {}).allianceId !== actor.allianceId) return { error: 'El cliente que recibe no es suyo.' }; dd = ds.data() || {}; }
+        else { const alz = await tx.get(alzRef); const n = Number(((alz.exists && alz.data()) || {}).contadorClientes || 0) + 1; const prefijo = (ALZ.MARCAS[actor.allianceId] || {}).prefijo || 'ALZ';
+          nuevoCod = `${prefijo}-${String(n).padStart(4, '0')}`; destRef = db.collection(C.CLI).doc(); dd = { codigo: nuevoCod, allianceId: actor.allianceId, nombre: nuevoNombre, telefono: '', notas: '', estado: 'activo', creadoAt: ahora, creadoPor: actor.usuario };
+          dd.__n = n; }
+      }
+      const destino = destRef ? { id: destRef.id, codigo: dd.codigo, nombre: dd.nombre } : null;
+      if (nuevoCod) { tx.set(alzRef, { contadorClientes: dd.__n, actualizadoAt: ahora }, { merge: true }); delete dd.__n; }
+      const motivo = txt(b.motivo, 200);
+      const ant = [...(Array.isArray(cd.serviciosAnteriores) ? cd.serviciosAnteriores : []), { plataforma: plat, correo: sv.correo || '', perfil: sv.perfil || '', fechaRenovacion: sv.fechaRenovacion || '', compraId: sv.compraId || null, quitadoAt: ahora, por: actor.usuario, motivo: motivo || null, pasoA: destino }].slice(-50);
+      servicios.splice(idx, 1);
+      tx.set(cliRef, { servicios, serviciosAnteriores: ant, actualizadoAt: ahora }, { merge: true });
+      let compraNueva = null;
+      if (destRef) {
+        compraNueva = `mov-${operationId}`.slice(0, 120);
+        const lleva = { ...sv, compraId: compraNueva, nombrePerfil: sv.perfil || dd.nombre, movidoDe: { clienteId: cs.id, codigo: cd.codigo, nombre: cd.nombre }, movidoAt: ahora }; delete lleva.ventaId; delete lleva.reemplazos;
+        // el cliente que recibe necesita su enlace (ficha con marca) para ver la cuenta
+        let token = dd.tokenAcceso;
+        if (!token) { token = require('crypto').randomBytes(16).toString('base64url'); tx.set(db.collection('enlaces').doc(token), { tipo: 'beneficiario', beneficiarioKey: 'titular', coleccion: C.CLI, allianceId: actor.allianceId, clienteId: destRef.id, activo: true, creadoAt: ahora }); }
+        tx.set(destRef, { ...(nuevoCod ? dd : {}), servicios: [...(Array.isArray(dd.servicios) ? dd.servicios : []), lleva], tokenAcceso: token, actualizadoAt: ahora }, { merge: true });
+      }
+      movimiento(tx, { ...base, tipo: accion === 'quitar_servicio' ? 'quitado' : 'movido', motivo: motivo || null, destino });
+      auditar(tx, db, actor, { accion, objetivo: `${C.CLI}/${cs.id}`, antes: { plataforma: plat, cuenta: enmascarar(sv.correo || '') }, despues: { destino, motivo: motivo || null }, operationId }, ahora);
+      avisar(tx, db, { para: 'sublicuentas', allianceId: actor.allianceId, tipo: accion === 'quitar_servicio' ? 'servicio_quitado' : 'cuenta_movida', ref: cs.id, texto: accion === 'quitar_servicio' ? `🗑️ Diana quitó ${plat} (${sv.correo || '—'}) a ${cd.codigo} ${cd.nombre}${motivo ? `\nMotivo: ${motivo}` : ''}` : `🔁 Diana pasó ${plat} (${sv.correo || '—'})\nDe: ${cd.codigo} ${cd.nombre}\nA: ${destino.codigo} ${destino.nombre}` }, ahora);
+      const res = { duplicado: false, destino, compraId: compraNueva, plataforma: plat };
+      tx.set(opRef, { accion, clienteId: cs.id, at: ahora, ...res });
+      return res;
+    });
+    if (r.error) return no(409, r.error);
+    return ok(r);
+  }
+
+  // R257 · Sublicuentas ve lo que hace Diana con las cuentas (correo sí, clave nunca) y las ventas con lo que le toca por tabla
+  if (accion === 'movimientos_diana') {
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const allianceId = alianzaDe(); if (!ALZ.MARCAS[allianceId]) return no(400, 'Falta alianza.');
+    const movs = (await db.collection(C.MOV).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+    const cobros = (await leerCobros(allianceId)).filter((x) => !x.anulado);
+    const lista = [
+      ...movs.map((m) => ({ id: m.id, at: m.at, tipo: m.tipo, cliente: `${m.clienteCodigo || ''} ${m.clienteNombre || ''}`.trim(), destino: m.destino ? `${m.destino.codigo} ${m.destino.nombre}` : null, plataforma: m.plataforma, correo: m.correo || '', correoNuevo: m.correoNuevo || null, cambios: m.cambios || [], motivo: m.motivo || null, por: m.actorTipo === 'sublicuentas' ? 'Sublicuentas' : 'Diana' })),
+      ...cobros.map((x) => ({ id: x.id, at: x.creadoAt || (x.fechaCobro ? x.fechaCobro + 'T12:00:00Z' : null), tipo: x.tipo === 'renovacion' ? 'renovacion' : 'venta', cliente: `${x.clienteCodigo || ''} ${x.clienteNombre || ''}`.trim(), plataforma: x.plataforma, precio: L(x.ingresoCentavos || 0), paraSublicuentas: x.costoCentavos != null && x.costoVerificado ? L(x.costoCentavos) : null, ganaDiana: x.costoCentavos != null && x.costoVerificado ? L((x.ingresoCentavos || 0) - x.costoCentavos) : null, meses: x.meses || null, cobrado: !!x.cobroConfirmado, vence: x.vence || null, por: x.creadoPor === 'sublicuentas' ? 'Sublicuentas' : 'Diana' })),
+    ].sort((a, c) => String(c.at || '').localeCompare(String(a.at || ''))).slice(0, 400);
+    // Cuentas de Diana: cada correo, quién lo tiene ahora y cuánto le deja a Sublicuentas por mes (tabla)
+    const snap = await db.collection(C.CLI).where('allianceId', '==', allianceId).get();
+    const alz = await db.collection(C.ALZ).doc(allianceId).get(); const ad = (alz.exists && alz.data()) || {}; const tabla = tablaDianaDe(ad);
+    const cuentas = [];
+    snap.docs.forEach((d) => { const cd = d.data() || {}; (cd.servicios || []).forEach((sv) => { if (!sv.correo) return; const plat = sv.plataformaNombre || sv.plataforma || ''; const k = huellaCuenta(plat, sv.correo);
+      const cc = ad.costosCuenta && ad.costosCuenta[k] ? ad.costosCuenta[k].costoCentavos : (ad.costos && ad.costos[claveP(plat)] ? ad.costos[claveP(plat)].costoCentavos : null);
+      const pt = precioTabla(tabla, plat, cc, 1);
+      cuentas.push({ correo: sv.correo, plataforma: plat, perfil: sv.perfil || '', cliente: `${cd.codigo} ${cd.nombre}`, desde: sv.movidoAt || sv.reemplazadaAt || sv.entregadoAt || cd.creadoAt || null, vence: (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(sv.fechaRenovacion || '') || []).slice(1).reverse().join('-') || null, porMes: pt ? L(pt.centavos) : null, antes: movs.filter((m) => (m.correo || '').toLowerCase() === sv.correo.toLowerCase() && m.tipo === 'movido').map((m) => `${m.clienteCodigo} ${m.clienteNombre}`) }); }); });
+    cuentas.sort((a, c) => a.correo.localeCompare(c.correo) || a.perfil.localeCompare(c.perfil));
+    return ok({ movimientos: lista, cuentas });
+  }
+
   if (accion === 'crear_pedido') { // Diana pide a Sublicuentas una cuenta/perfil para su cliente
     const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
     const operationId = idSeguro(b.operationId); if (!operationId || operationId.length < 8) return no(400, 'Falta operationId.');
