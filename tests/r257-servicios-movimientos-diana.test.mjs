@@ -78,7 +78,7 @@ test("Diana ve los servicios: VIP con clave y editable; la de Sublicuentas (Disn
 
 test("editar VIP: correo, clave y PIN; la fecha no cambia; Sublicuentas ve correo pero no clave; el costo sigue al correo nuevo", async () => {
   const v = (await svs(A)).find((x) => x.esVip);
-  const r = await diana({ accion: "editar_servicio", clienteId: A, idx: v.idx, huella: v.huella, correo: "vip9@ejemplo.test", clave: "Nueva999", pin: "4321", vence: "2027-12-31", operationId: "op-r257-ed1" });
+  const r = await diana({ accion: "editar_servicio", clienteId: A, idx: v.idx, huella: v.huella, correo: "vip9@ejemplo.test", clave: "Nueva999", pin: "4321", operationId: "op-r257-ed1" });
   assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(r.cambios.sort(), ["PIN", "clave", "correo"]);
   const sv = cli(A).servicios[v.idx]; assert.equal(sv.correo, "vip9@ejemplo.test"); assert.equal(sv.clave, "Nueva999"); assert.equal(sv.fechaRenovacion, "30/12/2026");
   const m = await movs(); const e = m.movimientos.find((x) => x.tipo === "edicion");
@@ -90,6 +90,19 @@ test("cuenta de Sublicuentas: Diana no cambia correo/clave, sí el dispositivo",
   const d = (await svs(A)).find((x) => !x.esVip);
   assert.equal((await diana({ accion: "editar_servicio", clienteId: A, idx: d.idx, huella: d.huella, clave: "x", operationId: "op-r257-ed2" })).status, 409);
   const r = await diana({ accion: "editar_servicio", clienteId: A, idx: d.idx, huella: d.huella, dispositivo: "TV", operationId: "op-r257-ed3" }); assert.equal(r.ok, true);
+});
+
+test("R258 · Diana cambia la fecha con motivo; si la alarga sin venta, Sublicuentas lo ve marcado", async () => {
+  const d = (await svs(A)).find((x) => !x.esVip);
+  assert.equal((await diana({ accion: "editar_servicio", clienteId: A, idx: d.idx, huella: d.huella, vence: "2027-01-30", operationId: "op-r258-f0" })).status, 409, "sin motivo no");
+  const r = await diana({ accion: "editar_servicio", clienteId: A, idx: d.idx, huella: d.huella, vence: "2027-01-30", motivoFecha: "le regalé un mes", operationId: "op-r258-f1" });
+  assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(r.cambios, ["fecha"]);
+  assert.equal(cli(A).servicios[d.idx].fechaRenovacion, "30/01/2027");
+  const m = (await movs()).movimientos.find((x) => x.fechaNueva === "30/01/2027");
+  assert.equal(m.fechaAntes, "30/12/2026"); assert.equal(m.alargoSinVenta, true); assert.equal(m.motivo, "le regalé un mes");
+  const r2 = await diana({ accion: "editar_servicio", clienteId: A, idx: d.idx, huella: d.huella, vence: "2026-12-20", motivoFecha: "Excel mal", operationId: "op-r258-f2" });
+  assert.equal(r2.ok, true);
+  assert.equal((await movs()).movimientos.find((x) => x.fechaNueva === "20/12/2026").alargoSinVenta, false);
 });
 
 test("pasar la cuenta VIP a otro cliente y registrar su venta enlazada (tabla); el anterior la deja de ver pero queda en su historial", async () => {
@@ -121,7 +134,7 @@ test("pasar a un cliente nuevo crea el cliente; quitar servicio lo hace Diana so
 test("pantallas: Diana edita servicios en «Editar cliente»; Sublicuentas tiene «Movimientos de Diana»", async () => {
   const fs = await import("node:fs");
   const w = fs.readFileSync(new URL("../alianza-web.js", import.meta.url), "utf8");
-  assert.match(w, /function serviciosEditables/); assert.match(w, /Pasar a otro cliente/); assert.match(w, /La fecha de vencimiento cambia solo cuando registra una venta/);
+  assert.match(w, /function serviciosEditables/); assert.match(w, /Pasar a otro cliente/); assert.match(w, /¿Por qué cambia la fecha\?/);
   const a = fs.readFileSync(new URL("../alianzas-web.js", import.meta.url), "utf8");
   assert.match(a, /'movimientos', 'Movimientos de Diana'/); assert.match(a, /movimientos_diana/);
 });
