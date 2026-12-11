@@ -545,7 +545,9 @@
           <label class="az-field"><span>PIN <small>(opcional)</small></span><input data-f="pin" inputmode="numeric" maxlength="8" value="${esc(v.pin)}"></label>`
           : '<p class="az-nota" style="margin:0 0 6px">El correo, la clave y el PIN de esta cuenta los cambia Sublicuentas. Usted puede cambiar dónde la usa.</p>'}
           <div class="az-field"><span>Dónde la usa</span><div class="vz-chips">${datos.dispositivos.map((d) => `<button type="button" class="vz-chip" data-disp="${esc(d)}" aria-pressed="${v.dispositivo === d}">${esc(d)}</button>`).join('')}</div></div>
-          <p class="az-nota" style="margin:4px 0">La fecha de vencimiento cambia solo cuando registra una venta.</p>
+          <label class="az-field"><span>Vence</span><input type="date" data-f="vence" value="${esc(v.vence || '')}"></label>
+          <label class="az-field" data-motfecha hidden><span>¿Por qué cambia la fecha?</span><input data-f="motf" maxlength="200" placeholder="Ej.: la fecha del Excel estaba mal"></label>
+          <p class="az-nota" style="margin:4px 0">Si el cliente le pagó, mejor registre la venta: ahí la fecha se pone sola. Si cambia la fecha aquí, Sublicuentas recibe un aviso.</p>
           <div class="az-acciones"><button type="button" class="az-btn az-btn-main az-btn-chico" data-sv-ok="${i}">Guardar cambios</button></div></div>` : ''}
         ${abiertos[i] === 'mv' ? `<div class="vk-sv-form">
           <label class="az-field"><span>¿A quién le pasa esta cuenta?</span><select data-f="dest"><option value="">— Elegir cliente —</option><option value="__nuevo">+ Cliente nuevo</option>${(cacheClientes || []).filter((k) => k.id !== c.id && k.estado === 'activo').map((k) => `<option value="${esc(k.id)}">${esc(k.codigo)} · ${esc(k.nombre)}</option>`).join('')}</select></label>
@@ -556,6 +558,7 @@
       </div>`).join('') : '<p class="az-nota">Este cliente no tiene servicios con cuenta.</p>') +
       (datos.anteriores.length ? `<details class="vk-desp" style="margin-top:8px"><summary>Cuentas que tuvo antes <small>${datos.anteriores.length}</small></summary><div>${datos.anteriores.map((a) => `<div class="az-fila"><span>${esc(a.plataforma)} · ${esc(a.correo || '—')}${a.pasoA ? ` <small>→ ${esc(a.pasoA.codigo)} ${esc(a.pasoA.nombre)}</small>` : a.motivo ? ` <small>· ${esc(a.motivo)}</small>` : ''}</span><b>${fecha(String(a.quitadoAt || '').slice(0, 10))}</b></div>`).join('')}</div></details>` : '');
     };
+    host.addEventListener('input', (e) => { if (e.target.matches('[data-f="vence"]')) { const card = e.target.closest('.vk-sv'), v0 = datos.servicios[Number(card.dataset.i)]; const mf = card.querySelector('[data-motfecha]'); if (mf) mf.hidden = !e.target.value || e.target.value === (v0.vence || ''); } }); // R258
     host.addEventListener('change', (e) => { if (e.target.matches('[data-f="dest"]')) { const n = e.target.closest('.vk-sv').querySelector('[data-nuevo]'); if (n) n.hidden = e.target.value !== '__nuevo'; } });
     host.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
@@ -567,7 +570,8 @@
       const val = (k) => { const el = card.querySelector(`[data-f="${k}"]`); return el ? el.value.trim() : undefined; };
       if (b.dataset.svOk) enviar(b, async () => {
         const disp = card.querySelector('[data-disp][aria-pressed="true"]');
-        await api('editar_servicio', { clienteId: c.id, idx: v.idx, huella: v.huella, operationId: opId(), dispositivo: disp ? disp.dataset.disp : undefined, ...(v.editable ? { correo: val('correo'), clave: card.querySelector('[data-f="clave"]').value, perfil: val('perfil'), pin: val('pin') } : {}) });
+        const venceN = val('vence'), cambiaFecha = !!venceN && venceN !== (v.vence || ''); if (cambiaFecha && !val('motf')) { toast('Escriba por qué cambia la fecha.'); return; }
+        await api('editar_servicio', { clienteId: c.id, idx: v.idx, huella: v.huella, operationId: opId(), dispositivo: disp ? disp.dataset.disp : undefined, vence: cambiaFecha ? venceN : undefined, motivoFecha: cambiaFecha ? val('motf') : undefined, ...(v.editable ? { correo: val('correo'), clave: card.querySelector('[data-f="clave"]').value, perfil: val('perfil'), pin: val('pin') } : {}) });
         toast('Cambios guardados. Sublicuentas ya lo ve.'); abiertos[v.idx] = null; await cargar(); });
       if (b.dataset.svQ) { if (!confirm(`¿Quitar ${v.plataforma} (${v.correo || 'sin correo'}) a ${c.nombre}? Deja de verlo en su enlace. Queda en su historial.`)) return;
         const mot = prompt('Motivo (opcional):', 'No renovó'); if (mot === null) return;

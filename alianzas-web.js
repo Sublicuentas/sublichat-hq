@@ -67,15 +67,15 @@
   function pinLleva(plat) { return /disney|hbo|max|prime|crunchy/.test(String(plat || '').toLowerCase()); }
 
   // R257 · Movimientos de Diana (correo sí, clave nunca)
-  var MV_TIPOS = [['todos', 'Todos'], ['venta', 'Ventas'], ['renovacion', 'Renovaciones'], ['movido', 'Cuentas pasadas'], ['edicion', 'Cambios de cuenta'], ['quitado', 'Quitados']];
+  var MV_TIPOS = [['todos', 'Todos'], ['venta', 'Ventas'], ['renovacion', 'Renovaciones'], ['movido', 'Cuentas pasadas'], ['edicion', 'Cambios de cuenta'], ['fecha', 'Fechas cambiadas'], ['quitado', 'Quitados']];
   var MV_TXT = { venta: '🛒 Venta', renovacion: '🔄 Renovación', movido: '🔁 Pasó la cuenta', edicion: '✏️ Cambió', quitado: '🗑️ Quitó' };
   var mvF = { q: '', qc: '', t: 'todos' };
   function mvLista() {
     var q = mvF.q.trim().toLowerCase();
-    var xs = datos.movimientos.filter(function (m) { return (mvF.t === 'todos' || m.tipo === mvF.t) && (!q || [m.cliente, m.destino, m.plataforma, m.correo, m.correoNuevo].join(' ').toLowerCase().indexOf(q) >= 0); });
+    var xs = datos.movimientos.filter(function (m) { return (mvF.t === 'todos' || m.tipo === mvF.t || (mvF.t === 'fecha' && m.fechaNueva)) && (!q || [m.cliente, m.destino, m.plataforma, m.correo, m.correoNuevo].join(' ').toLowerCase().indexOf(q) >= 0); });
     if (!xs.length) return '<p class="fz-sub">Nada todavía.</p>';
     return '<div class="rz-lista">' + xs.slice(0, 200).map(function (m) {
-      var det = m.tipo === 'movido' ? 'De <b>' + esc(m.cliente) + '</b> a <b>' + esc(m.destino || '—') + '</b>' : m.tipo === 'edicion' ? esc(m.cliente) + ' · cambió ' + esc((m.cambios || []).join(', ')) + (m.correoNuevo ? ' · nuevo: ' + esc(m.correoNuevo) : '') : esc(m.cliente);
+      var det = m.tipo === 'movido' ? 'De <b>' + esc(m.cliente) + '</b> a <b>' + esc(m.destino || '—') + '</b>' : m.tipo === 'edicion' ? esc(m.cliente) + ' · cambió ' + esc((m.cambios || []).join(', ')) + (m.correoNuevo ? ' · nuevo: ' + esc(m.correoNuevo) : '') + (m.fechaNueva ? '<br>📅 ' + esc(m.fechaAntes || '—') + ' → <b>' + esc(m.fechaNueva) + '</b>' + (m.alargoSinVenta ? ' <span class="rz-chip" style="background:#fee2e2;color:#b91c1c">alargó sin venta</span>' : '') : '') : esc(m.cliente);
       var plata = m.precio ? '<div class="rz-det">Cobró <b>' + esc(m.precio) + '</b>' + (m.paraSublicuentas ? ' · le toca a usted <b>' + esc(m.paraSublicuentas) + '</b> · Diana gana ' + esc(m.ganaDiana) : ' · costo por verificar') + (m.meses ? ' · ' + m.meses + (m.meses === 1 ? ' mes' : ' meses') : '') + (m.cobrado ? '' : ' · <span class="rz-chip">pendiente de cobro</span>') + '</div>' : '';
       return '<div class="rz-item"><div class="rz-fila"><div class="rz-info"><b>' + (MV_TXT[m.tipo] || esc(m.tipo)) + '</b> · ' + esc(m.plataforma || '') + '<div class="rz-det">' + det + '</div>' + (m.correo ? '<div class="rz-det">📧 ' + esc(m.correo) + '</div>' : '') + (m.motivo ? '<div class="rz-det">Motivo: ' + esc(m.motivo) + '</div>' : '') + plata + '</div><div class="rz-det" style="text-align:right">' + fecha(String(m.at || '').slice(0, 10)) + '<br><small>' + esc(m.por) + '</small></div></div></div>';
     }).join('') + '</div>';
