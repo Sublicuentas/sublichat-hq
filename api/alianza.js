@@ -959,6 +959,18 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
         } else if (b.correo != null || b.clave != null || b.pin != null) {
           if ((b.correo != null && txt(b.correo, 120) !== (sv.correo || '')) || (b.clave != null && String(b.clave) !== '') || (b.pin != null && txt(b.pin, 12) !== '')) return { error: 'Esta cuenta es de Sublicuentas: el correo, la clave y el PIN los cambia Sublicuentas.' };
         }
+        // R258 · Diana puede cambiar la fecha de vencimiento, con motivo; Sublicuentas recibe aviso y si la alarga sin venta queda marcado
+        let fechaAntes = null, fechaNueva = null, alargoSinVenta = false;
+        if (b.vence != null && b.vence !== '') {
+          const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b.vence)); if (!m) return { error: 'Fecha no válida.' };
+          const nueva = `${m[3]}/${m[2]}/${m[1]}`;
+          if (nueva !== (sv.fechaRenovacion || '')) {
+            const mot = txt(b.motivoFecha, 200); if (!mot) return { error: 'Escriba por qué cambia la fecha.' };
+            const isoV = (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(sv.fechaRenovacion || '') || []).slice(1).reverse().join('-');
+            fechaAntes = sv.fechaRenovacion || null; fechaNueva = nueva; alargoSinVenta = !!isoV && String(b.vence) > isoV;
+            nuevo.fechaRenovacion = nueva; nuevo.fechaEditadaAt = ahora; nuevo.motivoFecha = mot; cambios.push('fecha');
+          }
+        }
         if (!cambios.length) return { error: 'No cambió nada.' };
         nuevo.cuentaRef = `${plat} · ${String(nuevo.correo || '').slice(0, 60)}${nuevo.perfil ? ' · perfil ' + nuevo.perfil : ''}`.slice(0, 120); nuevo.editadoAt = ahora;
         servicios[idx] = nuevo;
@@ -966,9 +978,9 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
         if (cambios.includes('correo')) { const alz = await tx.get(alzRef); const pc = ((alz.exists && alz.data()) || {}).costosCuenta || {}; const hv = huellaCuenta(plat, sv.correo || ''), hn = huellaCuenta(plat, nuevo.correo);
           if (pc[hv] && !pc[hn]) tx.set(alzRef, { costosCuenta: { ...pc, [hn]: { ...pc[hv], cuenta: enmascarar(nuevo.correo), at: ahora } } }, { merge: true }); }
         tx.set(cliRef, { servicios, actualizadoAt: ahora }, { merge: true });
-        movimiento(tx, { ...base, tipo: 'edicion', cambios, correoNuevo: nuevo.correo !== sv.correo ? nuevo.correo : null });
+        movimiento(tx, { ...base, tipo: 'edicion', cambios, correoNuevo: nuevo.correo !== sv.correo ? nuevo.correo : null, ...(fechaNueva ? { fechaAntes, fechaNueva, alargoSinVenta, motivo: txt(b.motivoFecha, 200) } : {}) });
         auditar(tx, db, actor, { accion, objetivo: `${C.CLI}/${cs.id}`, antes: { plataforma: plat, cuenta: enmascarar(sv.correo || '') }, despues: { cambios, cuenta: enmascarar(nuevo.correo || '') }, operationId }, ahora);
-        avisar(tx, db, { para: 'sublicuentas', allianceId: actor.allianceId, tipo: 'servicio_editado', ref: cs.id, texto: `✏️ Diana cambió ${cambios.join(', ')} de ${plat}\n${cd.codigo} ${cd.nombre}${nuevo.correo !== sv.correo ? `\nCorreo: ${sv.correo} → ${nuevo.correo}` : ''}` }, ahora);
+        avisar(tx, db, { para: 'sublicuentas', allianceId: actor.allianceId, tipo: 'servicio_editado', ref: cs.id, texto: `✏️ Diana cambió ${cambios.join(', ')} de ${plat}\n${cd.codigo} ${cd.nombre}${nuevo.correo !== sv.correo ? `\nCorreo: ${sv.correo} → ${nuevo.correo}` : ''}${fechaNueva ? `\n📅 ${fechaAntes || '—'} → ${fechaNueva}${alargoSinVenta ? ' · ⚠️ la alargó sin venta' : ''}\nMotivo: ${txt(b.motivoFecha, 200)}` : ''}` }, ahora);
         tx.set(opRef, { accion, clienteId: cs.id, at: ahora });
         return { duplicado: false, cambios };
       }
@@ -1013,7 +1025,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const movs = (await db.collection(C.MOV).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
     const cobros = (await leerCobros(allianceId)).filter((x) => !x.anulado);
     const lista = [
-      ...movs.map((m) => ({ id: m.id, at: m.at, tipo: m.tipo, cliente: `${m.clienteCodigo || ''} ${m.clienteNombre || ''}`.trim(), destino: m.destino ? `${m.destino.codigo} ${m.destino.nombre}` : null, plataforma: m.plataforma, correo: m.correo || '', correoNuevo: m.correoNuevo || null, cambios: m.cambios || [], motivo: m.motivo || null, por: m.actorTipo === 'sublicuentas' ? 'Sublicuentas' : 'Diana' })),
+      ...movs.map((m) => ({ id: m.id, at: m.at, tipo: m.tipo, cliente: `${m.clienteCodigo || ''} ${m.clienteNombre || ''}`.trim(), destino: m.destino ? `${m.destino.codigo} ${m.destino.nombre}` : null, plataforma: m.plataforma, correo: m.correo || '', correoNuevo: m.correoNuevo || null, cambios: m.cambios || [], motivo: m.motivo || null, fechaAntes: m.fechaAntes || null, fechaNueva: m.fechaNueva || null, alargoSinVenta: !!m.alargoSinVenta, por: m.actorTipo === 'sublicuentas' ? 'Sublicuentas' : 'Diana' })),
       ...cobros.map((x) => ({ id: x.id, at: x.creadoAt || (x.fechaCobro ? x.fechaCobro + 'T12:00:00Z' : null), tipo: x.tipo === 'renovacion' ? 'renovacion' : 'venta', cliente: `${x.clienteCodigo || ''} ${x.clienteNombre || ''}`.trim(), plataforma: x.plataforma, precio: L(x.ingresoCentavos || 0), paraSublicuentas: x.costoCentavos != null && x.costoVerificado ? L(x.costoCentavos) : null, ganaDiana: x.costoCentavos != null && x.costoVerificado ? L((x.ingresoCentavos || 0) - x.costoCentavos) : null, meses: x.meses || null, cobrado: !!x.cobroConfirmado, vence: x.vence || null, por: x.creadoPor === 'sublicuentas' ? 'Sublicuentas' : 'Diana' })),
     ].sort((a, c) => String(c.at || '').localeCompare(String(a.at || ''))).slice(0, 400);
     // Cuentas de Diana: cada correo, quién lo tiene ahora y cuánto le deja a Sublicuentas por mes (tabla)
