@@ -562,13 +562,17 @@ function servicioPublico(cliente = {}, servicio = {}, { beneficiarioKey = "", be
       resolverModo(servicioPerfil)
     );
     const soloPlan = iptvSoloPlan(servicio);
+    // R259 · Netflix VIP no exige PIN, pero si le pusieron uno al perfil, el cliente lo ve en su enlace (Sublicuentas, vendedores y Diana)
+    const vipP = canonPlat(servicioPerfil.plataforma || servicio.plataforma);
+    const pinVip = vipP.includes("netflix") && vipP.includes("vip") && !!String(p.pinPerfil || "").trim() && campos.modo !== "pendiente";
+    const verPin = campos.mostrarPin === true || pinVip;
     return {
       nombre: p.nombre || p.perfil || beneficiarioNombre || titularCliente,
       perfil: p.perfil || p.nombre || "",
       correo: !vencido && !soloPlan && campos.mostrarCorreo ? p.correo : "",
       clave: !vencido && !soloPlan && campos.mostrarClave ? p.clave : "",
-      pin: !vencido && campos.mostrarPin ? p.pinPerfil : "",
-      usaPin: campos.mostrarPin === true,
+      pin: !vencido && verPin ? p.pinPerfil : "",
+      usaPin: verPin,
       modo: campos.modo,
       visibilidadModo: campos.visibilidadModo || "plataforma",
       dispositivo: p.dispositivo || "",
