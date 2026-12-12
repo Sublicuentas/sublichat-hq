@@ -1177,7 +1177,7 @@ function renderTable(){
 // intactas; si era la única, el cliente queda sin servicios activos pero
 // su ficha e historial se conservan.
 // R196o · Spotify Familiar tras la baja: el espacio se libera solo; falta quitar el correo en la app de Spotify (Sublichat no puede).
-function spotifyRetiroTxt(r){if(!r)return"";if(r.pendienteRevision)return" · ⚠️ Spotify Familiar: no se pudo liberar el espacio, revíselo en Control Maestro";if(r.estado==="liberado")return` · Spotify Familiar ${r.codigo||""}: espacio liberado (${r.ocupados}/${r.capacidad||5}). Falta quitar el correo en la app de Spotify`;return"";}
+function spotifyRetiroTxt(r){if(!r)return"";if(r.pendienteRevision)return" · ⚠️ Spotify Familiar: no se pudo liberar el espacio, revíselo en Control Maestro";if(r.estado==="liberado")return` · Spotify Familiar ${r.codigo||""}: espacio liberado (${r.ocupados}/${r.capacidad||5})`;return"";}
 async function noRenovoCliente(g){
   if(!g)return;
   const servicios=g.servicios||[];
@@ -1601,7 +1601,7 @@ async function invSpotifyFamilias(){
       <div class="iv-row" style="gap:8px"><input class="serv-input" id="spfNuevo" type="email" placeholder="cliente@gmail.com" style="flex:1;margin:0"><button class="cobro-btn renew" id="spfAgregar" type="button" style="width:auto;margin:0">Agregar</button></div>
       ${st.msg?`<div class="cr-hint" role="status">${clienteEsc(st.msg)}</div>`:""}
       <div class="cr-hint">Si el correo tiene ficha Spotify, se vincula sola. Si no, se vincula cuando se registre (no se crea cliente ni venta). «No renovó» en la ficha libera el espacio. Sublichat no envía invitaciones ni revisa Spotify.</div>`:`<p class="cr-hint">Familia completa (5 de 5).</p>`}
-    ${(fam.pendientesSpotify||[]).length?`<div class="cr-hint" style="margin-top:8px"><b>Falta quitar en la app de Spotify</b> (ya no ocupan espacio):</div>${fam.pendientesSpotify.map(p=>`<div class="iv-row" style="gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:200px">${clienteEsc(p.correo)}</span><button class="cobro-btn" data-spf-quitado="${clienteEsc(p.correo)}" type="button" style="width:auto;margin:0">Ya lo quité en Spotify</button></div>`).join("")}`:""}`:"";
+    ${j.puedeAdministrar&&fam.ocupados===0?`<div class="iv-row" style="margin-top:10px"><button class="cobro-btn" id="spfElimMadre" type="button" style="width:auto;margin:0;border-color:#e2231a;color:#b91c1c">🗑 Eliminar cuenta madre</button></div>`:""}`:""; // R260 · sin la leyenda de correos por quitar
   box.innerHTML=`<div class="cr-label">🎵 Spotify Familiar · ${j.familias.length} familia${j.familias.length===1?"":"s"}</div>${lista}
     ${j.puedeAdministrar?`<div class="iv-row" style="gap:8px;margin-top:8px"><input class="serv-input" id="spfMadre" placeholder="correo madre (administradora)" style="flex:1;margin:0"><button class="cobro-btn renew" id="spfCrear" type="button" style="width:auto;margin:0">Crear familia</button></div>`:""}${detalle}`;
   const post=async(body,ok)=>{try{const r=await invPost(body);if(r.ok){mostrarToast(ok+(r.advertencia?` · ${r.advertencia}`:""));if(r.familia&&r.familia.id)st.abierta=r.familia.id;invSpotifyFamilias();}else mostrarToast("⚠️ "+(r.error||"Error"));}catch(_){mostrarToast("⚠️ No pude conectar.");}};
@@ -1615,11 +1615,12 @@ async function invSpotifyFamilias(){
     }catch(_){mostrarToast("⚠️ No pude conectar.");if(btn)btn.disabled=false;}};
   box.querySelector("#spfAgregar")?.addEventListener("click",()=>agregar());
   // R196p · Eliminar correo (solo Sublicuentas; el servidor también lo verifica): misma función que Telegram y APK.
-  box.querySelectorAll("[data-spf-elim]").forEach(b=>b.addEventListener("click",async()=>{const c=b.dataset.spfElim;if(!confirm(`¿Eliminar ${c} de la familia ${fam.codigo}?\n\nSe libera el espacio. El cliente, su ficha, ventas e historial no se borran. Falta quitarlo en la app de Spotify.`))return;b.disabled=true;
+  box.querySelectorAll("[data-spf-elim]").forEach(b=>b.addEventListener("click",async()=>{const c=b.dataset.spfElim;if(!confirm(`¿Eliminar ${c} de la familia ${fam.codigo}?\n\nSe libera el espacio. El cliente, su ficha, ventas e historial no se borran.`))return;b.disabled=true;
     try{const r=await invPost({accion:"spotifyEliminarCorreo",familiaId:fam.id,correo:c});
       if(!r.ok){mostrarToast("⚠️ "+(r.error||"No se pudo eliminar."));b.disabled=false;return;}
-      st.msg=r.yaEstaba?"▫️ "+r.aviso:`✅ Correo eliminado de ${r.codigo}. Espacios ocupados: ${r.ocupados}/${r.capacidad}. Falta quitarlo en la app de Spotify.`;mostrarToast(st.msg);invSpotifyFamilias();
+      st.msg=r.yaEstaba?"▫️ "+r.aviso:`✅ Correo eliminado de ${r.codigo}. Espacios ocupados: ${r.ocupados}/${r.capacidad}.`;mostrarToast(st.msg);invSpotifyFamilias();
     }catch(_){mostrarToast("⚠️ No pude conectar: no se eliminó.");b.disabled=false;}}));
+  box.querySelector("#spfElimMadre")?.addEventListener("click",()=>{if(!confirm(`¿Eliminar la cuenta madre ${fam.codigo} (${fam.madreCorreo})?\n\nDeja de salir en Spotify Familiar, Bodega, Telegram y APK.`))return;st.abierta="";post({accion:"spotifyEliminarCuenta",familiaId:fam.id,confirmo:true},"✅ Cuenta madre eliminada");}); // R260
   box.querySelectorAll("[data-spf-quitado]").forEach(b=>b.addEventListener("click",()=>{if(confirm(`¿Ya quitó a ${b.dataset.spfQuitado} de la familia en la app de Spotify?`))post({accion:"spotifyConfirmarRetiro",familiaId:fam.id,correo:b.dataset.spfQuitado},"✅ Listo");}));
 }
 async function invCargarPlanesTv(){try{const j=await invPost({accion:"planesTv"});if(j&&j.ok&&typeof window.sublichatAplicarPlanesTv==="function")window.sublichatAplicarPlanesTv(j.planes);}catch(_){}}
