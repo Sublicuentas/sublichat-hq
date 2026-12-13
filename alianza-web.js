@@ -526,6 +526,14 @@
     });
   }
 
+  // R261 · «Qué ve el cliente en su enlace» (como en las fichas de Sublicuentas)
+  const VIS_OPC = [['plataforma', 'Según la plataforma (normal)'], ['todos', 'Todos los datos'], ['correo_clave', 'Correo y clave'], ['solo_correo', 'Solo correo'], ['solo_pin', 'Solo PIN'], ['personalizado', 'Personalizado…']];
+  const visHtml = (v) => { v = v || { modo: 'plataforma' };
+    return `<div class="az-field vk-vis"><span>👁️ Qué ve el cliente en su enlace</span><select data-f="vis">${VIS_OPC.map((o) => `<option value="${o[0]}"${v.modo === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>
+      <div class="vk-vis-c" data-vis-c${v.modo === 'personalizado' ? '' : ' hidden'}>${[['correo', 'Correo'], ['clave', 'Clave'], ['pin', 'PIN']].map((k) => `<label class="az-check"><input type="checkbox" data-vis="${k[0]}"${v.modo !== 'personalizado' || v[k[0]] ? ' checked' : ''}> ${k[1]}</label>`).join('')}</div></div>`; };
+  const visLeer = (card) => { const sel = card.querySelector('[data-f="vis"]'); if (!sel) return undefined; const m = sel.value; if (m !== 'personalizado') return { modo: m };
+    const c = (k) => !!(card.querySelector(`[data-vis="${k}"]`) || {}).checked; return { modo: m, correo: c('correo'), clave: c('clave'), pin: c('pin') }; };
+
   // R257 · Servicios del cliente: editar (sus Netflix VIP: correo, clave, perfil, PIN), pasar la cuenta a otro cliente o quitarla.
   // La fecha de vencimiento solo cambia con una venta. Sublicuentas ve cada movimiento (correo sí, clave nunca).
   async function serviciosEditables(m, c, cerrarCliente) {
@@ -544,6 +552,7 @@
           <label class="az-field"><span>Perfil</span><input data-f="perfil" maxlength="60" value="${esc(v.perfil)}"></label>
           <label class="az-field"><span>PIN <small>(opcional)</small></span><input data-f="pin" inputmode="numeric" maxlength="8" value="${esc(v.pin)}"></label>`
           : '<p class="az-nota" style="margin:0 0 6px">El correo, la clave y el PIN de esta cuenta los cambia Sublicuentas. Usted puede cambiar dónde la usa.</p>'}
+          ${visHtml(v.visibilidad)}
           <div class="az-field"><span>Dónde la usa</span><div class="vz-chips">${datos.dispositivos.map((d) => `<button type="button" class="vz-chip" data-disp="${esc(d)}" aria-pressed="${v.dispositivo === d}">${esc(d)}</button>`).join('')}</div></div>
           <label class="az-field"><span>Vence</span><input type="date" data-f="vence" value="${esc(v.vence || '')}"></label>
           <label class="az-field" data-motfecha hidden><span>¿Por qué cambia la fecha?</span><input data-f="motf" maxlength="200" placeholder="Ej.: la fecha del Excel estaba mal"></label>
@@ -559,6 +568,7 @@
       (datos.anteriores.length ? `<details class="vk-desp" style="margin-top:8px"><summary>Cuentas que tuvo antes <small>${datos.anteriores.length}</small></summary><div>${datos.anteriores.map((a) => `<div class="az-fila"><span>${esc(a.plataforma)} · ${esc(a.correo || '—')}${a.pasoA ? ` <small>→ ${esc(a.pasoA.codigo)} ${esc(a.pasoA.nombre)}</small>` : a.motivo ? ` <small>· ${esc(a.motivo)}</small>` : ''}</span><b>${fecha(String(a.quitadoAt || '').slice(0, 10))}</b></div>`).join('')}</div></details>` : '');
     };
     host.addEventListener('input', (e) => { if (e.target.matches('[data-f="vence"]')) { const card = e.target.closest('.vk-sv'), v0 = datos.servicios[Number(card.dataset.i)]; const mf = card.querySelector('[data-motfecha]'); if (mf) mf.hidden = !e.target.value || e.target.value === (v0.vence || ''); } }); // R258
+    host.addEventListener('change', (e) => { if (e.target.matches('[data-f="vis"]')) { const c = e.target.closest('.vk-vis').querySelector('[data-vis-c]'); if (c) c.hidden = e.target.value !== 'personalizado'; } }); // R261
     host.addEventListener('change', (e) => { if (e.target.matches('[data-f="dest"]')) { const n = e.target.closest('.vk-sv').querySelector('[data-nuevo]'); if (n) n.hidden = e.target.value !== '__nuevo'; } });
     host.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
@@ -571,7 +581,7 @@
       if (b.dataset.svOk) enviar(b, async () => {
         const disp = card.querySelector('[data-disp][aria-pressed="true"]');
         const venceN = val('vence'), cambiaFecha = !!venceN && venceN !== (v.vence || ''); if (cambiaFecha && !val('motf')) { toast('Escriba por qué cambia la fecha.'); return; }
-        await api('editar_servicio', { clienteId: c.id, idx: v.idx, huella: v.huella, operationId: opId(), dispositivo: disp ? disp.dataset.disp : undefined, vence: cambiaFecha ? venceN : undefined, motivoFecha: cambiaFecha ? val('motf') : undefined, ...(v.editable ? { correo: val('correo'), clave: card.querySelector('[data-f="clave"]').value, perfil: val('perfil'), pin: val('pin') } : {}) });
+        await api('editar_servicio', { clienteId: c.id, idx: v.idx, huella: v.huella, operationId: opId(), dispositivo: disp ? disp.dataset.disp : undefined, vence: cambiaFecha ? venceN : undefined, motivoFecha: cambiaFecha ? val('motf') : undefined, visibilidad: visLeer(card), ...(v.editable ? { correo: val('correo'), clave: card.querySelector('[data-f="clave"]').value, perfil: val('perfil'), pin: val('pin') } : {}) });
         toast('Cambios guardados. Sublicuentas ya lo ve.'); abiertos[v.idx] = null; await cargar(); });
       if (b.dataset.svQ) { if (!confirm(`¿Quitar ${v.plataforma} (${v.correo || 'sin correo'}) a ${c.nombre}? Deja de verlo en su enlace. Queda en su historial.`)) return;
         const mot = prompt('Motivo (opcional):', 'No renovó'); if (mot === null) return;

@@ -101,7 +101,7 @@
       var k = rzClave(x), abierta = rzF.abierta === k;
       return '<div class="rz-item' + (abierta ? ' rz-on' : '') + '"><div class="rz-fila"><div class="rz-info"><b>' + esc(x.codigo) + '</b> ' + esc(x.nombre) +
         '<div class="rz-det">' + esc(x.plataforma) + ' <small>· ' + esc(x.origen) + '</small> · vence ' + fecha(x.vence) + '</div>' +
-        '<div class="rz-det">📧 ' + esc(x.correo || '—') + (x.perfil ? ' · perfil ' + esc(x.perfil) : '') + (x.reemplazadaAt ? ' <span class="rz-chip">✏️ Cambiada ' + fecha(x.reemplazadaAt) + '</span>' : '') + '</div></div>' +
+        '<div class="rz-det">📧 ' + esc(x.correo || '—') + (x.perfil ? ' · perfil ' + esc(x.perfil) : '') + (x.reemplazadaAt ? ' <span class="rz-chip">✏️ Cambiada ' + fecha(x.reemplazadaAt) + '</span>' : '') + (x.visibilidad && x.visibilidad.modo !== 'plataforma' ? ' <span class="rz-chip">👁️ ' + esc(visTexto(x.visibilidad)) + '</span>' : '') + '</div></div>' +
         '<div class="rz-btns"><button type="button" class="fz-btn sec sm rz-btn" data-rz-msg="' + esc(k) + '">📲 Enviar a Diana</button><button type="button" class="fz-btn ' + (abierta ? 'sec ' : '') + 'sm rz-btn" data-rz-abrir="' + esc(k) + '">' + (abierta ? 'Cerrar' : '✏️ Editar') + '</button></div></div>' +
         (rzF.msg && rzF.msg.k === k ? rzMsgHtml(rzF.msg) : '') + (abierta ? rzForm(x) : '') + '</div>';
     }).join('') + '</div>' + (xs.length > 200 ? '<p class="fz-sub">Mostrando 200 de ' + xs.length + '. Use el buscador.</p>' : '');
@@ -142,6 +142,7 @@
   function rzForm(x) {
     var inv = rzF.modo === 'inventario';
     return '<div class="rz-form"><div class="rz-antes">Cuenta actual: <b>' + esc(x.correo || '—') + '</b>' + (x.perfil ? ' · perfil ' + esc(x.perfil) : '') + ' · vence ' + fecha(x.vence) + ' <small>(la fecha no cambia)</small></div>' +
+      visHtml(x.visibilidad) +
       '<div class="vz-chips" style="margin:8px 0">' + [['manual', '✏️ Editar correo, clave o PIN'], ['inventario', '🔁 Otra cuenta del Inventario']].map(function (m) { return '<button type="button" class="vz-chip" data-rz-modo="' + m[0] + '" aria-pressed="' + (rzF.modo === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</div>' +
       '<div class="fz-form al-venta">' +
       (inv ? (x.platKey ? '<label class="w2">Cuenta nueva de ' + esc(x.plataforma) + '<select data-rz="inv" disabled><option>Buscando cuentas libres…</option></select></label>' : '<p class="fz-sub w2">Este servicio no está en el Inventario: use «Escribirla a mano».</p>')
@@ -152,6 +153,14 @@
       '<label>Motivo <small>(opcional)</small><input data-rz="motivo" maxlength="200" placeholder="Ej.: la cuenta se cayó"></label>' +
       '<div class="w2"><button type="button" class="fz-btn" data-rz-ok="' + esc(rzClave(x)) + '">Guardar</button></div></div></div>';
   }
+  // R261 · Qué ve el cliente de Diana en su enlace (como en las fichas de Sublicuentas)
+  var VIS_OPC = [['plataforma', 'Según la plataforma (normal)'], ['todos', 'Todos los datos'], ['correo_clave', 'Correo y clave'], ['solo_correo', 'Solo correo'], ['solo_pin', 'Solo PIN'], ['personalizado', 'Personalizado…']];
+  function visHtml(v) { v = v || { modo: 'plataforma' };
+    return '<div class="rz-vis"><b>👁️ Qué ve el cliente en su enlace</b><div class="fz-form al-venta"><label class="w2"><select data-rz-vis>' + VIS_OPC.map(function (o) { return '<option value="' + o[0] + '"' + (v.modo === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>' +
+      '<div class="rz-vis-c" data-rz-vis-c' + (v.modo === 'personalizado' ? '' : ' hidden') + '>' + [['correo', 'Correo'], ['clave', 'Clave'], ['pin', 'PIN']].map(function (k) { return '<label><input type="checkbox" data-rz-visc="' + k[0] + '"' + (v.modo !== 'personalizado' || v[k[0]] ? ' checked' : '') + '> ' + k[1] + '</label>'; }).join('') + '</div>' +
+      '<button type="button" class="fz-btn sec sm" data-rz-visok style="margin-top:6px">Guardar qué ve</button></div>'; }
+  function visTexto(v) { v = v || {}; return ({ plataforma: '', todos: 've todo', correo_clave: 've correo y clave', solo_correo: 've solo correo', solo_pin: 've solo PIN' })[v.modo] != null ? ({ plataforma: '', todos: 've todo', correo_clave: 've correo y clave', solo_correo: 've solo correo', solo_pin: 've solo PIN' })[v.modo] : 've: ' + ['correo', 'clave', 'pin'].filter(function (k) { return v[k]; }).join(', '); }
+
   function rzCargarInv() {
     var x = rzActual(); var sel = host.querySelector('[data-rz="inv"]'); if (!x || !sel || !x.platKey) return;
     var k = rzF.abierta;
@@ -182,7 +191,7 @@
     return xs.length ? '<div class="vz-scroll"><table class="pw-t vz-t"><thead><tr><th>Cliente</th><th>Servicio</th><th>Vence</th><th>Estado</th><th class="n">Último precio</th></tr></thead><tbody>' + xs.map(function (v) {
       return '<tr class="vz-f vz-' + v.est + '"><td><b>' + esc(v.codigo) + '</b> ' + esc(v.nombre) + '</td><td>' + esc(v.plataforma) + '</td><td>' + fecha(v.vence) + '</td><td><span class="vz-pill vz-' + v.est + '">' + v.estTxt + '</span></td><td class="n">' + (v.precio && v.precio !== 'L0.00' ? esc(v.precio) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div><p class="fz-sub">' + xs.length + ' de ' + VZ.length + '</p>' : '<p class="fz-sub">No hay vencimientos con ese filtro.</p>';
   }
-  var VZ_CSS = '.rz-q{width:100%;max-width:420px;border:1px solid #e3e8ef;border-radius:10px;padding:9px 12px;margin:4px 0 10px;font:inherit}.rz-chip{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:#eef4ff;color:#1d4ed8;font-size:11px;font-weight:700}.rz-lista{display:grid;gap:8px}.rz-item{border:1px solid #e3e8ef;border-radius:12px;padding:10px 12px;background:#fff}.rz-item.rz-on{background:#f8fafc}.rz-fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.rz-info{min-width:0;flex:1 1 240px;overflow-wrap:anywhere}.rz-det{font-size:13px;color:#475569;margin-top:2px}.rz-btn{flex:0 0 auto;white-space:nowrap}.rz-btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.rz-msg{margin-top:10px;border-top:1px dashed #e3e8ef;padding-top:10px}.rz-pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f8fafc;border:1px solid #e3e8ef;border-radius:10px;padding:10px 12px;font-family:inherit;font-size:13px;line-height:1.45;margin:0 0 8px;max-height:360px;overflow:auto}.rz-form{padding:4px 2px 8px}.rz-antes{font-size:13px;color:#475569}.rz-form .fz-form{margin-top:4px}' +
+  var VZ_CSS = '.rz-vis{margin:8px 0 10px;padding:10px;border:1px solid #e3e8ef;border-radius:10px;background:#fff}.rz-vis-c{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0}.rz-q{width:100%;max-width:420px;border:1px solid #e3e8ef;border-radius:10px;padding:9px 12px;margin:4px 0 10px;font:inherit}.rz-chip{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:#eef4ff;color:#1d4ed8;font-size:11px;font-weight:700}.rz-lista{display:grid;gap:8px}.rz-item{border:1px solid #e3e8ef;border-radius:12px;padding:10px 12px;background:#fff}.rz-item.rz-on{background:#f8fafc}.rz-fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.rz-info{min-width:0;flex:1 1 240px;overflow-wrap:anywhere}.rz-det{font-size:13px;color:#475569;margin-top:2px}.rz-btn{flex:0 0 auto;white-space:nowrap}.rz-btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.rz-msg{margin-top:10px;border-top:1px dashed #e3e8ef;padding-top:10px}.rz-pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f8fafc;border:1px solid #e3e8ef;border-radius:10px;padding:10px 12px;font-family:inherit;font-size:13px;line-height:1.45;margin:0 0 8px;max-height:360px;overflow:auto}.rz-form{padding:4px 2px 8px}.rz-antes{font-size:13px;color:#475569}.rz-form .fz-form{margin-top:4px}' +
     '.vz-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.vz-chip{border:1px solid #e3e8ef;background:#fff;border-radius:999px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer;color:#13243a}.vz-chip b{display:inline-block;min-width:20px;margin-left:4px;padding:1px 6px;border-radius:999px;background:#f1f3f6;font-size:12px}' +
     '.vz-chip[aria-pressed="true"]{color:#fff;border-color:transparent;background:#13243a}.vz-chip[aria-pressed="true"] b{background:rgba(255,255,255,.22);color:#fff}.vz-chip.vz-vencido[aria-pressed="true"]{background:#d71920}.vz-chip.vz-hoy[aria-pressed="true"]{background:#e8590c}.vz-chip.vz-manana[aria-pressed="true"]{background:#c77700}.vz-chip.vz-semana[aria-pressed="true"]{background:#9a7400}.vz-chip.vz-mes[aria-pressed="true"]{background:#1f6fd1}' +
     '.vz-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.vz-filtros input,.vz-filtros select{border:1px solid #e3e8ef;border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;background:#fff}.vz-filtros input[type=search]{flex:1 1 240px;min-width:0}.vz-filtros label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#5b6675}' +
@@ -451,6 +460,7 @@
   function accion(btn, fn) { btn.disabled = true; fn().then(cargar).catch(function (e) { alert(e.message); btn.disabled = false; }); }
 
   function enFiltroVz(e) { // R239 · filtros de vencimientos: solo repinta la lista (no pierde el cursor)
+    if (e.target.matches && e.target.matches('[data-rz-vis]')) { var cv = host.querySelector('[data-rz-vis-c]'); if (cv) cv.hidden = e.target.value !== 'personalizado'; return; } // R261
     if (e.target.matches && e.target.matches('[data-mv-q]')) { mvF.q = e.target.value; var l1 = host.querySelector('[data-mv-lista]'); if (l1) l1.innerHTML = mvLista(); return; } // R257
     if (e.target.matches && e.target.matches('[data-mv-qc]')) { mvF.qc = e.target.value; var l2 = host.querySelector('[data-mv-cuentas]'); if (l2) l2.innerHTML = mvCuentas(); return; }
     if (e.target.matches && e.target.matches('[data-en-q]')) { rzF.q = e.target.value; var tq = host.querySelector('[data-en-tabla]'); if (tq) tq.innerHTML = rzTabla(); if (rzF.abierta && rzF.modo === 'inventario') rzCargarInv(); return; } // R246
@@ -478,6 +488,9 @@
     if (b.hasAttribute('data-rz-copiar') && rzF.msg && rzF.msg.d) { rzCopiar(rzTexto(rzF.msg.d, rzQue(rzF.msg)), 'Mensaje copiado.'); return; }
     if (b.hasAttribute('data-rz-copiar-link') && rzF.msg && rzF.msg.d) { rzCopiar(String((window.AlianzasConfig || {}).apiBase || location.origin).replace(/\/$/, '') + '/c/' + rzF.msg.d.token, 'Enlace copiado.'); return; }
     if (b.hasAttribute('data-rz-wa') && rzF.msg && rzF.msg.d) { var uw = 'https://wa.me/' + (rzF.msg.d.telefonoDiana || '') + '?text=' + encodeURIComponent(rzTexto(rzF.msg.d, rzQue(rzF.msg))); var CFw = window.AlianzasConfig || {}; if (typeof CFw.abrir === 'function') CFw.abrir(uw); else window.open(uw, '_blank', 'noopener'); return; }
+    if (b.hasAttribute('data-rz-visok')) { var xv = rzActual(); if (!xv) return; var sv2 = host.querySelector('[data-rz-vis]').value, vis = { modo: sv2 };
+      if (sv2 === 'personalizado') ['correo', 'clave', 'pin'].forEach(function (k) { vis[k] = !!(host.querySelector('[data-rz-visc="' + k + '"]') || {}).checked; });
+      accion(b, function () { return api('visibilidad_servicio', { clienteId: xv.clienteId, idx: xv.idx, huella: xv.huella, visibilidad: vis }).then(function () { alert('Listo: el enlace de ' + xv.codigo + ' ya muestra solo lo que eligió.'); }); }); return; } // R261
     if (b.dataset.rzAbrir) { rzF.abierta = rzF.abierta === b.dataset.rzAbrir ? '' : b.dataset.rzAbrir; rzF.modo = 'manual'; rzRepintar(); return; } // R246
     if (b.dataset.rzModo) { rzF.modo = b.dataset.rzModo; rzRepintar(); return; }
     if (b.dataset.rzOk) {
