@@ -917,9 +917,14 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   // · La fecha de vencimiento NO se cambia aquí: solo con una venta.
   // · Quitar servicio y pasar la cuenta a otro cliente: lo hace sola. Nada se borra: la línea queda en «serviciosAnteriores».
   // · Cada movimiento queda en alianza_movimientos (correo sí, clave NUNCA) y Sublicuentas recibe un aviso.
+  // R261 · «Qué ve el cliente en su enlace» (igual que las fichas de Sublicuentas): plataforma, todos, correo_clave, solo_correo, solo_pin o personalizado
+  const VIS_MODOS = ['plataforma', 'todos', 'correo_clave', 'solo_correo', 'solo_pin', 'personalizado'];
+  const visNorm = (v) => { if (!v || typeof v !== 'object') return null; const modo = VIS_MODOS.includes(String(v.modo)) ? String(v.modo) : null; if (!modo) return null;
+    return modo === 'personalizado' ? { modo, correo: v.correo === true, clave: v.clave === true, pin: v.pin === true } : { modo }; };
+  const visTxt = (v) => ({ plataforma: 'según la plataforma', todos: 'todo', correo_clave: 'correo y clave', solo_correo: 'solo correo', solo_pin: 'solo PIN' })[(v || {}).modo] || ['correo', 'clave', 'PIN'].filter((k, i) => v && v[['correo', 'clave', 'pin'][i]]).join(', ') || 'nada';
   const svVista = (sv, idx, conClave) => { const plat = sv.plataformaNombre || sv.plataforma || ''; const vip = esVip(plat);
     return { idx, huella: huellaCuenta(plat, sv.correo || ''), plataforma: plat, correo: sv.correo || '', perfil: sv.perfil || '', pin: vip && conClave ? (sv.pinPerfil || '') : '', clave: vip && conClave ? (sv.clave || '') : '', dispositivo: sv.dispositivo || '',
-      vence: (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(sv.fechaRenovacion || '') || []).slice(1).reverse().join('-') || null, esVip: vip, editable: vip, deSublicuentas: sv.origenEntrega === 'sublicuentas', compraId: sv.compraId || null, conVenta: !!sv.ventaId }; };
+      vence: (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(sv.fechaRenovacion || '') || []).slice(1).reverse().join('-') || null, esVip: vip, editable: vip, visibilidad: visNorm(sv.visibilidadUrl) || { modo: 'plataforma' }, deSublicuentas: sv.origenEntrega === 'sublicuentas', compraId: sv.compraId || null, conVenta: !!sv.ventaId }; };
   const movimiento = (tx, datos) => tx.set(db.collection(C.MOV).doc(), { allianceId: actor.allianceId, por: actor.usuario, actorTipo: actor.tipo, at: ahora, ...datos });
   const svDe = (cd, b) => { const servicios = Array.isArray(cd.servicios) ? cd.servicios.slice() : []; const idx = Number(b.idx); const sv = Number.isInteger(idx) ? servicios[idx] : null;
     if (!sv) return { error: 'Esa cuenta ya no está en la ficha. Actualice.' };
@@ -959,6 +964,8 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
         } else if (b.correo != null || b.clave != null || b.pin != null) {
           if ((b.correo != null && txt(b.correo, 120) !== (sv.correo || '')) || (b.clave != null && String(b.clave) !== '') || (b.pin != null && txt(b.pin, 12) !== '')) return { error: 'Esta cuenta es de Sublicuentas: el correo, la clave y el PIN los cambia Sublicuentas.' };
         }
+        if (b.visibilidad != null) { const vn = visNorm(b.visibilidad); if (!vn) return { error: 'Elija qué ve el cliente.' };
+          if (JSON.stringify(vn) !== JSON.stringify(visNorm(sv.visibilidadUrl) || { modo: 'plataforma' })) { nuevo.visibilidadUrl = vn; cambios.push('lo que ve el cliente'); } } // R261
         // R258 · Diana puede cambiar la fecha de vencimiento, con motivo; Sublicuentas recibe aviso y si la alarga sin venta queda marcado
         let fechaAntes = null, fechaNueva = null, alargoSinVenta = false;
         if (b.vence != null && b.vence !== '') {
@@ -1013,6 +1020,26 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       const res = { duplicado: false, destino, compraId: compraNueva, plataforma: plat };
       tx.set(opRef, { accion, clienteId: cs.id, at: ahora, ...res });
       return res;
+    });
+    if (r.error) return no(409, r.error);
+    return ok(r);
+  }
+
+  // R261 · Sublicuentas elige qué ve el cliente de Diana en su enlace (por servicio)
+  if (accion === 'visibilidad_servicio') {
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const aid = alianzaDe(); if (!ALZ.MARCAS[aid]) return no(400, 'Falta alianza.');
+    const vn = visNorm(b.visibilidad); if (!vn) return no(400, 'Elija qué ve el cliente.');
+    const cliRef = db.collection(C.CLI).doc(String(b.clienteId || '').replace(/[\/]/g, '').slice(0, 200) || '-');
+    const r = await db.runTransaction(async (tx) => {
+      const cs = await tx.get(cliRef); if (!cs.exists || (cs.data() || {}).allianceId !== aid) return { error: 'Ese cliente no es de Publinexthn.' };
+      const cd = cs.data() || {}; const q = svDe(cd, b); if (q.error) return q;
+      const { servicios, idx, sv } = q; const plat = sv.plataformaNombre || sv.plataforma || '';
+      servicios[idx] = { ...sv, visibilidadUrl: vn };
+      tx.set(cliRef, { servicios, actualizadoAt: ahora }, { merge: true });
+      tx.set(db.collection(C.MOV).doc(), { allianceId: aid, por: actor.usuario, actorTipo: actor.tipo, at: ahora, tipo: 'edicion', clienteId: cs.id, clienteCodigo: cd.codigo, clienteNombre: cd.nombre, plataforma: plat, correo: sv.correo || '', cambios: [`lo que ve el cliente: ${visTxt(vn)}`] });
+      auditar(tx, db, actor, { allianceId: aid, accion, objetivo: `${C.CLI}/${cs.id}`, antes: { visibilidad: visNorm(sv.visibilidadUrl) || { modo: 'plataforma' } }, despues: { plataforma: plat, visibilidad: vn } }, ahora);
+      return { ok2: true, codigo: cd.codigo, plataforma: plat, visibilidad: vn };
     });
     if (r.error) return no(409, r.error);
     return ok(r);
@@ -1342,7 +1369,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     // R246 · también las cuentas que Diana ya tenía (subidas por Excel) para poder reemplazarlas; `origen` dice de dónde vino.
     snap.docs.forEach((doc) => { const cd = doc.data() || {}; if (cd.estado === 'inactivo') return; (cd.servicios || []).forEach((x, idx) => { if (x.origenEntrega !== 'sublicuentas' && !x.correo) return;
       const plat = x.plataformaNombre || x.plataforma;
-      lista.push({ clienteId: doc.id, idx, huella: huellaCuenta(plat, x.correo || ''), codigo: cd.codigo, nombre: cd.nombre, plataforma: plat, platKey: platEntrega(x), correo: x.correo || '', perfil: x.perfil || '', vence: (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(x.fechaRenovacion || '') || []).slice(1).reverse().join('-') || null, entregadoAt: x.entregadoAt || null, origen: x.origenEntrega === 'sublicuentas' ? 'entregada' : 'de Diana', reemplazadaAt: x.reemplazadaAt || null, reemplazos: Array.isArray(x.reemplazos) ? x.reemplazos.length : 0 }); }); });
+      lista.push({ clienteId: doc.id, idx, huella: huellaCuenta(plat, x.correo || ''), codigo: cd.codigo, nombre: cd.nombre, plataforma: plat, platKey: platEntrega(x), correo: x.correo || '', perfil: x.perfil || '', vence: (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(x.fechaRenovacion || '') || []).slice(1).reverse().join('-') || null, entregadoAt: x.entregadoAt || null, origen: x.origenEntrega === 'sublicuentas' ? 'entregada' : 'de Diana', reemplazadaAt: x.reemplazadaAt || null, visibilidad: visNorm(x.visibilidadUrl) || { modo: 'plataforma' }, reemplazos: Array.isArray(x.reemplazos) ? x.reemplazos.length : 0 }); }); });
     lista.sort((a, b2) => String(b2.reemplazadaAt || b2.entregadoAt || '').localeCompare(String(a.reemplazadaAt || a.entregadoAt || '')) || String(a.codigo).localeCompare(String(b2.codigo)));
     return ok({ entregas: lista.slice(0, 500) });
   }
