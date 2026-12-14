@@ -168,7 +168,7 @@ const TERMS = {
   // "!" al inicio = condición destacada en la URL (recuadro rojo). Crunchyroll: sin restricción de país (oct-2026).
   // 31/10/2026: perfiles de Netflix Premium, Disney, HBO Max, Prime Video, Crunchyroll, ViX y Paramount+ llevan el aviso destacado de 1 dispositivo.
   crunchyroll: ["!Cuenta solo para 1 dispositivo, no se permite acceder en otro.", "No se modifica perfil.", "Conexión válida en Honduras.", "Garantía vigente al cumplir indicaciones."],
-  paramount: ["!Cuenta solo para 1 dispositivo. No se puede usar en dos dispositivos al mismo tiempo.", "No se modifica perfil", "Uso solo en Honduras", "No usar vpn", "Garantía vigente"],
+  paramount: ["!Cuenta solo para 1 dispositivo, no se permite acceder en otro.", "No se modifica perfil.", "Conexión válida en Honduras.", "No usar VPN.", "Garantía vigente al cumplir indicaciones."],
   universal: ["Válido para 1 dispositivo.", "No se modifica el perfil.", "Conexión válida únicamente para Honduras.", "Garantía vigente durante todo el periodo adquirido."],
   vix: ["!Cuenta solo para 1 dispositivo, no se permite acceder en otro.", "No se modifica perfil.", "Conexión válida en Honduras.", "Garantía vigente al cumplir indicaciones.", "Acceso a Pelis, Series y Novelas.", "Deportes: Liga Española.", "Compatible con TV, Celular, Tablet y Web."],
   spotify: ["Reproduce música sin anuncios ni interrupciones.", "Descargas y reproducción sin conexión.", "Creación de playlists incluida.", "Un dispositivo a la vez por acceso."],
