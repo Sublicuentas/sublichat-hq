@@ -21,7 +21,7 @@
   }
 
   var host = null, sub = 'resumen', datos = null, error = '', entregando = '';
-  var SUBS = [['resumen', 'Resumen'], ['entregar', 'Entregar cuenta'], ['ventas', 'Ventas para Diana'], ['pedidos', 'Pedidos'], ['renovaciones', 'Renovaciones'], ['movimientos', 'Movimientos de Diana'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sorteos', 'Sorteos'], ['sesiones', 'Accesos']];
+  var SUBS = [['resumen', 'Resumen'], ['entregar', 'Entregar cuenta'], ['ventas', 'Ventas para Diana'], ['pedidos', 'Pedidos'], ['renovaciones', 'Renovaciones'], ['movimientos', 'Movimientos de Diana'], ['completas', 'Cuentas completas'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sorteos', 'Sorteos'], ['sesiones', 'Accesos']];
 
   function cargar() {
     datos = null; error = ''; pintar();
@@ -31,6 +31,7 @@
     else if (sub === 'cortes') p = Promise.all([api('listar_cortes'), api('ver_corte', { periodoId: corteAnterior() }), api('ver_corte')]).then(function (r) { return { l: r[0], ant: r[1], act: r[2] }; });
     else if (sub === 'pedidos') p = api('listar_pedidos');
     else if (sub === 'movimientos') p = api('movimientos_diana'); // R257
+    else if (sub === 'completas') p = api('cuentas_completas'); // R263
     else if (sub === 'entregar') p = Promise.all([api('listar_clientes'), api('inventario_libre'), api('cuentas_entregadas')]).then(function (r) { enF.cuentas = null; enF.plat = ''; return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), plats: r[1].plataformas, ent: r[2].entregas }; }); // R241
     else if (sub === 'renovaciones') p = Promise.all([api('tablero'), api('listar_cobros')]).then(function (r) { return { t: r[0], cobros: r[1].cobros }; }); // R237
     else if (sub === 'ventas') p = Promise.all([api('listar_clientes'), api('listar_combos'), api('listar_cobros', { pendientes: true })]).then(function (r) { return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), combos: r[1].combos, pend: r[2].cobros }; });
@@ -65,6 +66,28 @@
   // R251 · Disney, HBO Max, Prime Video y Crunchyroll se entregan con PIN de perfil; en Netflix VIP el PIN es opcional
   function pinTexto(plat) { var p = String(plat || '').toLowerCase(); if (/disney|hbo|max|prime|crunchy/.test(p)) return 'PIN del perfil <small>(' + (/disney/.test(p) ? 'Disney' : /hbo|max/.test(p) ? 'HBO Max' : /prime/.test(p) ? 'Prime Video' : 'Crunchyroll') + ' lleva PIN)</small>'; return 'PIN del perfil <small>(opcional' + (/vip/.test(p) ? ', VIP' : '') + ')</small>'; }
   function pinLleva(plat) { return /disney|hbo|max|prime|crunchy/.test(String(plat || '').toLowerCase()); }
+
+  // R263 · Cuentas completas de Diana: usted pone precio mensual y fecha; entran al corte cuando les toca renovar
+  var ccF = { edit: null, pre: null };
+  function ccForm() { var e = ccF.edit || ccF.pre || {};
+    return '<div class="fz-card" id="ccForm"><h3>' + (ccF.edit ? 'Editar cuenta completa' : 'Agregar cuenta completa') + '</h3><div class="fz-form al-venta">' +
+      '<label>Plataforma<input data-cc="plataforma" list="ccPl" value="' + esc(e.plataforma || '') + '" placeholder="Netflix VIP"><datalist id="ccPl">' + ['Netflix VIP', 'Netflix', 'Disney+', 'HBO Max', 'Prime Video', 'Crunchyroll', 'Paramount+', 'Spotify', 'YouTube', 'ViX'].map(function (n) { return '<option value="' + n + '">'; }).join('') + '</datalist></label>' +
+      '<label>Correo de la cuenta<input data-cc="correo" value="' + esc(e.correo || '') + '" autocomplete="off"></label>' +
+      '<label>Clave <small>(opcional)</small><input data-cc="clave" value="' + esc(e.clave || '') + '" autocomplete="off"></label>' +
+      '<label>Perfiles que trae<input data-cc="capacidad" inputmode="numeric" value="' + esc(String(e.capacidad || '')) + '" placeholder="5"></label>' +
+      '<label>Diana le paga al mes (L)<input data-cc="precio" inputmode="decimal" value="' + (e.precioValor != null ? e.precioValor : '') + '" placeholder="75"></label>' +
+      '<label>Renueva el<input type="date" data-cc="vence" value="' + esc(e.vence || '') + '"></label>' +
+      '<div class="w2"><button type="button" class="fz-btn" data-cc-ok>' + (ccF.edit ? 'Guardar cambios' : 'Agregar cuenta') + '</button>' + (ccF.edit || ccF.pre ? ' <button type="button" class="fz-btn sec" data-cc-cancel>Cancelar</button>' : '') + '</div></div></div>'; }
+  function ccHtml() { var r = datos;
+    return ccForm() + '<div class="fz-card"><h3>Cuentas completas de Diana <small>' + r.cuentas.filter(function (c) { return c.estado === 'activa'; }).length + ' · ' + esc(r.totalMensual) + ' al mes</small></h3><p class="fz-sub">Cada cuenta entra completa al corte (15 o último) en que le toca renovar, tenga o no perfiles vendidos. Al cerrar el corte la fecha avanza sola un mes. Los perfiles de adentro son de Diana: no pagan tabla.</p>' +
+      (r.cuentas.length ? '<div class="rz-lista">' + r.cuentas.map(function (c, i) {
+        return '<div class="rz-item"' + (c.estado !== 'activa' ? ' style="opacity:.55"' : '') + '><div class="rz-fila"><div class="rz-info"><b>' + esc(c.plataforma) + '</b> · ' + esc(c.correo) + (c.estado !== 'activa' ? ' <span class="rz-chip">de baja</span>' : '') +
+          '<div class="rz-det">' + (c.capacidad - c.libres) + '/' + c.capacidad + ' perfiles · ' + c.perfiles.map(function (p) { return esc(p.codigo + ' ' + p.nombre); }).join(', ') + '</div>' +
+          '<div class="rz-det">Renueva <b' + (c.vencida ? ' style="color:#dc2626"' : '') + '>' + fecha(c.vence) + '</b> · Diana paga <b>' + esc(c.precio) + '</b> al mes</div></div>' +
+          (c.estado === 'activa' ? '<div class="rz-btns"><button type="button" class="fz-btn sec sm" data-cc-ed="' + i + '">✏️ Editar</button><button type="button" class="fz-btn sec sm" data-cc-baja="' + i + '">Dar de baja</button></div>' : '') + '</div></div>';
+      }).join('') + '</div>' : '<p class="fz-sub">Todavía no hay cuentas completas.</p>') + '</div>' +
+      (r.detectadas && r.detectadas.length ? '<div class="fz-card"><h3>Correos en las fichas de Diana <small>' + r.detectadas.length + '</small></h3><p class="fz-sub">Salen de los clientes que ella subió (Excel). Si alguno es una cuenta completa de ella, tóquelo para ponerle precio y fecha.</p><div class="rz-lista">' + r.detectadas.map(function (d, i) {
+        return '<div class="rz-item"><div class="rz-fila"><div class="rz-info"><b>' + esc(d.plataforma) + '</b> · ' + esc(d.correo) + '<div class="rz-det">' + d.perfiles + ' perfil(es) con clientes</div></div><button type="button" class="fz-btn sec sm" data-cc-det="' + i + '">Hacer cuenta completa</button></div></div>'; }).join('') + '</div></div>' : ''); }
 
   // R257 · Movimientos de Diana (correo sí, clave nunca)
   var MV_TIPOS = [['todos', 'Todos'], ['venta', 'Ventas'], ['renovacion', 'Renovaciones'], ['movido', 'Cuentas pasadas'], ['edicion', 'Cambios de cuenta'], ['fecha', 'Fechas cambiadas'], ['quitado', 'Quitados']];
@@ -141,7 +164,8 @@
 
   function rzForm(x) {
     var inv = rzF.modo === 'inventario';
-    return '<div class="rz-form"><div class="rz-antes">Cuenta actual: <b>' + esc(x.correo || '—') + '</b>' + (x.perfil ? ' · perfil ' + esc(x.perfil) : '') + ' · vence ' + fecha(x.vence) + ' <small>(la fecha no cambia)</small></div>' +
+    return '<div class="rz-form"><div class="rz-antes">Cuenta actual: <b>' + esc(x.correo || '—') + '</b>' + (x.perfil ? ' · perfil ' + esc(x.perfil) : '') + ' · vence ' + fecha(x.vence) + '</div>' +
+      '<div class="rz-vis"><b>📅 Fecha de vencimiento</b><div class="fz-form al-venta"><label>Vence<input type="date" data-rz-fecha value="' + esc(x.vence || '') + '"></label><label>Motivo<input data-rz-fmot maxlength="200" placeholder="Ej.: se corrigió la fecha"></label></div><button type="button" class="fz-btn sec sm" data-rz-fechaok style="margin-top:6px">Guardar fecha</button></div>' + // R262
       visHtml(x.visibilidad) +
       '<div class="vz-chips" style="margin:8px 0">' + [['manual', '✏️ Editar correo, clave o PIN'], ['inventario', '🔁 Otra cuenta del Inventario']].map(function (m) { return '<button type="button" class="vz-chip" data-rz-modo="' + m[0] + '" aria-pressed="' + (rzF.modo === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</div>' +
       '<div class="fz-form al-venta">' +
@@ -296,6 +320,7 @@
         '<div class="fz-card"><h3>🔁 Cuentas de los clientes de Diana <small>' + datos.ent.length + '</small></h3><p class="fz-sub">Toque <b>✏️ Editar</b> en cada cliente para cambiar el correo, la clave o el PIN (opcional, en VIP), o para ponerle otra cuenta del Inventario. La fecha de vencimiento, la venta y el enlace del cliente no cambian. Si la cuenta nueva cuesta distinto, escriba el costo nuevo.</p>' +
         (datos.ent.length ? '<input type="search" class="rz-q" data-en-q placeholder="Buscar cliente, código, servicio o correo" value="' + esc(rzF.q) + '"><div class="vz-scroll" data-en-tabla>' + rzTabla() + '</div>' : '<p class="fz-sub">Todavía no hay cuentas en las fichas de Diana.</p>') + '</div>';
     }
+    if (sub === 'completas') { vzCss(); return ccHtml(); } // R263
     if (sub === 'movimientos') { vzCss(); return '<div class="fz-card"><h3>Movimientos de Diana</h3><p class="fz-sub">Ventas, renovaciones, cambios de cuenta, cuentas pasadas a otro cliente y servicios quitados. Se ve el correo; la clave nunca.</p><input type="search" class="rz-q" data-mv-q placeholder="Buscar cliente, servicio o correo" value="' + esc(mvF.q) + '"><div class="vz-chips" style="margin:6px 0 10px">' + MV_TIPOS.map(function (t) { return '<button type="button" class="vz-chip" data-mv-t="' + t[0] + '" aria-pressed="' + (mvF.t === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div data-mv-lista>' + mvLista() + '</div></div>' +
       '<div class="fz-card"><h3>Cuentas de Diana <small>' + datos.cuentas.length + '</small></h3><p class="fz-sub">Cada correo: quién lo tiene ahora, desde cuándo, quién lo tuvo antes y cuánto le deja a usted por mes según la tabla.</p><input type="search" class="rz-q" data-mv-qc placeholder="Buscar correo o cliente" value="' + esc(mvF.qc) + '"><div data-mv-cuentas>' + mvCuentas() + '</div></div>'; }
     if (sub === 'renovaciones') { // R237/R239 · quiénes renuevan de Publinexthn, con filtros y colores; lo cobrado por banco
@@ -481,6 +506,14 @@
   function enCambioVenta(e) { if (e.target.matches('[data-v="cli"]')) { var n = host.querySelector('[data-v-nuevo]'); if (n) n.hidden = e.target.value !== '__nuevo'; } }
   function enClick(e) {
     var b = e.target.closest('button'); if (!b || !host.contains(b)) return;
+    if (b.dataset.ccEd) { ccF = { edit: datos.cuentas[Number(b.dataset.ccEd)], pre: null }; pintar(); var fe = host.querySelector('#ccForm'); if (fe && fe.scrollIntoView) fe.scrollIntoView({ block: 'start' }); return; } // R263
+    if (b.dataset.ccDet) { var d0 = datos.detectadas[Number(b.dataset.ccDet)]; ccF = { edit: null, pre: { plataforma: d0.plataforma, correo: d0.correo, clave: d0.clave, capacidad: Math.max(d0.perfiles, 1) } }; pintar(); var fd = host.querySelector('#ccForm'); if (fd && fd.scrollIntoView) fd.scrollIntoView({ block: 'start' }); return; }
+    if (b.hasAttribute('data-cc-cancel')) { ccF = { edit: null, pre: null }; pintar(); return; }
+    if (b.dataset.ccBaja) { var cb = datos.cuentas[Number(b.dataset.ccBaja)]; if (!confirm('¿Dar de baja ' + cb.plataforma + ' · ' + cb.correo + '? Ya no se le cobra a Diana en los próximos cortes. Los clientes no se tocan.')) return; accion(b, function () { return api('baja_cuenta_completa', { id: cb.id }); }); return; }
+    if (b.hasAttribute('data-cc-ok')) { var g = function (k) { var el = host.querySelector('[data-cc="' + k + '"]'); return el ? el.value.trim() : ''; };
+      if (!g('plataforma') || !g('correo') || !g('capacidad') || !g('precio') || !g('vence')) { alert('Llene plataforma, correo, perfiles, precio y fecha.'); return; }
+      var body = { id: ccF.edit ? ccF.edit.id : undefined, plataforma: g('plataforma'), correo: g('correo'), clave: g('clave'), capacidad: Number(g('capacidad')), precio: g('precio').replace(/[L,\s]/gi, ''), vence: g('vence') };
+      accion(b, function () { return api('guardar_cuenta_completa', body).then(function () { ccF = { edit: null, pre: null }; }); }); return; }
     if (b.dataset.mvT) { mvF.t = b.dataset.mvT; host.querySelectorAll('[data-mv-t]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); var l3 = host.querySelector('[data-mv-lista]'); if (l3) l3.innerHTML = mvLista(); return; } // R257
     if (b.dataset.rzMsg) { var xm = (datos.ent || []).filter(function (x) { return rzClave(x) === b.dataset.rzMsg; })[0]; if (rzF.msg && rzF.msg.k === b.dataset.rzMsg) { rzF.msg = null; rzRepintar(); return; } if (xm) rzAbrirMsg(xm); return; } // R249
     if (b.dataset.rzQue) { rzF.que = b.dataset.rzQue; rzRepintar(); return; } // R250 · acceso, ficha o ambos
@@ -488,6 +521,9 @@
     if (b.hasAttribute('data-rz-copiar') && rzF.msg && rzF.msg.d) { rzCopiar(rzTexto(rzF.msg.d, rzQue(rzF.msg)), 'Mensaje copiado.'); return; }
     if (b.hasAttribute('data-rz-copiar-link') && rzF.msg && rzF.msg.d) { rzCopiar(String((window.AlianzasConfig || {}).apiBase || location.origin).replace(/\/$/, '') + '/c/' + rzF.msg.d.token, 'Enlace copiado.'); return; }
     if (b.hasAttribute('data-rz-wa') && rzF.msg && rzF.msg.d) { var uw = 'https://wa.me/' + (rzF.msg.d.telefonoDiana || '') + '?text=' + encodeURIComponent(rzTexto(rzF.msg.d, rzQue(rzF.msg))); var CFw = window.AlianzasConfig || {}; if (typeof CFw.abrir === 'function') CFw.abrir(uw); else window.open(uw, '_blank', 'noopener'); return; }
+    if (b.hasAttribute('data-rz-fechaok')) { var xf = rzActual(); if (!xf) return; var fv = host.querySelector('[data-rz-fecha]').value, fm = host.querySelector('[data-rz-fmot]').value.trim(); // R262
+      if (!fv) { alert('Elija la fecha.'); return; } if (fv === xf.vence) { alert('Es la misma fecha.'); return; } if (!fm) { alert('Escriba el motivo.'); return; }
+      accion(b, function () { return api('fecha_servicio', { clienteId: xf.clienteId, idx: xf.idx, huella: xf.huella, vence: fv, motivo: fm }).then(function (r) { alert('Listo: ' + r.codigo + ' · ' + r.plataforma + ' ahora vence el ' + r.nueva + '. Diana recibe el aviso.'); }); }); return; }
     if (b.hasAttribute('data-rz-visok')) { var xv = rzActual(); if (!xv) return; var sv2 = host.querySelector('[data-rz-vis]').value, vis = { modo: sv2 };
       if (sv2 === 'personalizado') ['correo', 'clave', 'pin'].forEach(function (k) { vis[k] = !!(host.querySelector('[data-rz-visc="' + k + '"]') || {}).checked; });
       accion(b, function () { return api('visibilidad_servicio', { clienteId: xv.clienteId, idx: xv.idx, huella: xv.huella, visibilidad: vis }).then(function () { alert('Listo: el enlace de ' + xv.codigo + ' ya muestra solo lo que eligió.'); }); }); return; } // R261

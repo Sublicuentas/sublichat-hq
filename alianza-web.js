@@ -47,9 +47,9 @@
   }
 
   // ------------------------------------------------------------------ R231 · íconos de la plantilla Eduna (UIcons; sólidos en la sección activa)
-  const ICONO = { inicio: 'home', clientes: 'users', pedidos: 'shopping-bag', renovaciones: 'refresh', combos: 'gift', analitica: 'chart-histogram', finanzas: 'chart-histogram', mejores: 'crown', ganancias: 'chart-line-up', cortes: 'receipt', reportes: 'file-excel', entregas: 'box-open', sorteos: 'ticket', negocio: 'shop' };
+  const ICONO = { inicio: 'home', clientes: 'users', cuentas: 'box-open', pedidos: 'shopping-bag', renovaciones: 'refresh', combos: 'gift', analitica: 'chart-histogram', finanzas: 'chart-histogram', mejores: 'crown', ganancias: 'chart-line-up', cortes: 'receipt', reportes: 'file-excel', entregas: 'box-open', sorteos: 'ticket', negocio: 'shop' };
   const ico = (n, solido) => `<i class="azi azi-${n}${solido ? ' azi-s' : ''}" aria-hidden="true"></i>`;
-  const SECCIONES = [['inicio', 'Inicio'], ['clientes', 'Mis clientes'], ['pedidos', 'Ventas y pedidos'], ['renovaciones', 'Renovaciones'], ['combos', 'Combos'], ['finanzas', 'Finanzas'], ['ganancias', 'Ganancias'], ['cortes', 'Cortes'], ['reportes', 'Excel y reportes'], ['sorteos', 'Sorteos'], ['negocio', 'Mi negocio']];
+  const SECCIONES = [['inicio', 'Inicio'], ['clientes', 'Mis clientes'], ['cuentas', 'Mis cuentas'], ['pedidos', 'Ventas y pedidos'], ['renovaciones', 'Renovaciones'], ['combos', 'Combos'], ['finanzas', 'Finanzas'], ['ganancias', 'Ganancias'], ['cortes', 'Cortes'], ['reportes', 'Excel y reportes'], ['sorteos', 'Sorteos'], ['negocio', 'Mi negocio']];
   // R242 · «Mejores clientes» vive dentro de Finanzas y «Entregas» dentro de Ventas y pedidos (botón en cada pantalla)
   const DENTRO = [['mejores', 'Mejores clientes', 'finanzas'], ['entregas', 'Entregas', 'pedidos'], ['analitica', 'Finanzas', 'finanzas']];
   let actual = 'inicio';
@@ -299,6 +299,54 @@
       $('azNuevaVenta').addEventListener('click', () => formVenta());
     },
 
+    // R263 · Mis cuentas: sus cuentas completas (precio y fecha los pone Sublicuentas), con sus perfiles y a quién se los dio
+    async cuentas() {
+      cargando(); const yo = navSeq;
+      const r = await api('cuentas_completas'); if (yo !== navSeq) return;
+      const v = $('azVista'); const abierto = {};
+      const pintar = () => {
+        v.innerHTML = `<div class="az-card vk-ctas-res"><h2>Mis cuentas completas <small>${r.cuentas.filter((c) => c.estado === 'activa').length} cuenta(s)</small></h2>
+          <div class="az-fila"><span>Le doy a Sublicuentas por mes</span><b>${esc(r.totalMensual)}</b></div>
+          <p class="az-nota" style="margin:6px 0 0">Cada cuenta se paga completa en el corte (15 o último) en que le toca renovar, aunque tenga perfiles libres. Lo que cobre de los perfiles es todo suyo.</p></div>
+          ${r.cuentas.length ? r.cuentas.map((c, i) => `<div class="az-card vk-cta${c.estado !== 'activa' ? ' vk-cta-baja' : ''}">
+            <div class="vk-cta-cab"><div><b>${esc(c.plataforma)}</b><div class="vk-sv-cor">📧 ${esc(c.correo)} ${c.clave ? `· 🔑 <span data-clave="${i}">••••••</span> <button type="button" class="az-btn az-btn-chico" data-ver="${i}">Ver</button>` : ''}</div></div>
+              <div class="vk-cta-pago"><span class="${c.vencida ? 'az-neg' : ''}">Renueva ${c.vence ? fecha(c.vence) : '—'}</span><b>${esc(c.precio)}</b><small>al mes</small></div></div>
+            <div class="vk-cta-perf">${c.perfiles.map((p) => `<div class="az-fila"><span>👤 ${esc(p.perfil || 'Perfil')} · ${esc(p.codigo)} ${esc(p.nombre)}</span><b>${p.vence ? fecha(p.vence) : 'sin fecha'}</b></div>`).join('')}
+              ${Array.from({ length: c.libres }, () => '<div class="az-fila vk-libre"><span>— Perfil libre</span></div>').join('')}</div>
+            ${c.estado === 'activa' && c.libres > 0 ? `<div class="az-acciones" style="justify-content:flex-start"><button type="button" class="az-btn az-btn-main az-btn-chico" data-asig="${i}">+ Dar un perfil a un cliente</button></div>` : ''}
+            ${abierto[i] ? `<div class="vk-sv-form">
+              <label class="az-field"><span>Cliente</span><select data-a="cli"><option value="">— Elegir cliente —</option><option value="__nuevo">+ Cliente nuevo</option>${(cacheClientes || []).filter((k) => k.estado === 'activo').map((k) => `<option value="${esc(k.id)}">${esc(k.codigo)} · ${esc(k.nombre)}</option>`).join('')}</select></label>
+              <label class="az-field" data-anuevo hidden><span>Nombre y apellido</span><input data-a="nom" maxlength="80"></label>
+              <label class="az-field"><span>Nombre del perfil</span><input data-a="perf" maxlength="60" placeholder="Ej.: Karla"></label>
+              <label class="az-field"><span>PIN <small>(opcional)</small></span><input data-a="pin" inputmode="numeric" maxlength="8"></label>
+              <div class="az-field"><span>Dónde la usa</span><div class="vz-chips">${['TV', 'Celular', 'PC', 'Tablet'].map((d) => `<button type="button" class="vz-chip" data-adisp="${d}" aria-pressed="false">${d}</button>`).join('')}</div></div>
+              <div class="az-acciones"><button type="button" class="az-btn az-btn-main az-btn-chico" data-asigok="${i}">Dar perfil</button></div></div>` : ''}
+          </div>`).join('') : '<div class="az-card"><div class="az-vacio">Todavía no tiene cuentas completas. Sublicuentas las registra con su precio y fecha.</div></div>'}`;
+      };
+      pintar();
+      v.onchange = (e) => { if (e.target.matches('[data-a="cli"]')) { const n = e.target.closest('.vk-cta').querySelector('[data-anuevo]'); if (n) n.hidden = e.target.value !== '__nuevo'; } };
+      v.onclick = async (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.ver) { const sp = v.querySelector(`[data-clave="${b.dataset.ver}"]`); const c = r.cuentas[Number(b.dataset.ver)]; if (sp) { const ocul = sp.textContent === '••••••'; sp.textContent = ocul ? c.clave : '••••••'; b.textContent = ocul ? 'Ocultar' : 'Ver'; } return; }
+        if (b.dataset.asig) { if (!cacheClientes) { try { cacheClientes = (await api('listar_clientes')).clientes; } catch (er) { toast(er.message); return; } } abierto[b.dataset.asig] = !abierto[b.dataset.asig]; pintar(); return; }
+        if (b.dataset.adisp) { b.parentNode.querySelectorAll('[data-adisp]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); return; }
+        if (b.dataset.asigok) {
+          const c = r.cuentas[Number(b.dataset.asigok)], card = b.closest('.vk-cta'), val = (k) => (card.querySelector(`[data-a="${k}"]`) || {}).value || '';
+          const cli = val('cli'); if (!cli) { toast('Elija el cliente.'); return; }
+          if (cli === '__nuevo' && val('nom').trim().split(/\s+/).length < 2) { toast('Escriba nombre y apellido.'); return; }
+          const disp = card.querySelector('[data-adisp][aria-pressed="true"]');
+          enviar(b, async () => {
+            const x = await api('asignar_perfil', { cuentaId: c.id, clienteId: cli === '__nuevo' ? undefined : cli, nuevoNombre: cli === '__nuevo' ? val('nom').trim() : undefined, perfil: val('perf').trim(), pin: val('pin').trim(), dispositivo: disp ? disp.dataset.adisp : undefined, operationId: opId() });
+            cacheClientes = null;
+            if (confirm(`Listo: ${x.destino.codigo} ${x.destino.nombre} ya tiene un perfil de ${c.plataforma}.\n\n¿Le pagó? Toque «Aceptar» para registrar la venta (es toda suya: esta cuenta ya la paga completa).`)) {
+              formCobro(x.destino.id, 'nueva', undefined, { plataforma: c.plataforma, vence: null }, { clienteId: x.destino.id, codigo: x.destino.codigo, nombre: x.destino.nombre, plataforma: c.plataforma, perfil: val('perf').trim(), dispositivo: disp ? disp.dataset.adisp : '', entregaCompraId: x.compraId, etiqueta: 'Perfil de su cuenta', nota: c.correo });
+            } else { toast('Perfil asignado.'); }
+            VISTAS.cuentas();
+          });
+        }
+      };
+    },
+
     async combos() {
       cargando(); const yo = navSeq; // R232 · si ya se fue a otra sección, esta respuesta no pinta encima
       const r = await api('listar_combos'); if (yo !== navSeq) return;
@@ -328,7 +376,8 @@
       v.insertAdjacentHTML('afterbegin', `<div class="az-barra"><button class="az-btn" type="button" data-ir="mejores"><i class="azi azi-crown" aria-hidden="true"></i> Mejores clientes</button></div>`);
       const r = k && k.resumen;
       const pagar = r ? `<div class="az-card vk-pagar" style="margin-top:12px"><h2>Mi corte <small>${r.periodo && r.periodo.inicio ? `${fecha(r.periodo.inicio)} – ${fecha(r.periodo.fin)}` : esc(k.periodoId || '')} · se actualiza con cada venta</small></h2>
-        ${(r.costosPorPlataforma || []).map((x) => `<details class="vk-desp"><summary>${esc(x.plataforma)} <small>${x.ventas} venta${x.ventas === 1 ? '' : 's'}</small><b>${esc(x.costo)}</b></summary><div><div class="az-fila"><span>Lo que cobré</span><b>${esc(x.vendido)}</b></div><div class="az-fila"><span>Le doy a Sublicuentas</span><b>${esc(x.costo)}</b></div><div class="az-fila"><span>Mi ganancia</span><b>${Lf(cen(x.vendido) - cen(x.costo))}</b></div></div></details>`).join('') || '<div class="az-vacio">Todavía no hay ventas en este corte.</div>'}
+        ${(r.costosPorPlataforma || []).map((x) => `<details class="vk-desp"><summary>${esc(x.plataforma)} <small>${x.ventas} venta${x.ventas === 1 ? '' : 's'}</small><b>${esc(x.costo)}</b></summary><div><div class="az-fila"><span>Lo que cobré</span><b>${esc(x.vendido)}</b></div><div class="az-fila"><span>Le doy a Sublicuentas</span><b>${esc(x.costo)}</b></div><div class="az-fila"><span>Mi ganancia</span><b>${Lf(cen(x.vendido) - cen(x.costo))}</b></div></div></details>`).join('') || ((r.cargos || []).length ? '' : '<div class="az-vacio">Todavía no hay ventas en este corte.</div>')}
+        ${(r.cargos || []).filter((c) => c.tipo === 'cuenta_completa').map((c) => `<div class="az-fila"><span>🗂️ ${esc(c.descripcion)}</span><b>${esc(c.costo)}</b></div>`).join('')}
         <div class="az-fila"><span>Lo que cobré a mis clientes</span><b>${esc(r.ingresos)}</b></div>
         <div class="az-fila"><span>Mi ganancia</span><b>${esc(r.parteDiana)}</b></div>
         ${cen(r.parteSublicuentas) ? `<div class="az-fila"><span>Parte de ganancia para Sublicuentas <small>(servicios fuera de la tabla)</small></span><b>${esc(r.parteSublicuentas)}</b></div>` : ''}

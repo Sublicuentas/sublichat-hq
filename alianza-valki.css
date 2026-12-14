@@ -290,3 +290,9 @@ html.az-valki.az-noche .vk-sv{background:var(--vk-card,#172231);border-color:#24
 
 /* R261 · qué ve el cliente */
 .vk-vis select{width:100%}.vk-vis-c{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+
+/* R263 · Mis cuentas completas */
+.vk-cta{margin-top:12px}.vk-cta-cab{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.vk-cta-pago{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.vk-cta-pago b{font-size:20px}.vk-cta-pago small{color:#64748b}
+.vk-cta-perf{margin-top:8px;border-top:1px dashed #e3e8ef;padding-top:6px}.vk-libre span{color:#16a34a}
+.vk-cta-baja{opacity:.55}.az-neg{color:#dc2626}

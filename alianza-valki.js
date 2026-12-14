@@ -29,7 +29,7 @@
   // Mismo orden de secciones que pidió Sublicuentas; agrupadas para que el menú no sea una lista larga.
   var GRUPOS = [
     { sec: 'inicio' },
-    { titulo: 'Ventas', icono: 'pedidos', items: ['clientes', 'pedidos', 'renovaciones', 'combos'] },
+    { titulo: 'Ventas', icono: 'pedidos', items: ['clientes', 'cuentas', 'pedidos', 'renovaciones', 'combos'] }, // R263 · Mis cuentas
     { titulo: 'Dinero', icono: 'finanzas', items: ['finanzas', 'ganancias', 'cortes', 'reportes'] },
     { sec: 'sorteos' },
     { sec: 'negocio' },
