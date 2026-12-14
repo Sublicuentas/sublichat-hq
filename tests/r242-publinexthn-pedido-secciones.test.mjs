@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const R = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 test('secciones en el orden pedido', () => {
-  assert.match(R('alianza-web.js'), /const SECCIONES = \[\['inicio', 'Inicio'\], \['clientes', 'Mis clientes'\], \['pedidos', 'Ventas y pedidos'\], \['renovaciones', 'Renovaciones'\], \['combos', 'Combos'\], \['finanzas', 'Finanzas'\], \['ganancias', 'Ganancias'\], \['cortes', 'Cortes'\], \['reportes', 'Excel y reportes'\], \['sorteos', 'Sorteos'\], \['negocio', 'Mi negocio'\]\];/);
+  assert.match(R('alianza-web.js'), /const SECCIONES = \[\['inicio', 'Inicio'\], \['clientes', 'Mis clientes'\], \['cuentas', 'Mis cuentas'\], \['pedidos', 'Ventas y pedidos'\], \['renovaciones', 'Renovaciones'\], \['combos', 'Combos'\], \['finanzas', 'Finanzas'\], \['ganancias', 'Ganancias'\], \['cortes', 'Cortes'\], \['reportes', 'Excel y reportes'\], \['sorteos', 'Sorteos'\], \['negocio', 'Mi negocio'\]\];/);
 });
 test('pedido: sin tipo ni notas; nombre y apellido, servicio y TV/Celular/PC/Tablet', () => {
   const s = R('alianza-web.js'); const f = s.slice(s.indexOf('async function formPedido()'), s.indexOf('function formIncidencia('));

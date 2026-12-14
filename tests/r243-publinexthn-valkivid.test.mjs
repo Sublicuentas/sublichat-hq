@@ -18,7 +18,7 @@ test('tema: Rajdhani propia, rojo de la plantilla, noche y sin difuminados', () 
 });
 test('menú por grupos en el orden pedido, ☰ y día/noche recordado', () => {
   const j = R('alianza-valki.js');
-  assert.match(j, /\{ titulo: 'Ventas', icono: 'pedidos', items: \['clientes', 'pedidos', 'renovaciones', 'combos'\] \}/);
+  assert.match(j, /\{ titulo: 'Ventas', icono: 'pedidos', items: \['clientes', 'cuentas', 'pedidos', 'renovaciones', 'combos'\] \}/);
   assert.match(j, /\{ titulo: 'Dinero', icono: 'finanzas', items: \['finanzas', 'ganancias', 'cortes', 'reportes'\] \}/);
   assert.match(j, /var LLAVE = 'publinexthn-tema';/);
   assert.match(j, /hb\.className = 'vk-hamb'/);
