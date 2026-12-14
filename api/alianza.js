@@ -22,7 +22,7 @@ function getApp() {
   return admin.initializeApp({ credential: admin.credential.cert({ projectId, clientEmail, privateKey }) });
 }
 
-const C = { CLI: 'alianza_clientes', OPS: 'alianza_operaciones', AUD: 'alianza_auditoria', ALZ: 'alianzas', SES: ALZ.COL, COB: 'alianza_cobros', COR: 'alianza_cortes', PED: 'alianza_pedidos', COM: 'alianza_combos', CAR: 'alianza_cargos', SOR: 'alianza_sorteos', LOT: 'alianza_lotes', AVI: 'alianza_avisos', TG: 'alianza_telegram', TGT: 'alianza_tg_tokens', MOV: 'alianza_movimientos' };
+const C = { CLI: 'alianza_clientes', OPS: 'alianza_operaciones', AUD: 'alianza_auditoria', ALZ: 'alianzas', SES: ALZ.COL, COB: 'alianza_cobros', COR: 'alianza_cortes', PED: 'alianza_pedidos', COM: 'alianza_combos', CAR: 'alianza_cargos', SOR: 'alianza_sorteos', LOT: 'alianza_lotes', AVI: 'alianza_avisos', TG: 'alianza_telegram', TGT: 'alianza_tg_tokens', MOV: 'alianza_movimientos', CTA: 'alianza_cuentas' };
 const txt = (v, n = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const idSeguro = (v) => /^[A-Za-z0-9_-]{1,80}$/.test(String(v || '')) ? String(v) : '';
 // Teléfono con código de país (Honduras y otros). Solo dígitos y un «+» inicial; vacío si no parece teléfono.
@@ -375,6 +375,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const veces = t.u === 'mes' ? meses : Math.max(1, Math.round(meses / (t.m || meses || 1))); return { k: t.k, n: t.n, unidad: t.u, veces, centavos: t.c * veces }; };
   const aplicarTabla = (x, tabla, combos) => {
     if (x.corteId || x.costoOrigen === 'editado') return x; // cerrado, o Sublicuentas lo corrigió a mano
+    if (x.deCuentaCompleta) return { ...x, costoRealCentavos: x.costoRealCentavos ?? x.costoCentavos ?? null, costoCentavos: 0, costoVerificado: true, costoOrigen: 'cuenta_completa', tablaProducto: 'Cuenta completa de ella', bpDiana: 10000 }; // R263 · perfil de una cuenta suya: ya la paga completa
     const meses = mesesDe(x);
     let pt = null;
     if (x.comboId) { const cb = combos.get(x.comboId); if (cb && Array.isArray(cb.items) && cb.items.length) { const ps = cb.items.map((it) => precioTabla(tabla, it, null, meses)); if (ps.every(Boolean)) pt = { k: 'combo', n: cb.nombre, veces: meses, centavos: ps.reduce((a2, q) => a2 + q.centavos, 0) }; } }
@@ -390,8 +391,27 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   };
   // R220 · Cargos del corte: costos fijos (Diana los paga completos, venda o no venda; p. ej. Netflix VIP) vigentes en el
   // período + cupos vacíos de cuentas compartidas que Sublicuentas registra en ese corte (se reparten 50/50).
+  // ================================================================ R263 · CUENTAS COMPLETAS DE DIANA
+  // Cuentas que son de ella (p. ej. sus Netflix VIP): Sublicuentas les pone el precio mensual y la fecha de renovación.
+  // En el corte en que les toca renovar, Diana paga ese precio completo (tenga o no perfiles vendidos: «paga lo que tiene»).
+  // Lo que vende de los perfiles de adentro es todo suyo (no paga tabla). Al cerrar el corte, la fecha avanza sola un mes por cada mes cobrado.
+  const sumarMes = (ymd, n = 1) => { const [y, m, d] = ymd.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + n, 1)); const fin = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(d, fin)).padStart(2, '0')}`; };
+  const leerCuentas = async (allianceId) => (await db.collection(C.CTA).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId);
+  const cargosCuentasCompletas = async (allianceId, periodoId) => {
+    const per = M.periodoPorId(periodoId), actual = M.periodoCorte(M.hoyHN()).id === periodoId;
+    const out = [];
+    for (const c of await leerCuentas(allianceId)) {
+      if (c.estado !== 'activa' || !/^\d{4}-\d{2}-\d{2}$/.test(c.fechaRenovacion || '') || !Number.isInteger(c.precioCentavos) || c.precioCentavos <= 0) continue;
+      if (c.fechaRenovacion > per.fin || (c.fechaRenovacion < per.inicio && !actual)) continue; // las atrasadas entran al corte actual
+      let f = c.fechaRenovacion, meses = 0; while (f <= per.fin && meses < 24) { meses++; f = sumarMes(f); }
+      out.push({ id: `cta:${c.id}:${meses}:${f}`, tipo: 'cuenta_completa', reparto: 'diana', descripcion: `${c.plataforma} · ${c.correo} (cuenta completa${meses > 1 ? ` × ${meses} meses` : ''}, renueva ${c.fechaRenovacion.split('-').reverse().join('/')})`, costoCentavos: c.precioCentavos * meses });
+    }
+    return out;
+  };
+  const correosCompletas = async (allianceId) => new Set((await leerCuentas(allianceId)).filter((c) => c.estado === 'activa').map((c) => String(c.correo || '').toLowerCase()));
+
   const cargosDelCorte = async (allianceId, periodoId) => {
-    if (PLAN_TABLA) return []; // R253 · con la tabla de precios Diana paga solo lo que vende: sin costos fijos ni cupos vacíos
+    if (PLAN_TABLA) return cargosCuentasCompletas(allianceId, periodoId); // R253 · sin costos fijos ni cupos vacíos; R263 · solo sus cuentas completas
     const per = M.periodoPorId(periodoId);
     const sn = await db.collection(C.ALZ).doc(allianceId).get(); const fijos = (((sn.exists && sn.data()) || {}).fijos) || [];
     const out = fijos.filter((f) => f.desde <= per.fin && (!f.hasta || f.hasta >= per.inicio)).map((f) => ({ id: `fijo:${f.id}:${periodoId}`, tipo: 'fijo', reparto: 'diana', descripcion: `${f.plataforma}${f.cuentaRef ? ' · ' + f.cuentaRef : ''} (costo fijo)`, costoCentavos: f.costoCentavos }));
@@ -465,6 +485,13 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const cli = b.clienteId ? await leerPropio(db, C.CLI, b.clienteId, actor) : null;
     const alz = await db.collection(C.ALZ).doc(allianceId).get(); const ad = (alz.exists && alz.data()) || {};
     const tabla = tablaDianaDe(ad), meses = Number.isInteger(Number(b.meses)) && Number(b.meses) > 0 ? Math.min(Number(b.meses), 24) : 1;
+    if (!b.comboId && cli) { // R263 · perfil de una cuenta completa suya: no le paga nada aparte
+      const plat0 = txt(b.plataforma, 60); const sv0 = (b.entregaCompraId && (cli.data.servicios || []).find((x) => x.compraId === b.entregaCompraId)) || (plat0 ? cuentaDelCliente(cli.data, plat0) : null);
+      if (sv0 && sv0.correo && (await correosCompletas(allianceId)).has(String(sv0.correo).toLowerCase())) {
+        let venta0 = null; try { venta0 = b.precio != null && String(b.precio).trim() !== '' ? centavos(b.precio, 'Precio') : null; } catch (_) { venta0 = null; }
+        return ok({ enTabla: true, producto: 'Perfil de su cuenta completa', meses: Number(b.meses) || 1, paraSublicuentas: L(0), miGanancia: venta0 != null ? L(venta0) : null, gananciaNegativa: false });
+      }
+    }
     let pt = null;
     if (b.comboId) { const cd = await leerPropio(db, C.COM, b.comboId, actor); if (cd) { const ps = (cd.data.items || []).map((it) => precioTabla(tabla, it, null, meses)); if (ps.length && ps.every(Boolean)) pt = { n: cd.data.nombre, centavos: ps.reduce((a2, q) => a2 + q.centavos, 0) }; } }
     else { const plat = txt(b.plataforma, 60); let cc = null;
@@ -613,6 +640,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     if (cobrado && fecha < inicioDe(actor.allianceId)) return no(400, `La alianza cuenta desde el ${fmtIni(actor.allianceId)}: un cobro de antes no entra al corte (ese dinero ya era de Diana). Déjelo pendiente o use la fecha en que se cobró desde el inicio.`); // R228
     const opRef = db.collection(C.OPS).doc(`${actor.allianceId}_${operationId}`);
     const alzRef = db.collection(C.ALZ).doc(actor.allianceId);
+    const completas = await correosCompletas(actor.allianceId); // R263
     const r = await db.runTransaction(async (tx) => {
       const op = await tx.get(opRef); if (op.exists) return { duplicado: true, ...(op.data() || {}) };
       const alz = await tx.get(alzRef); const tabla = (((alz.exists && alz.data()) || {}).costos) || {};
@@ -622,7 +650,8 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       const cuentaCli = combo ? null : (svLigado && svLigado.correo ? svLigado : cuentaDelCliente(cli.data, plataforma)), cCta = cuentaCli ? porCuenta[huellaCuenta(cuentaCli.plataformaNombre || cuentaCli.plataforma, cuentaCli.correo)] : null; // R223
       const cst = combo ? (combo.items.every((p) => tabla[claveP(p)]) ? { costoCentavos: combo.items.reduce((a2, p) => a2 + tabla[claveP(p)].costoCentavos, 0) } : null) : (cCta || tabla[claveP(plataforma)]);
       const ref = db.collection(C.COB).doc();
-      const datos = { allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, canal, banco, pagos, comboId: combo ? combo.id : null, pedidoId: pedido ? pedido.id : null, entregaCompraId: svEntrega ? entregaId : null, origen: esAlianza ? 'alianza' : 'sublicuentas', cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
+      const cuentaCorreo = cuentaCli && cuentaCli.correo ? String(cuentaCli.correo).toLowerCase() : null; // R263
+      const datos = { cuentaCorreo, deCuentaCompleta: !!(cuentaCorreo && completas.has(cuentaCorreo)), allianceId: actor.allianceId, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo, vence, canal, banco, pagos, comboId: combo ? combo.id : null, pedidoId: pedido ? pedido.id : null, entregaCompraId: svEntrega ? entregaId : null, origen: esAlianza ? 'alianza' : 'sublicuentas', cuentaRef: txt(b.cuentaRef, 120), ingresoCentavos: precio,
         meses: Number.isInteger(Number(b.meses)) && Number(b.meses) > 0 ? Math.min(Number(b.meses), 24) : null, costoCentavos: cst ? cst.costoCentavos : null, costoVerificado: !!cst, costoOrigen: cst ? (combo ? 'combo' : cCta ? 'cuenta' : 'tabla') : 'pendiente', cobroConfirmado: cobrado, fechaCobro: fecha, periodoId: fecha ? M.periodoCorte(fecha).id : null,
         corteId: null, creadoAt: ahora, creadoPor: actor.usuario };
       tx.set(ref, datos); tx.set(opRef, { cobroId: ref.id, accion: 'registrar_cobro', at: ahora });
@@ -752,6 +781,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       const porId = new Map(cobros.map((x) => [x.id, x]));
       for (const id of corte.incluidos) { const x = porId.get(id) || {}; // R253 · el precio de tabla usado queda guardado en el cobro
         tx.set(db.collection(C.COB).doc(id), { corteId: corteRef.id, ...(x.costoOrigen === 'tabla_diana' ? { costoCentavos: x.costoCentavos, costoVerificado: true, costoOrigen: 'tabla_diana', costoRealCentavos: x.costoRealCentavos ?? null, tablaProducto: x.tablaProducto, tablaVeces: x.tablaVeces, meses: x.meses, bpDiana: 10000 } : {}) }, { merge: true }); }
+      for (const cg of corte.cargos || []) { const mm = /^cta:([^:]+):(\d+):(\d{4}-\d{2}-\d{2})$/.exec(cg.id || ''); if (mm) tx.set(db.collection(C.CTA).doc(mm[1]), { fechaRenovacion: mm[3], ultimoCorte: per.id, actualizadoAt: ahora }, { merge: true }); } // R263 · la fecha avanza sola
       tx.set(corteRef, { allianceId, periodoId: per.id, estado: 'CERRADO', cerradoAt: ahora, cerradoPor: actor.usuario, resumen: vistaCorte(corte, cobros), instantanea: inst, aPagarCentavos: corte.saldoCentavos, libro: { estado: 'pendiente' } });
       avisar(tx, db, { para: 'sublicuentas', allianceId, tipo: 'corte_cerrado', ref: corteRef.id, texto: `🧾 ${(ALZ.MARCAS[allianceId] || {}).nombre || allianceId} cerró su corte ${per.id}\nCobrado: ${L$(corte.ingresosCentavos)} · Costo: ${L$(corte.costosCentavos)}\nA pagar a Sublicuentas: ${L$(corte.saldoCentavos)}\nYa está en Finanzas › Pendientes.` }, ahora);
       auditar(tx, db, actor, { accion: 'cerrar_corte', objetivo: `${C.COR}/${corteRef.id}`, despues: { periodoId: per.id, aPagarCentavos: corte.saldoCentavos, huella: inst.huella } }, ahora);
@@ -1020,6 +1050,111 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       const res = { duplicado: false, destino, compraId: compraNueva, plataforma: plat };
       tx.set(opRef, { accion, clienteId: cs.id, at: ahora, ...res });
       return res;
+    });
+    if (r.error) return no(409, r.error);
+    return ok(r);
+  }
+
+  // R263 · Cuentas completas de Diana: Sublicuentas las registra (precio mensual + fecha); Diana ve sus perfiles y los asigna a sus clientes
+  if (accion === 'cuentas_completas') {
+    const aid = actor.tipo === 'sublicuentas' ? alianzaDe() : actor.allianceId; if (!ALZ.MARCAS[aid]) return no(400, 'Falta alianza.');
+    const cuentas = await leerCuentas(aid);
+    const snap = await db.collection(C.CLI).where('allianceId', '==', aid).get();
+    const usos = new Map(), vistos = new Map();
+    snap.docs.forEach((d) => { const cd = d.data() || {}; if (cd.estado === 'inactivo') return; (cd.servicios || []).forEach((sv, idx) => { const co = String(sv.correo || '').toLowerCase(); if (!co) return;
+      const u = { clienteId: d.id, codigo: cd.codigo, nombre: cd.nombre, perfil: sv.perfil || '', idx, huella: huellaCuenta(sv.plataformaNombre || sv.plataforma, sv.correo), vence: (/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(sv.fechaRenovacion || '') || []).slice(1).reverse().join('-') || null };
+      (usos.get(co) || usos.set(co, []).get(co)).push(u);
+      if (sv.origenEntrega !== 'sublicuentas' && !vistos.has(co)) vistos.set(co, { plataforma: sv.plataformaNombre || sv.plataforma || '', correo: sv.correo, clave: sv.clave || '' }); }); });
+    const hoy = M.hoyHN();
+    const lista = cuentas.filter((c) => c.estado !== 'baja' || actor.tipo === 'sublicuentas').map((c) => { const ps = (usos.get(String(c.correo).toLowerCase()) || []).sort((a, b2) => a.nombre.localeCompare(b2.nombre));
+      return { id: c.id, plataforma: c.plataforma, correo: c.correo, clave: c.clave || '', capacidad: c.capacidad, precio: L(c.precioCentavos || 0), precioValor: (c.precioCentavos || 0) / 100, vence: c.fechaRenovacion || null, estado: c.estado, vencida: !!c.fechaRenovacion && c.fechaRenovacion < hoy, perfiles: ps, libres: Math.max(0, (c.capacidad || 0) - ps.length) }; })
+      .sort((a, b2) => String(a.vence || '').localeCompare(String(b2.vence || '')) || a.correo.localeCompare(b2.correo));
+    const yaCompletas = new Set(cuentas.filter((c) => c.estado === 'activa').map((c) => String(c.correo).toLowerCase()));
+    const detectadas = actor.tipo === 'sublicuentas' ? [...vistos.entries()].filter(([co]) => !yaCompletas.has(co)).map(([co, v]) => ({ ...v, perfiles: (usos.get(co) || []).length })).sort((a, b2) => a.plataforma.localeCompare(b2.plataforma) || a.correo.localeCompare(b2.correo)) : undefined;
+    const debe = lista.filter((c) => c.estado === 'activa').reduce((t, c) => t + Math.round(c.precioValor * 100), 0);
+    return ok({ cuentas: lista, detectadas, totalMensual: L(debe) });
+  }
+  if (accion === 'guardar_cuenta_completa' || accion === 'baja_cuenta_completa') {
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const aid = alianzaDe(); if (!ALZ.MARCAS[aid]) return no(400, 'Falta alianza.');
+    const id = b.id ? String(b.id).replace(/[\/]/g, '').slice(0, 200) : null;
+    const ref = id ? db.collection(C.CTA).doc(id) : db.collection(C.CTA).doc();
+    if (accion === 'baja_cuenta_completa') {
+      const sn = await ref.get(); if (!sn.exists || (sn.data() || {}).allianceId !== aid) return no(404, 'No existe.');
+      await db.runTransaction(async (tx) => { tx.set(ref, { estado: 'baja', bajaAt: ahora, bajaPor: actor.usuario, actualizadoAt: ahora }, { merge: true });
+        auditar(tx, db, actor, { allianceId: aid, accion, objetivo: `${C.CTA}/${ref.id}`, antes: { estado: (sn.data() || {}).estado }, despues: { estado: 'baja' } }, ahora); });
+      return ok({ id: ref.id, estado: 'baja' });
+    }
+    const plataforma = txt(b.plataforma, 60), correo = txt(b.correo, 120).toLowerCase(), capacidad = Number(b.capacidad);
+    if (!plataforma) return no(400, 'Escriba la plataforma.'); if (!correo) return no(400, 'Escriba el correo de la cuenta.');
+    if (!Number.isInteger(capacidad) || capacidad < 1 || capacidad > 20) return no(400, 'Perfiles: de 1 a 20.');
+    let precio; try { precio = centavos(b.precio, 'Precio'); } catch (e) { return no(400, e.publico); } if (!(precio > 0)) return no(400, 'Escriba lo que Diana le paga al mes por esta cuenta.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.vence || ''))) return no(400, 'Elija la fecha de renovación.');
+    const otras = (await leerCuentas(aid)).filter((c) => c.estado === 'activa' && String(c.correo).toLowerCase() === correo && c.id !== ref.id);
+    if (otras.length) return no(409, 'Ese correo ya está registrado como cuenta completa.');
+    const antes = id ? await ref.get() : null; if (id && (!antes.exists || (antes.data() || {}).allianceId !== aid)) return no(404, 'No existe.');
+    const datos = { allianceId: aid, plataforma, correo, capacidad, precioCentavos: precio, fechaRenovacion: String(b.vence), estado: 'activa', actualizadoAt: ahora, ...(b.clave != null && String(b.clave) !== '' ? { clave: String(b.clave).slice(0, 120) } : {}), ...(id ? {} : { creadoAt: ahora, creadoPor: actor.usuario }) };
+    await db.runTransaction(async (tx) => { tx.set(ref, datos, { merge: true });
+      auditar(tx, db, actor, { allianceId: aid, accion, objetivo: `${C.CTA}/${ref.id}`, antes: antes && antes.exists ? { precioCentavos: (antes.data() || {}).precioCentavos, fechaRenovacion: (antes.data() || {}).fechaRenovacion, capacidad: (antes.data() || {}).capacidad } : null, despues: { plataforma, cuenta: enmascarar(correo), capacidad, precioCentavos: precio, fechaRenovacion: datos.fechaRenovacion } }, ahora);
+      if (!id) avisar(tx, db, { para: 'alianza', allianceId: aid, tipo: 'cuenta_completa', ref: ref.id, texto: `🗂️ Sublicuentas registró su cuenta completa\n${plataforma} · ${correo}\n${capacidad} perfiles · L${(precio / 100).toFixed(2)} al mes · renueva ${String(b.vence).split('-').reverse().join('/')}` }, ahora); });
+    return ok({ id: ref.id });
+  }
+  if (accion === 'asignar_perfil') {
+    const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
+    const operationId = idSeguro(b.operationId); if (!operationId || operationId.length < 8) return no(400, 'Falta operationId.');
+    const ctaRef = db.collection(C.CTA).doc(String(b.cuentaId || '').replace(/[\/]/g, '').slice(0, 200) || '-');
+    const destId = b.clienteId ? String(b.clienteId).replace(/[\/]/g, '').slice(0, 200) : null, nuevoNombre = destId ? null : txt(b.nuevoNombre, 80);
+    if (!destId && !nuevoNombre) return no(400, 'Elija el cliente o escriba el nombre del cliente nuevo.');
+    const perfil = txt(b.perfil, 60), pin = txt(b.pin, 12); if (pin && !/^\d{4,8}$/.test(pin)) return no(400, 'El PIN lleva solo números (4 a 8).');
+    const dispositivo = DISPOSITIVOS.includes(b.dispositivo) ? b.dispositivo : '';
+    const opRef = db.collection(C.OPS).doc(`${actor.allianceId}_${operationId}`), alzRef = db.collection(C.ALZ).doc(actor.allianceId);
+    const snapCli = await db.collection(C.CLI).where('allianceId', '==', actor.allianceId).get();
+    const r = await db.runTransaction(async (tx) => {
+      const op = await tx.get(opRef); if (op.exists) return { duplicado: true, ...(op.data() || {}) };
+      const cs = await tx.get(ctaRef); const c = cs.exists ? cs.data() || {} : null;
+      if (!c || c.allianceId !== actor.allianceId || c.estado !== 'activa') return { error: 'Esa cuenta no está activa.' };
+      const usados = snapCli.docs.reduce((t, d) => t + ((d.data() || {}).estado === 'inactivo' ? 0 : ((d.data() || {}).servicios || []).filter((x) => String(x.correo || '').toLowerCase() === String(c.correo).toLowerCase()).length), 0);
+      if (usados >= (c.capacidad || 0)) return { error: 'Esa cuenta ya no tiene perfiles libres.' };
+      let destRef, dd, nuevo = false;
+      if (destId) { destRef = db.collection(C.CLI).doc(destId); const ds = await tx.get(destRef); if (!ds.exists || (ds.data() || {}).allianceId !== actor.allianceId) return { error: 'Ese cliente no es suyo.' }; dd = ds.data() || {}; }
+      else { const alz = await tx.get(alzRef); const n = Number(((alz.exists && alz.data()) || {}).contadorClientes || 0) + 1; const prefijo = (ALZ.MARCAS[actor.allianceId] || {}).prefijo || 'ALZ';
+        destRef = db.collection(C.CLI).doc(); dd = { codigo: `${prefijo}-${String(n).padStart(4, '0')}`, allianceId: actor.allianceId, nombre: nuevoNombre, telefono: '', notas: '', estado: 'activo', creadoAt: ahora, creadoPor: actor.usuario }; nuevo = n; }
+      const compraId = `cta-${operationId}`.slice(0, 120);
+      const sv = { compraId, plataforma: c.plataforma, plataformaNombre: c.plataforma, correo: c.correo, clave: c.clave || '', perfil, nombrePerfil: perfil || dd.nombre, pinPerfil: pin, dispositivo, fechaRenovacion: '', cuentaRef: `${c.plataforma} · ${String(c.correo).slice(0, 60)}${perfil ? ' · perfil ' + perfil : ''}`.slice(0, 120), origenEntrega: 'cuenta_completa', cuentaCompletaId: ctaRef.id, asignadoAt: ahora };
+      let token = dd.tokenAcceso;
+      if (!token) { token = require('crypto').randomBytes(16).toString('base64url'); tx.set(db.collection('enlaces').doc(token), { tipo: 'beneficiario', beneficiarioKey: 'titular', coleccion: C.CLI, allianceId: actor.allianceId, clienteId: destRef.id, activo: true, creadoAt: ahora }); }
+      if (nuevo) tx.set(alzRef, { contadorClientes: nuevo, actualizadoAt: ahora }, { merge: true });
+      tx.set(destRef, { ...(nuevo ? dd : {}), servicios: [...(Array.isArray(dd.servicios) ? dd.servicios : []), sv], tokenAcceso: token, actualizadoAt: ahora }, { merge: true });
+      tx.set(db.collection(C.MOV).doc(), { allianceId: actor.allianceId, por: actor.usuario, actorTipo: actor.tipo, at: ahora, tipo: 'asignado', clienteId: destRef.id, clienteCodigo: dd.codigo, clienteNombre: dd.nombre, plataforma: c.plataforma, correo: c.correo, perfil });
+      auditar(tx, db, actor, { accion, objetivo: `${C.CLI}/${destRef.id}`, despues: { cuenta: enmascarar(c.correo), perfil, cuentaCompleta: ctaRef.id }, operationId }, ahora);
+      const res = { duplicado: false, destino: { id: destRef.id, codigo: dd.codigo, nombre: dd.nombre }, compraId, plataforma: c.plataforma };
+      tx.set(opRef, { accion, at: ahora, ...res });
+      return res;
+    });
+    if (r.error) return no(409, r.error);
+    return ok(r);
+  }
+
+  // R262 · Sublicuentas cambia la fecha de vencimiento de un servicio de un cliente de Diana (con motivo; Diana recibe aviso)
+  if (accion === 'fecha_servicio') {
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const aid = alianzaDe(); if (!ALZ.MARCAS[aid]) return no(400, 'Falta alianza.');
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b.vence || '')); if (!m) return no(400, 'Elija la fecha.');
+    const motivo = txt(b.motivo, 200); if (!motivo) return no(400, 'Escriba por qué cambia la fecha.');
+    const nueva = `${m[3]}/${m[2]}/${m[1]}`;
+    const cliRef = db.collection(C.CLI).doc(String(b.clienteId || '').replace(/[\/]/g, '').slice(0, 200) || '-');
+    const r = await db.runTransaction(async (tx) => {
+      const cs = await tx.get(cliRef); if (!cs.exists || (cs.data() || {}).allianceId !== aid) return { error: 'Ese cliente no es de Publinexthn.' };
+      const cd = cs.data() || {}; const q = svDe(cd, b); if (q.error) return q;
+      const { servicios, idx, sv } = q; const plat = sv.plataformaNombre || sv.plataforma || '';
+      if (nueva === (sv.fechaRenovacion || '')) return { error: 'Es la misma fecha.' };
+      const antes = sv.fechaRenovacion || null;
+      servicios[idx] = { ...sv, fechaRenovacion: nueva, fechaEditadaAt: ahora, motivoFecha: motivo };
+      tx.set(cliRef, { servicios, actualizadoAt: ahora }, { merge: true });
+      tx.set(db.collection(C.MOV).doc(), { allianceId: aid, por: actor.usuario, actorTipo: actor.tipo, at: ahora, tipo: 'edicion', clienteId: cs.id, clienteCodigo: cd.codigo, clienteNombre: cd.nombre, plataforma: plat, correo: sv.correo || '', cambios: ['fecha'], fechaAntes: antes, fechaNueva: nueva, alargoSinVenta: false, motivo });
+      auditar(tx, db, actor, { allianceId: aid, accion, objetivo: `${C.CLI}/${cs.id}`, antes: { fecha: antes }, despues: { plataforma: plat, fecha: nueva, motivo } }, ahora);
+      avisar(tx, db, { para: 'alianza', allianceId: aid, tipo: 'fecha_cambiada', ref: cs.id, texto: `📅 Sublicuentas cambió la fecha de ${plat}\n${cd.codigo} ${cd.nombre}\n${antes || '—'} → ${nueva}\nMotivo: ${motivo}` }, ahora);
+      return { codigo: cd.codigo, plataforma: plat, antes, nueva };
     });
     if (r.error) return no(409, r.error);
     return ok(r);
