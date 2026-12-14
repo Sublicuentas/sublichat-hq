@@ -1,0 +1,22 @@
+/* R265 · Enlace del cliente (Sublicuentas, vendedores y Publinexthn): motivos navideños hasta el 31/12/2026.
+   Fondo blanco liso, sin degradados. Luces arriba, nieve sobre la tarjeta, saludo, copos y nevada suave. */
+html.ac-navidad .acn-luces{position:fixed;left:0;right:0;top:-4px;height:26px;z-index:30;pointer-events:none}
+html.ac-navidad .acn-luces svg{display:block;width:100%;height:100%;overflow:visible}
+html.ac-navidad .acn-foco{animation:acnFoco 1.6s steps(1,end) infinite}
+html.ac-navidad .acn-foco.f2{animation-delay:.4s}html.ac-navidad .acn-foco.f3{animation-delay:.8s}html.ac-navidad .acn-foco.f4{animation-delay:1.2s}
+@keyframes acnFoco{0%{opacity:1}50%{opacity:.35}}
+html.ac-navidad .stage{position:relative}
+html.ac-navidad .acn-cap{position:relative;width:min(590px,100%);margin:30px auto 0;height:0;z-index:4}
+html.ac-navidad .acn-gorrito{position:absolute;top:-36px;left:14px;width:58px;height:48px;z-index:3;pointer-events:none;transform:rotate(-12deg);animation:acnCae .9s ease-out both}
+html.ac-navidad .acn-nieve{position:absolute;left:16px;right:16px;top:-8px;height:14px;z-index:2;pointer-events:none}
+html.ac-navidad .acn-nieve svg{display:block;width:100%;height:100%}
+@keyframes acnCae{from{opacity:0;transform:translateY(-18px) rotate(-30deg)}to{opacity:1;transform:rotate(-12deg)}}
+html.ac-navidad .acn-fiestas{display:inline-flex;align-items:center;gap:8px;margin:2px 0 12px;padding:7px 14px;border-radius:999px;background:#fff;border:1.5px solid #d71920;color:#b3121a;font:700 13px/1.2 'Inter',Arial,sans-serif}
+html.ac-navidad .acn-fiestas svg{width:16px;height:16px;flex:0 0 auto}
+html.ac-navidad .acn-copo{position:absolute;width:22px;height:22px;opacity:.85;pointer-events:none;animation:acnGira 9s linear infinite}
+html.ac-navidad .acn-copo.c1{top:14px;right:16px}html.ac-navidad .acn-copo.c2{top:58px;right:48px;width:14px;height:14px;animation-duration:13s}
+@keyframes acnGira{to{transform:rotate(360deg)}}
+html.ac-navidad .acn-nevada{position:fixed;inset:0;z-index:1;pointer-events:none}
+html.ac-navidad .stage,html.ac-navidad .toast{z-index:2}
+@media (prefers-reduced-motion:reduce){html.ac-navidad .acn-foco,html.ac-navidad .acn-copo,html.ac-navidad .acn-gorrito{animation:none}}
+@media print{.acn-luces,.acn-gorrito,.acn-nieve,.acn-fiestas,.acn-copo,.acn-nevada{display:none!important}}
