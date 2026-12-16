@@ -14,9 +14,11 @@
   function periodoDe(c) { var m = String(c.fechaOperacion || c.fechaPago || c.createdAt || '').match(/^(\d{4})-(\d{2})/); return m ? m[1] + '-' + m[2] : ''; }
   function perTxt(p) { var x = String(p).split('-'); return x.length === 2 ? MESES[+x[1] - 1] + ' ' + x[0] : 'sin fecha'; }
   function hoyHN() { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Tegucigalpa' }); }
+  function norm(v) { return String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  function fechaTxt(c) { var m = String(c.fechaOperacion || c.fechaPago || c.createdAt || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
   function opId() { return 'pw-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
 
-  var st = { filtro: '', periodo: '', datos: null, cargando: false, error: '', sel: {}, metodos: null, masivo: null, previa: null, enviando: false, seq: 0 };
+  var st = { q: '', orden: 'viejo', filtro: '', periodo: '', datos: null, cargando: false, error: '', sel: {}, metodos: null, masivo: null, previa: null, enviando: false, seq: 0 };
   var api = null, host = null;
 
   function cargar(mas) {
@@ -40,12 +42,17 @@
       '<div class="pw-chips">' + [['', 'Todos'], ['cliente', 'Clientes'], ['vendedor', 'Vendedores']].map(function (x) { return '<button type="button" class="fz-tab' + (st.filtro === x[0] ? ' on' : '') + '" data-pw-f="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
     var ps = []; ((d && d.rows) || []).forEach(function (x) { var p = periodoDe(x); if (p && ps.indexOf(p) < 0) ps.push(p); }); ps.sort();
     if (ps.length > 1) h += '<div class="pw-chips">' + [''].concat(ps).map(function (p) { return '<button type="button" class="pw-chip' + (st.periodo === p ? ' on' : '') + '" data-pw-per="' + esc(p) + '">' + (p ? esc(perTxt(p)) : 'Todos los meses') + '</button>'; }).join('') + '</div>';
+    // R268 · buscar por cliente/vendedor/plataforma y ordenar (más viejo, más reciente, mayor saldo)
+    h += '<div class="pw-chips" style="align-items:center"><input type="search" data-pw-q placeholder="🔎 Buscar cliente, vendedor o plataforma" value="' + esc(st.q) + '" style="flex:1;min-width:200px;padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:12px;font:inherit">' +
+      [['viejo', 'Más viejo'], ['nuevo', 'Más reciente'], ['monto', 'Mayor saldo']].map(function (x) { return '<button type="button" class="pw-chip' + (st.orden === x[0] ? ' on' : '') + '" data-pw-ord="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
     h += '</div>';
     h += masivoHtml();
     if (!d && st.cargando) h += '<div class="fz-card fz-vacio"><span class="fz-spin"></span><b>Cargando el detalle…</b></div>';
     else if (st.error && !d) h += '<div class="fz-card fz-vacio"><b>No se pudo leer la cartera</b><span>' + esc(st.error) + '</span><button type="button" class="fz-btn" data-pw="reintentar">Reintentar</button></div>';
     else if (d) {
-      var lista = d.rows.filter(function (x) { return !st.periodo || periodoDe(x) === st.periodo; });
+      var qn = norm(st.q), fOp = function (x) { return String(x.fechaOperacion || x.fechaPago || x.createdAt || ''); };
+      var lista = d.rows.filter(function (x) { return (!st.periodo || periodoDe(x) === st.periodo) && (!qn || norm([x.deudorNombre, x.clienteNombre, x.plataforma].join(' ')).indexOf(qn) >= 0); })
+        .sort(function (a, b) { return st.orden === 'monto' ? r2(b.saldoPendiente) - r2(a.saldoPendiente) : st.orden === 'nuevo' ? fOp(b).localeCompare(fOp(a)) : fOp(a).localeCompare(fOp(b)); });
       h += '<p class="fz-sub">' + d.total + ' cuenta' + (d.total === 1 ? '' : 's') + ' · ' + L(d.importe) + (d.ms != null ? ' · ' + (d.ms / 1000).toFixed(1) + ' s' : '') + '</p>';
       h += lista.length ? '<div class="fz-card pw-lista"><table class="pw-t"><thead><tr><th></th><th>Deudor</th><th>Origen</th><th>Detalle</th><th class="n">Total</th><th class="n">Pagado</th><th class="n">Pendiente</th><th>Estado</th></tr></thead><tbody>' + lista.map(fila).join('') + '</tbody></table></div>' : '<div class="fz-card fz-vacio"><b>✅ No hay pendientes' + (st.filtro ? (st.filtro === 'cliente' ? ' de clientes' : ' de vendedores') : '') + '.</b></div>';
       if (d.pagina < d.paginas) h += '<button type="button" class="fz-btn sec" data-pw="mas">' + (st.cargando ? 'Cargando…' : 'Ver más (' + (d.total - d.rows.length) + ' restantes)') + '</button>';
@@ -57,7 +64,7 @@
     var pagado = r2((Number(c.montoRecibidoInicial) || 0) + (Number(c.montoRecibidoPosterior) || 0));
     return '<tr class="' + (st.sel[c.id] ? 'sel' : '') + '"><td><input type="checkbox" data-pw-sel="' + esc(c.id) + '"' + (st.sel[c.id] ? ' checked' : '') + ' aria-label="Seleccionar"></td>' +
       '<td><b>' + (c.deudorTipo === 'vendedor' ? '🧑‍💼 ' : '👤 ') + esc(c.deudorNombre || '—') + '</b>' + (c.reglaVendedor ? '<small class="pw-regla">🤝 50 % · de ' + L(c.reglaVendedor.base) + '</small>' : '') + '</td>' +
-      '<td>' + esc(perTxt(periodoDe(c))) + '</td><td>' + esc((c.tipoOrigen === 'compra' ? 'Compra ' : 'Renovación ') + (c.plataforma || '')) + (c.deudorTipo === 'vendedor' && c.clienteNombre ? '<small>cliente ' + esc(c.clienteNombre) + '</small>' : '') + '</td>' +
+      '<td>' + esc(perTxt(periodoDe(c))) + (fechaTxt(c) ? '<small>desde ' + esc(fechaTxt(c)) + '</small>' : '') + '</td><td>' + esc((c.tipoOrigen === 'compra' ? 'Compra ' : 'Renovación ') + (c.plataforma || '')) + (c.deudorTipo === 'vendedor' && c.clienteNombre ? '<small>cliente ' + esc(c.clienteNombre) + '</small>' : '') + '</td>' +
       '<td class="n">' + L(c.montoTotalOperacion) + '</td><td class="n">' + L(pagado) + '</td><td class="n"><b class="pw-neg">' + L(c.saldoPendiente) + '</b></td><td><span class="fz-pill ' + (c.estado === 'parcial' ? 'warn' : 'pend') + '">' + esc(c.estado) + '</span></td></tr>';
   }
   function masivoHtml() {
@@ -108,10 +115,12 @@
   function leerForm() { var M = st.masivo; if (!M || !host) return; host.querySelectorAll('[data-pw-in]').forEach(function (i) { M[i.getAttribute('data-pw-in')] = i.value; }); }
   function eventos() {
     if (host.__pw) return; host.__pw = true;
+    host.addEventListener('input', function (e) { var t = e.target; if (!t.matches('[data-pw-q]')) return; st.q = t.value; var pos = t.selectionStart; pintar(); var i = host.querySelector('[data-pw-q]'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (_) {} } });
     host.addEventListener('change', function (e) { var t = e.target; if (t.matches('[data-pw-sel]')) { st.sel[t.getAttribute('data-pw-sel')] = t.checked; pintar(); } else if (t.matches('[data-pw-in]')) leerForm(); });
     host.addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t || !host.contains(t)) return;
       if (t.hasAttribute('data-pw-f')) { st.filtro = t.getAttribute('data-pw-f'); st.sel = {}; st.periodo = ''; return cargar(); }
+      if (t.hasAttribute('data-pw-ord')) { st.orden = t.getAttribute('data-pw-ord'); return pintar(); }
       if (t.hasAttribute('data-pw-per')) { st.periodo = t.getAttribute('data-pw-per'); return pintar(); }
       if (t.hasAttribute('data-pw-banco')) { leerForm(); st.masivo.bancoId = t.getAttribute('data-pw-banco'); return pintar(); }
       if (t.hasAttribute('data-pw-vinc')) { leerForm(); st.masivo.vincular = t.getAttribute('data-pw-vinc'); return pintar(); }
@@ -124,7 +133,7 @@
       if (a === 'reintentar') return cargar();
       if (a === 'mas') return cargar(true);
       if (a === 'limpiar') { st.sel = {}; return pintar(); }
-      if (a === 'abrir') { var s = seleccion(); st.masivo = { op: opId(), modo: 'nuevo', fecha: hoyHN(), monto: s.total }; metodos().then(pintar, function (er) { st.masivo.error = er.message; pintar(); }); return pintar(); }
+      if (a === 'abrir') { var s = seleccion(); st.masivo = { op: opId(), modo: 'nuevo', fecha: hoyHN(), monto: s.total }; var verForm = function () { var f = host.querySelector('.pw-form'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); }; metodos().then(function () { pintar(); verForm(); }, function (er) { st.masivo.error = er.message; pintar(); }); pintar(); return verForm(); } // R268 · el formulario queda a la vista
       if (a === 'cancelar') { st.masivo = null; return pintar(); }
       if (a === 'listo') { st.masivo = null; st.sel = {}; return cargar(); }
       if (a === 'confirmar') {
