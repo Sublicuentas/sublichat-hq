@@ -21,7 +21,7 @@
   }
 
   var host = null, sub = 'resumen', datos = null, error = '', entregando = '';
-  var SUBS = [['resumen', 'Resumen'], ['entregar', 'Entregar cuenta'], ['ventas', 'Ventas para Diana'], ['pedidos', 'Pedidos'], ['renovaciones', 'Renovaciones'], ['movimientos', 'Movimientos de Diana'], ['completas', 'Cuentas completas'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sorteos', 'Sorteos'], ['sesiones', 'Accesos']];
+  var SUBS = [['resumen', 'Resumen'], ['entregar', 'Entregar cuenta'], ['nuestras', 'Cuentas Sublicuentas'], ['ventas', 'Ventas para Diana'], ['pedidos', 'Pedidos'], ['renovaciones', 'Renovaciones'], ['movimientos', 'Movimientos de Diana'], ['completas', 'Cuentas completas'], ['costos', 'Costos'], ['cortes', 'Cortes'], ['clientes', 'Clientes'], ['sorteos', 'Sorteos'], ['sesiones', 'Accesos']];
 
   function cargar() {
     datos = null; error = ''; pintar();
@@ -32,6 +32,7 @@
     else if (sub === 'pedidos') p = api('listar_pedidos');
     else if (sub === 'movimientos') p = api('movimientos_diana'); // R257
     else if (sub === 'completas') p = api('cuentas_completas'); // R263
+    else if (sub === 'nuestras') p = api('cuentas_sin_amarrar'); // R267
     else if (sub === 'entregar') p = Promise.all([api('listar_clientes'), api('inventario_libre'), api('cuentas_entregadas')]).then(function (r) { enF.cuentas = null; enF.plat = ''; return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), plats: r[1].plataformas, ent: r[2].entregas }; }); // R241
     else if (sub === 'renovaciones') p = Promise.all([api('tablero'), api('listar_cobros')]).then(function (r) { return { t: r[0], cobros: r[1].cobros }; }); // R237
     else if (sub === 'ventas') p = Promise.all([api('listar_clientes'), api('listar_combos'), api('listar_cobros', { pendientes: true })]).then(function (r) { return { cl: r[0].clientes.filter(function (c) { return c.estado === 'activo'; }), combos: r[1].combos, pend: r[2].cobros }; });
@@ -88,6 +89,22 @@
       }).join('') + '</div>' : '<p class="fz-sub">Todavía no hay cuentas completas.</p>') + '</div>' +
       (r.detectadas && r.detectadas.length ? '<div class="fz-card"><h3>Correos en las fichas de Diana <small>' + r.detectadas.length + '</small></h3><p class="fz-sub">Salen de los clientes que ella subió (Excel). Si alguno es una cuenta completa de ella, tóquelo para ponerle precio y fecha.</p><div class="rz-lista">' + r.detectadas.map(function (d, i) {
         return '<div class="rz-item"><div class="rz-fila"><div class="rz-info"><b>' + esc(d.plataforma) + '</b> · ' + esc(d.correo) + '<div class="rz-det">' + d.perfiles + ' perfil(es) con clientes</div></div><button type="button" class="fz-btn sec sm" data-cc-det="' + i + '">Hacer cuenta completa</button></div></div>'; }).join('') + '</div></div>' : ''); }
+
+  // R267 · Clientes de Diana en cuentas de Sublicuentas: lo que debe pagar sí o sí, y las cuentas nuestras que falta amarrar
+  function amHtml() { var r = datos, debe = r.amarradas.filter(function (a) { return a.meses > 0; });
+    return '<div class="fz-card"><h3>💰 Diana paga por cuentas Sublicuentas <small>corte ' + esc(r.periodoId) + '</small></h3>' +
+      '<p class="fz-sub">Cada cliente de Diana que está en una cuenta suya del Inventario paga la tabla <b>cada mes que ocupa el puesto</b>, aunque Diana no registre la venta. Si ella ya registró la venta de ese cliente, esos meses no se cobran dos veces. Esto entra a su corte y, al cerrarlo, a Finanzas como cuenta por cobrar.</p>' +
+      '<div class="pw-row al-fila"><span>Entra a este corte (' + debe.length + ')</span><b>' + esc(r.totalCorte) + '</b></div>' +
+      (r.amarradas.length ? '<div class="rz-lista">' + r.amarradas.map(function (a) {
+        var est = a.sinTabla ? '<span class="rz-chip">sin precio en la tabla</span>' : a.meses > 0 ? '<b>' + esc(a.debe) + '</b>' + (a.meses > 1 ? ' <small>(' + a.meses + ' meses)</small>' : '') : '<span class="rz-chip">pagado hasta ' + fecha(a.desde) + '</span>';
+        return '<div class="rz-item"><div class="rz-fila"><div class="rz-info"><b>' + esc(a.codigo) + ' ' + esc(a.nombre) + '</b> · ' + esc(a.plataforma) + '<div class="rz-det">' + esc(a.correo) + (a.precioMes ? ' · ' + esc(a.precioMes) + ' al mes' : '') + (a.meses > 0 ? ' · desde ' + fecha(a.desde) : '') + '</div></div><div>' + est + '</div></div></div>'; }).join('') + '</div>' : '<p class="fz-sub">Todavía no hay clientes de Diana en cuentas de Sublicuentas.</p>') + '</div>' +
+      '<div class="fz-card"><h3>📌 Cuentas nuestras sin amarrar <small>' + r.sinAmarrar.length + '</small></h3>' +
+      '<p class="fz-sub">Correos de las fichas de Diana que son de su Inventario pero no ocupan su puesto (se pusieron a mano o vinieron del Excel). Al <b>Amarrar</b>, el puesto se rebaja en el Inventario y desde hoy entra al corte de Diana.</p>' +
+      (r.sinAmarrar.length ? '<div class="rz-lista">' + r.sinAmarrar.map(function (a, i) { var llena = a.libres < 1 && !a.yaEnInventario;
+        return '<div class="rz-item"><div class="rz-fila"><div class="rz-info"><b>' + esc(a.codigo) + ' ' + esc(a.nombre) + '</b> · ' + esc(a.plataforma) + (a.perfil ? ' · perfil ' + esc(a.perfil) : '') +
+          '<div class="rz-det">' + esc(a.correo) + ' · ' + a.ocupados + '/' + a.capacidad + ' ocupados' + (llena ? ' <span class="rz-chip" style="color:#b45309">llena</span>' : '') + (a.yaEnInventario ? ' · ya aparece en el Inventario' : '') + '</div>' +
+          (a.dianaPaga ? '<div class="rz-det">Diana pagará <b>' + esc(a.dianaPaga) + '</b> ' + (a.unidad === 'mes' ? 'al mes' : 'por plan') + '</div>' : '<div class="rz-det">Esta plataforma no está en la tabla de Diana</div>') + '</div>' +
+          '<div class="rz-btns"><button type="button" class="fz-btn sm" data-am="' + i + '"' + (llena ? ' data-am-llena="1"' : '') + '>' + (llena ? 'Amarrar igual' : 'Amarrar') + '</button></div></div></div>'; }).join('') + '</div>' : '<p class="fz-sub">Todo está amarrado. 👍</p>') + '</div>'; }
 
   // R257 · Movimientos de Diana (correo sí, clave nunca)
   var MV_TIPOS = [['todos', 'Todos'], ['venta', 'Ventas'], ['renovacion', 'Renovaciones'], ['movido', 'Cuentas pasadas'], ['edicion', 'Cambios de cuenta'], ['fecha', 'Fechas cambiadas'], ['quitado', 'Quitados']];
@@ -321,6 +338,7 @@
         (datos.ent.length ? '<input type="search" class="rz-q" data-en-q placeholder="Buscar cliente, código, servicio o correo" value="' + esc(rzF.q) + '"><div class="vz-scroll" data-en-tabla>' + rzTabla() + '</div>' : '<p class="fz-sub">Todavía no hay cuentas en las fichas de Diana.</p>') + '</div>';
     }
     if (sub === 'completas') { vzCss(); return ccHtml(); } // R263
+    if (sub === 'nuestras') { vzCss(); return amHtml(); } // R267
     if (sub === 'movimientos') { vzCss(); return '<div class="fz-card"><h3>Movimientos de Diana</h3><p class="fz-sub">Ventas, renovaciones, cambios de cuenta, cuentas pasadas a otro cliente y servicios quitados. Se ve el correo; la clave nunca.</p><input type="search" class="rz-q" data-mv-q placeholder="Buscar cliente, servicio o correo" value="' + esc(mvF.q) + '"><div class="vz-chips" style="margin:6px 0 10px">' + MV_TIPOS.map(function (t) { return '<button type="button" class="vz-chip" data-mv-t="' + t[0] + '" aria-pressed="' + (mvF.t === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div data-mv-lista>' + mvLista() + '</div></div>' +
       '<div class="fz-card"><h3>Cuentas de Diana <small>' + datos.cuentas.length + '</small></h3><p class="fz-sub">Cada correo: quién lo tiene ahora, desde cuándo, quién lo tuvo antes y cuánto le deja a usted por mes según la tabla.</p><input type="search" class="rz-q" data-mv-qc placeholder="Buscar correo o cliente" value="' + esc(mvF.qc) + '"><div data-mv-cuentas>' + mvCuentas() + '</div></div>'; }
     if (sub === 'renovaciones') { // R237/R239 · quiénes renuevan de Publinexthn, con filtros y colores; lo cobrado por banco
@@ -506,6 +524,9 @@
   function enCambioVenta(e) { if (e.target.matches('[data-v="cli"]')) { var n = host.querySelector('[data-v-nuevo]'); if (n) n.hidden = e.target.value !== '__nuevo'; } }
   function enClick(e) {
     var b = e.target.closest('button'); if (!b || !host.contains(b)) return;
+    if (b.dataset.am) { var am = datos.sinAmarrar[Number(b.dataset.am)], forz = b.dataset.amLlena === '1'; // R267
+      if (!confirm((forz ? 'La cuenta ' + am.correo + ' ya está llena (' + am.ocupados + '/' + am.capacidad + '). ¿Amarrarla igual? Quedará con un puesto de más en el Inventario.\n\n' : '¿Amarrar ' + am.plataforma + ' de ' + am.codigo + ' ' + am.nombre + ' a la cuenta ' + am.correo + '?\n\n') + 'Desde hoy Diana paga ' + (am.dianaPaga || 'la tabla') + ' al mes mientras el cliente siga en esa cuenta.')) return;
+      accion(b, function () { return api('amarrar_cuenta', { clienteId: am.clienteId, idx: am.idx, huella: am.huella, inventarioId: am.inventarioId, forzar: forz }); }); return; }
     if (b.dataset.ccEd) { ccF = { edit: datos.cuentas[Number(b.dataset.ccEd)], pre: null }; pintar(); var fe = host.querySelector('#ccForm'); if (fe && fe.scrollIntoView) fe.scrollIntoView({ block: 'start' }); return; } // R263
     if (b.dataset.ccDet) { var d0 = datos.detectadas[Number(b.dataset.ccDet)]; ccF = { edit: null, pre: { plataforma: d0.plataforma, correo: d0.correo, clave: d0.clave, capacidad: Math.max(d0.perfiles, 1) } }; pintar(); var fd = host.querySelector('#ccForm'); if (fd && fd.scrollIntoView) fd.scrollIntoView({ block: 'start' }); return; }
     if (b.hasAttribute('data-cc-cancel')) { ccF = { edit: null, pre: null }; pintar(); return; }
