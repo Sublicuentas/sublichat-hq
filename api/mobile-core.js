@@ -286,6 +286,47 @@ async function listResource(req, res) {
   return res.status(200).json({ ok:true, items, nextCursor });
 }
 
+// R268 · CAMBIOS EN VIVO para la APK: en vez de bajar TODOS los clientes cada vez, la APK pregunta cada 20 s
+// «¿qué cambió desde X?» y recibe solo esas fichas (lo que se editó en la web, el bot o el Panel de Socios).
+// Los sistemas guardan la marca de cambio de tres formas (Timestamp de Firestore, texto ISO o número): se consultan las
+// tres en updatedAt y actualizadoAt. Si cambió demasiado (más de 300), la APK hace la descarga completa de siempre.
+// También acepta ids: [...] para traer fichas puntuales (p. ej. la que se acaba de guardar).
+const CAMBIOS_TOPE = 300;
+async function cambiosResource(req, res) {
+  const user = await requireFirebaseUser(req, res);
+  if (!user) return;
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const resource = String(body.resource || '').trim();
+  if (!['clientes', 'inventario'].includes(resource)) return res.status(400).json({ ok:false, error:'Recurso no válido.' });
+  if (!canRead(resource, user)) return res.status(403).json({ ok:false, error:'No tiene permiso para consultar este recurso.' });
+  const db = getApp().firestore(), ref = db.collection(resource), ahora = Date.now();
+  const docs = new Map();
+  const ids = Array.isArray(body.ids) ? [...new Set(body.ids.map((x) => String(x || '').replace(/\//g, '').slice(0, 200)).filter(Boolean))].slice(0, 30) : [];
+  if (ids.length) { const snaps = await db.getAll(...ids.map((id) => ref.doc(id))); snaps.forEach((d) => { if (d.exists) docs.set(d.id, d); }); }
+  else {
+    const since = Number(body.since) || 0;
+    if (!(since > 0) || ahora - since > 3 * 86400000) return res.status(200).json({ ok:true, completo:true, serverNow:ahora, items:[] });
+    const desde = since - 90000; // 90 s de margen por relojes distintos
+    const iso = new Date(desde).toISOString(), ts = admin.firestore.Timestamp.fromMillis(desde);
+    const qs = [];
+    for (const campo of ['updatedAt', 'actualizadoAt']) {
+      qs.push(ref.where(campo, '>=', ts).limit(CAMBIOS_TOPE + 1).get());
+      qs.push(ref.where(campo, '>=', iso).where(campo, '<', '2100').limit(CAMBIOS_TOPE + 1).get());
+      qs.push(ref.where(campo, '>=', desde).limit(CAMBIOS_TOPE + 1).get());
+    }
+    const rs = await Promise.allSettled(qs);
+    for (const r of rs) { if (r.status !== 'fulfilled') continue; r.value.docs.forEach((d) => docs.set(d.id, d)); }
+    if (docs.size > CAMBIOS_TOPE) return res.status(200).json({ ok:true, completo:true, serverNow:ahora, items:[] });
+  }
+  const [tvUrls, tvCuentas, reg] = resource === 'clientes' && docs.size ? await Promise.all([tvDigital.leerUrlsTv(db), tvDigital.leerUrlsCuentas(db), vendedoresReg.leerRegistro(db).catch(() => null)]) : [null, null, null];
+  const tv = { urls: tvUrls, cuentas: tvCuentas };
+  let items = [...docs.values()].map((d) => { const item = { ...(d.data() || {}), id: d.id }; return resource === 'clientes' ? prepareClientForMobile(item, tv, reg) : item; });
+  const unidos = resource === 'clientes' ? items.filter((x) => String(x.consolidadoEn || '').trim()).map((x) => x.id) : [];
+  items = items.filter((x) => !unidos.includes(x.id));
+  console.log(JSON.stringify({ evt:'fs_read', src:'mobile-core', resource, modo: ids.length ? 'ids' : 'cambios', docs:items.length, uid:String(user.uid || '').slice(0, 8) }));
+  return res.status(200).json({ ok:true, serverNow:ahora, items, quitar: unidos });
+}
+
 // R196v · Hogar de Netflix Premium leído EN VIVO desde la cuenta madre (no desde la copia guardada en el teléfono).
 // Solo consulta: quien puede ver Inventario en la app lo ve. Asignar/quitar sigue en Web y Telegram con su permiso.
 async function hogarAccion(req, res) {
@@ -437,6 +478,7 @@ module.exports = async function mobileCore(req, res) {
     return loginHandler(req, res);
   }
   if (action === 'list') return listResource(req, res);
+  if (action === 'cambios') return cambiosResource(req, res); // R268 · solo lo que cambió (APK en vivo)
   if (action === 'config') return getConfig(req, res);
   if (action === 'vendedores') return vendedoresAccion(req, res);
   if (action === 'push') return pushAccion(req, res);

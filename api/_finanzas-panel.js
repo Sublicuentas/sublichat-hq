@@ -15,6 +15,7 @@
 import crypto from "node:crypto";
 import { INICIO_CONTROL, prepararContexto, calcularGanancias, resultadoCiclos, rentabilidadCuentas, detalleCuenta, filasExcel, mesesDe, rangoMes, nombrePlataforma, conciliarCartera, cuentasDePlataforma, DEFINICIONES, auditarCartera, csvAuditoria, conciliacionCompras, ESTADOS_COSTO } from "./_finanzas-ganancias.js"; // R197 · motor único de ganancias
 import { ventasACostear as ventasACostearG } from "./_finanzas-costeo.js";
+import pagosProv from "./_pagos-proveedor.js"; // R268 · avisos de pagos a proveedores (3 días, 1 día, hoy y vencidos)
 import finCuentas from "./_finanzas-cuentas.js"; // R196z · cuentas madre automáticas desde Control Maestro (solo lectura)
 import hboPlanes from "./_hbo-planes.js"; // R196z · HBO Standard 3 / Platinum 5 en Finanzas
 import spotifyFam from "./_spotify-familias.js"; // R196s · antes se cargaba con require dinámico + meta.url: Vercel compila api/ como CommonJS y esa
@@ -359,7 +360,7 @@ export function previsualizarSimple(tipo, filas = [], { cuentas = [], existentes
   return { tipo, filas: out, resumen: { total: out.length, nuevos: n("nuevo"), actualizados: n("actualiza"), sinCambios: n("sin_cambios"), ambiguos: n("ambiguo"), sinCoincidencia: n("sin_coincidencia"), duplicados: n("duplicado"), conError: n("error"), ...(vipX ? { enControlMaestro: nv("control_maestro"), enBodega: nv("bodega"), enTelegram: nv("telegram"), sinAsignacion: nv("sin_asignacion") } : {}), ventasNuevas: 0, clientesNuevos: 0 } };
 }
 
-export const ACCIONES_PANEL = Object.freeze(["finp_simple_preview", "finp_simple_confirmar", "finp_panel", "finp_costear", "finp_config", "finp_vip_preview", "finp_vip_confirmar", "finp_vip_deshacer", "finp_vip_lista", "finp_vip_editar", "finp_vip_reemplazar", "finp_vip_bodega_preview", "finp_vip_bodega_pasar", "finp_vip_reemplazo_nuevo", "finp_reporte", "finp_importaciones", "finp_spf_lista", "finp_spf_guardar", "finp_hbo_lista", "finp_hbo_guardar", "finp_cuentas_lista", "finp_cuenta_config", "finp_cuenta_historial", "finp_ganancias", "finp_ganancias_cuenta", "finp_ganancias_excel", "finp_excel_financiero", "finp_ganancias_plataforma", "finp_auditoria_cartera", "finp_costo_conciliar", "finp_costo_conciliar_quitar", "finp_rentabilidad", "finp_tasa_bac", "finp_giftcard_guardar"]); // R200g · tasa BAC Honduras // R196n · HBO Max: tarjeta o activación // R196f · Spotify Familiar
+export const ACCIONES_PANEL = Object.freeze(["finp_avisos_pagos", "finp_simple_preview", "finp_simple_confirmar", "finp_panel", "finp_costear", "finp_config", "finp_vip_preview", "finp_vip_confirmar", "finp_vip_deshacer", "finp_vip_lista", "finp_vip_editar", "finp_vip_reemplazar", "finp_vip_bodega_preview", "finp_vip_bodega_pasar", "finp_vip_reemplazo_nuevo", "finp_reporte", "finp_importaciones", "finp_spf_lista", "finp_spf_guardar", "finp_hbo_lista", "finp_hbo_guardar", "finp_cuentas_lista", "finp_cuenta_config", "finp_cuenta_historial", "finp_ganancias", "finp_ganancias_cuenta", "finp_ganancias_excel", "finp_excel_financiero", "finp_ganancias_plataforma", "finp_auditoria_cartera", "finp_costo_conciliar", "finp_costo_conciliar_quitar", "finp_rentabilidad", "finp_tasa_bac", "finp_giftcard_guardar"]); // R200g · tasa BAC Honduras // R196n · HBO Max: tarjeta o activación // R196f · Spotify Familiar
 
 // ---------------- R200g · Tasa del dólar de BAC Honduras (compra/venta) para convertir pagos en USD a Lempiras.
 // Fuente pública de BAC Credomatic (XML por país). Se guarda una vez por día en `fin_tasas/bac_{fecha}` para que el
@@ -903,6 +904,11 @@ export async function handlePanel(db, accion, body, identity, authUser, res, d) 
 
     // ---------------- R196z · Cuentas madre automáticas (Netflix Premium, Paramount+, Crunchyroll, Prime Video, HBO Max)
     // Se LEEN de Control Maestro; aquí no se crean cuentas, compras, ventas ni ingresos. «pendientes» = todas sin compra.
+    if (accion === "finp_avisos_pagos") { // R268 · lo que Sublicuentas paga a proveedores y vence pronto (web, APK y bot: misma regla)
+      const [inv, cfgs, lotes, tarjetas, hboViejas, vipExtras, spotifyFin, spotifyFam] = await Promise.all([todos("inventario"), todos("fin_cuentas_costo"), todos("fin_lotes"), todos("fin_tarjetas"), todos("fin_hbo_cuentas").catch(() => []), todos("fin_vip_extras").catch(() => []), todos("fin_spotify_cuentas").catch(() => []), todos("spotify_familias").catch(() => [])]);
+      const items = pagosProv.pagosProximos({ inv, cfgs, lotes, tarjetas, hboViejas, vipExtras, spotifyFin, spotifyFam }, hoy, { dias: 3 });
+      return ok({ hoy, items, total: items.length, vencidos: items.filter((i) => i.dias < 0).length });
+    }
     if (accion === "finp_cuentas_lista") {
       const pedida = String(body.plataforma || "");
       const plats = pedida === "pendientes" || pedida === "proximos" ? Object.keys(finCuentas.PLATAFORMAS) : finCuentas.PLATAFORMAS[pedida] ? [pedida] : null; // R200h · «proximos» = pagos a proveedor en 7 días o vencidos (dashboard)
