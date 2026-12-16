@@ -107,7 +107,8 @@ test("si Diana ya registró la venta de ese cliente, esos meses no se cobran dos
   assert.match(fs.readFileSync(new URL("../alianzas-web.js", import.meta.url), "utf8"), /\['nuestras', 'Cuentas Sublicuentas'\]/);
 });
 
-test("al cerrar el corte lo cobrado queda marcado y no se vuelve a cobrar en el siguiente", { skip: M.periodoPorId(periodo || "2026-12-A").fin > hoy }, async () => {
+test("al cerrar el corte lo cobrado queda marcado y no se vuelve a cobrar en el siguiente", async (t) => {
+  if (M.periodoPorId(periodo).fin > hoy) return t.skip("este corte todavía no se puede cerrar hoy");
   const c = await diana({ accion: "cerrar_corte", periodoId: periodo }); assert.equal(c.ok, true, JSON.stringify(c)); assert.equal(c.aPagar, "L80.00");
   const hb = db.store.get(`alianza_clientes/${E}`).servicios[1]; assert.ok(hb.tablaDesde > hoy, JSON.stringify(hb));
   const sig = M.periodoCorte(hb.tablaDesde > hoy ? (() => { const [y, m, d] = hoy.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + 3)).toISOString().slice(0, 10); })() : hoy).id;

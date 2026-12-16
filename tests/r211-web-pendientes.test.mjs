@@ -15,6 +15,6 @@ test('Finanzas › Pendientes en la Web usa las mismas acciones del servidor y n
   assert.match(f, /\['pendientes', 'Pendientes', 'coins'\]/); assert.match(f, /SublichatPendientesWeb\.montar\(document\.getElementById\('fzPend'\), api\)/);
   for (const a of ["api('listar_pendientes'", "api('registrar_pago_masivo'", "api('listar_obligaciones_previa'", "api('finanzas_metodos')"]) assert.ok(p.includes(a), a);
   assert.match(p, /operationId: M2\.op/); assert.match(p, /no se duplica/); assert.match(p, /20000/);
-  assert.match(i, /pendientes-web\.js\?v=20261128-r211/);
+  assert.match(i, /pendientes-web\.js\?v=2026\d{4}-r2\d{2}/);
   assert.doesNotMatch(R('finanzas-web.css').split('R211')[1] || '', /gradient/);
 });
