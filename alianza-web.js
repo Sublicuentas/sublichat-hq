@@ -890,21 +890,27 @@
     if (!cacheClientes) cacheClientes = (await api('listar_clientes')).clientes;
     const activos = cacheClientes.filter((c) => c.estado === 'activo');
     modal(`<h3>Pedir a Sublicuentas</h3><div class="az-form">
-      <label class="az-field"><span>Cliente</span><select id="fCli">${activos.map((c) => `<option value="${esc(c.id)}">${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}<option value="__nuevo"${activos.length ? '' : ' selected'}>+ Cliente nuevo</option></select></label>
+      <label class="az-field"><span>Cliente</span><select id="fCli">${activos.map((c) => `<option value="${esc(c.id)}">${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}<option value="__nuevo"${activos.length ? '' : ' selected'}>+ Cliente nuevo</option><option value="__yo" hidden>🗂️ Para mí · vender perfiles</option></select></label>
       <label class="az-field" id="fNuevoBox"${activos.length ? ' hidden' : ''}><span>Nombre y apellido</span><input id="fNom" maxlength="80" placeholder="Ej.: María López" autocomplete="off"></label>
       <div class="az-field"><span>¿Qué servicio pide? <b class="vk-cat-elegido" id="fPlatTxt"></b></span>${catalogoHtml()}<input type="hidden" id="fPlat"></div>
-      <div class="az-field"><span>¿Dónde tendrá la cuenta?</span><div class="az-seg az-disp" role="group" style="margin:0">${['TV', 'Celular', 'PC', 'Tablet'].map((d) => `<button type="button" data-disp="${d}" aria-pressed="false">${d}</button>`).join('')}</div></div>
+      <p class="az-nota" id="fCcNota" hidden style="margin:0">🗂️ Cuenta completa: Sublicuentas le pone el precio al mes y la fecha de pago. Si es para usted, queda en «Mis cuentas» para que reparta los perfiles.</p>
+      <div class="az-field" id="fDispBox"><span>¿Dónde tendrá la cuenta?</span><div class="az-seg az-disp" role="group" style="margin:0">${['TV', 'Celular', 'PC', 'Tablet'].map((d) => `<button type="button" data-disp="${d}" aria-pressed="false">${d}</button>`).join('')}</div></div>
       <div class="az-acciones"><button class="az-btn" data-cerrar type="button">Cancelar</button><button class="az-btn az-btn-main" id="fOk" type="button">Enviar pedido</button></div></div>`, (m, cerrar) => {
       const op = opId(); let disp = '';
       m.querySelector('#fCli').addEventListener('change', (e) => { m.querySelector('#fNuevoBox').hidden = e.target.value !== '__nuevo'; });
-      m.querySelectorAll('[data-prod]').forEach((b) => b.addEventListener('click', () => { m.querySelector('#fPlat').value = b.dataset.prod; m.querySelector('#fPlatTxt').textContent = '· ' + b.dataset.prod; m.querySelectorAll('[data-prod]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
+      m.querySelectorAll('[data-prod]').forEach((b) => b.addEventListener('click', () => { m.querySelector('#fPlat').value = b.dataset.prod; m.querySelector('#fPlatTxt').textContent = '· ' + b.dataset.prod; m.querySelectorAll('[data-prod]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        const cc = esCompleta(b.dataset.prod), sel = m.querySelector('#fCli'), yo = sel.querySelector('[value="__yo"]'); // R272
+        yo.hidden = !cc; m.querySelector('#fCcNota').hidden = !cc; m.querySelector('#fDispBox').hidden = cc;
+        if (cc) sel.value = '__yo'; else if (sel.value === '__yo') sel.value = activos.length ? activos[0].id : '__nuevo';
+        m.querySelector('#fNuevoBox').hidden = sel.value !== '__nuevo'; }));
       m.querySelectorAll('[data-disp]').forEach((b) => b.addEventListener('click', () => { disp = b.dataset.disp; m.querySelectorAll('[data-disp]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
       m.querySelector('#fOk').addEventListener('click', (e) => enviar(e.currentTarget, async () => {
-        let cli = m.querySelector('#fCli').value; const plat = m.querySelector('#fPlat').value;
+        let cli = m.querySelector('#fCli').value; const plat = m.querySelector('#fPlat').value, cc = esCompleta(plat);
+        if (cli === '__yo' && !cc) throw new Error('«Para mí» es solo para cuentas completas. Elija el cliente.');
         if (cli === '__nuevo') { const nom = m.querySelector('#fNom').value.trim(); if (nom.split(/\s+/).length < 2) throw new Error('Escriba nombre y apellido del cliente.'); cli = (await api('crear_cliente', { nombre: nom, operationId: op + '-c' })).clienteId; cacheClientes = null; }
         if (!plat) throw new Error('Elija el servicio del catálogo.');
-        if (!disp) throw new Error('Elija dónde tendrá la cuenta: TV, Celular, PC o Tablet.');
-        const r = await api('crear_pedido', { clienteId: cli, plataforma: plat, tipo: 'nueva', dispositivo: disp, operationId: op });
+        if (!disp && !cc) throw new Error('Elija dónde tendrá la cuenta: TV, Celular, PC o Tablet.');
+        const r = await api('crear_pedido', { clienteId: cli === '__yo' ? '' : cli, plataforma: plat, tipo: 'nueva', dispositivo: cc ? '' : disp, cuentaCompleta: cc, operationId: op });
         toast(`Pedido ${r.codigo} enviado.`); cerrar(); if (VISTAS[actual]) VISTAS[actual]();
       }));
     });
@@ -924,9 +930,11 @@
     ['TV Digital', [['Stella TV', 'stella-tv'], ['Oleada TV', 'oleada'], ['LatinTV', 'latin-tv'], ['ICOMPLAY', 'icomplay'], ['IPTV', 'iptv'], ['LionTV', '']]],
     ['Música', [['Spotify', 'spotify'], ['YouTube Premium', 'youtube'], ['Deezer', 'deezer'], ['Eleven Reader', 'elevenreader']]],
     ['Software', [['Canva', 'canva'], ['Gemini Pro', 'gemini'], ['ChatGPT', 'chatgpt'], ['Duolingo', 'duolingo'], ['Office 365', 'office365'], ['Adobe Express', 'adobeexpress'], ['Windows 10', 'windows10'], ['Windows 11', 'windows11'], ['ESET NOD32', 'eset'], ['Autodesk AutoCAD', 'autocad']]],
-    ['Cuentas completas', [['Viki Rakuten', 'viki']]],
+    // R272 · Cuentas completas: Diana compra la cuenta entera (para ella o para un cliente). El valor lleva «(cuenta completa)».
+    ['Cuentas completas', [['Netflix', 'netflix'], ['Disney Premium', 'disney'], ['HBO Max', 'hbo'], ['Prime Video', 'prime'], ['Paramount+', 'paramount'], ['Crunchyroll', 'crunchyroll'], ['ViX', 'vix'], ['Universal+', 'universal'], ['Viki Rakuten', 'viki']].map(([n, f]) => [n + ' (cuenta completa)', f, n])],
   ];
-  const catalogoHtml = () => `<div class="vk-cat" role="group" aria-label="Catálogo de Sublicuentas">${CATALOGO.map(([cat, xs]) => `<h4>${esc(cat)}</h4><div class="vk-cat-g">${xs.map(([n, f]) => `<button type="button" data-prod="${esc(n)}" aria-pressed="false">${f ? `<img src="${LG(f)}" alt="" loading="lazy">` : `<span class="vk-ini">${esc(n.slice(0, 2))}</span>`}<span>${esc(n)}</span></button>`).join('')}</div>`).join('')}</div>`;
+  const esCompleta = (p) => /\(cuenta completa\)\s*$/i.test(String(p || ''));
+  const catalogoHtml = () => `<div class="vk-cat" role="group" aria-label="Catálogo de Sublicuentas">${CATALOGO.map(([cat, xs]) => `<h4>${esc(cat)}</h4><div class="vk-cat-g">${xs.map(([n, f, et]) => `<button type="button" data-prod="${esc(n)}" aria-pressed="false">${f ? `<img src="${LG(f)}" alt="" loading="lazy">` : `<span class="vk-ini">${esc(n.slice(0, 2))}</span>`}<span>${esc(et || n)}</span></button>`).join('')}</div>`).join('')}</div>`;
   const PLATS = ['Netflix VIP', 'Netflix', 'Disney+', 'Max', 'Prime Video', 'Spotify', 'YouTube Premium', 'Crunchyroll', 'Paramount+', 'Vix', 'IPTV', 'Canva', 'Deezer', 'Viki Rakuten'];
   const datalistPlats = () => `<datalist id="fPlats">${PLATS.map((p) => `<option value="${p}">`).join('')}</datalist>`;
 

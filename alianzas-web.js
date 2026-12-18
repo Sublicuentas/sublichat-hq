@@ -70,6 +70,11 @@
 
   // R263 · Cuentas completas de Diana: usted pone precio mensual y fecha; entran al corte cuando les toca renovar
   var ccF = { edit: null, pre: null };
+  // R270 · reemplazar correo y/o clave de una cuenta en TODAS las fichas de clientes de Diana que la usan
+  var rcF = null;
+  function rcForm(d) { return '<div class="fz-form al-venta" style="margin-top:10px" data-rc-form><label>Correo nuevo <small>(déjelo igual si solo cambia la clave)</small><input data-rc="correo" value="' + esc(d.correo) + '" autocomplete="off"></label>' +
+      '<label>Clave nueva<input data-rc="clave" autocomplete="off" placeholder="Clave de la cuenta"></label><label class="w2">Motivo <small>(opcional)</small><input data-rc="motivo" placeholder="Ej. la cuenta se cayó"></label>' +
+      '<div class="w2"><button type="button" class="fz-btn" data-rc-ok>Cambiar en las ' + d.perfiles + ' ficha(s)</button> <button type="button" class="fz-btn sec" data-rc-cancel>Cancelar</button></div></div>'; }
   function ccForm() { var e = ccF.edit || ccF.pre || {};
     return '<div class="fz-card" id="ccForm"><h3>' + (ccF.edit ? 'Editar cuenta completa' : 'Agregar cuenta completa') + '</h3><div class="fz-form al-venta">' +
       '<label>Plataforma<input data-cc="plataforma" list="ccPl" value="' + esc(e.plataforma || '') + '" placeholder="Netflix VIP"><datalist id="ccPl">' + ['Netflix VIP', 'Netflix', 'Disney+', 'HBO Max', 'Prime Video', 'Crunchyroll', 'Paramount+', 'Spotify', 'YouTube', 'ViX'].map(function (n) { return '<option value="' + n + '">'; }).join('') + '</datalist></label>' +
@@ -78,6 +83,7 @@
       '<label>Perfiles que trae<input data-cc="capacidad" inputmode="numeric" value="' + esc(String(e.capacidad || '')) + '" placeholder="5"></label>' +
       '<label>Diana le paga al mes (L)<input data-cc="precio" inputmode="decimal" value="' + (e.precioValor != null ? e.precioValor : '') + '" placeholder="75"></label>' +
       '<label>Renueva el<input type="date" data-cc="vence" value="' + esc(e.vence || '') + '"></label>' +
+      (ccF.edit ? '<p class="fz-sub w2">🔁 Si cambia el correo o la clave (reemplazo), se cambia también en las fichas y enlaces de todos los clientes que usan esta cuenta.</p>' : '') +
       '<div class="w2"><button type="button" class="fz-btn" data-cc-ok>' + (ccF.edit ? 'Guardar cambios' : 'Agregar cuenta') + '</button>' + (ccF.edit || ccF.pre ? ' <button type="button" class="fz-btn sec" data-cc-cancel>Cancelar</button>' : '') + '</div></div></div>'; }
   function ccHtml() { var r = datos;
     return ccForm() + '<div class="fz-card"><h3>Cuentas completas de Diana <small>' + r.cuentas.filter(function (c) { return c.estado === 'activa'; }).length + ' · ' + esc(r.totalMensual) + ' al mes</small></h3><p class="fz-sub">Cada cuenta entra completa al corte (15 o último) en que le toca renovar, tenga o no perfiles vendidos. Al cerrar el corte la fecha avanza sola un mes. Los perfiles de adentro son de Diana: no pagan tabla.</p>' +
@@ -88,7 +94,7 @@
           (c.estado === 'activa' ? '<div class="rz-btns"><button type="button" class="fz-btn sec sm" data-cc-ed="' + i + '">✏️ Editar</button><button type="button" class="fz-btn sec sm" data-cc-baja="' + i + '">Dar de baja</button></div>' : '') + '</div></div>';
       }).join('') + '</div>' : '<p class="fz-sub">Todavía no hay cuentas completas.</p>') + '</div>' +
       (r.detectadas && r.detectadas.length ? '<div class="fz-card"><h3>Correos en las fichas de Diana <small>' + r.detectadas.length + '</small></h3><p class="fz-sub">Salen de los clientes que ella subió (Excel). Si alguno es una cuenta completa de ella, tóquelo para ponerle precio y fecha.</p><div class="rz-lista">' + r.detectadas.map(function (d, i) {
-        return '<div class="rz-item"><div class="rz-fila"><div class="rz-info"><b>' + esc(d.plataforma) + '</b> · ' + esc(d.correo) + '<div class="rz-det">' + d.perfiles + ' perfil(es) con clientes</div></div><button type="button" class="fz-btn sec sm" data-cc-det="' + i + '">Hacer cuenta completa</button></div></div>'; }).join('') + '</div></div>' : ''); }
+        return '<div class="rz-item"><div class="rz-fila"><div class="rz-info"><b>' + esc(d.plataforma) + '</b> · ' + esc(d.correo) + '<div class="rz-det">' + d.perfiles + ' perfil(es) con clientes</div></div><div class="rz-btns"><button type="button" class="fz-btn sec sm" data-rc-abrir="' + i + '">🔁 Reemplazar</button><button type="button" class="fz-btn sec sm" data-cc-det="' + i + '">Hacer cuenta completa</button></div></div>' + (rcF === i ? rcForm(d) : '') + '</div>'; }).join('') + '</div></div>' : ''); }
 
   // R267 · Clientes de Diana en cuentas de Sublicuentas: lo que debe pagar sí o sí, y las cuentas nuestras que falta amarrar
   function amHtml() { var r = datos, debe = r.amarradas.filter(function (a) { return a.meses > 0; });
@@ -374,6 +380,11 @@
       var EST = { SOLICITADO: 'Solicitado', EN_PROCESO: 'En proceso', ENTREGADO: 'Entregado', INCIDENCIA: 'Incidencia', RESUELTO: 'Resuelto', RECHAZADO: 'Rechazado' };
       var BOT = { SOLICITADO: [['EN_PROCESO', 'En proceso'], ['FORM', 'Entregar'], ['RECHAZADO', 'Rechazar']], EN_PROCESO: [['FORM', 'Entregar'], ['RECHAZADO', 'Rechazar']], INCIDENCIA: [['EN_PROCESO', 'Atender'], ['RESUELTO', 'Resuelto']] };
       var formEntrega = function (x) { var v = new Date(); v.setDate(v.getDate() + 30); var vy = v.toISOString().slice(0, 10);
+        if (x.cuentaCompleta) return '<tr><td colspan="6"><div class="fz-form al-entrega" data-al-ccform="' + esc(x.id) + '">' + // R272 · pedido de cuenta completa
+          '<label>Plataforma<input data-k="plataforma" value="' + esc(String(x.plataforma).replace(/\s*\(cuenta completa\)\s*$/i, '')) + '"></label><label>Correo de la cuenta<input data-k="correo" autocomplete="off"></label><label>Clave<input data-k="clave" autocomplete="off"></label>' +
+          '<label>Perfiles que trae<input data-k="capacidad" inputmode="numeric" placeholder="5"></label><label>Diana le paga al mes (L)<input data-k="precio" inputmode="decimal" placeholder="300"></label><label>Fecha de pago (renueva el)<input type="date" data-k="vence" value="' + vy + '"></label>' +
+          '<div class="w2"><button type="button" class="fz-btn" data-al-ccent="' + esc(x.id) + '">Entregar cuenta completa</button> <button type="button" class="fz-btn sec" data-al-cancelar>Cancelar</button></div>' +
+          '<p class="fz-sub w2">Queda en «Cuentas completas» de Diana (y en «Mis cuentas» de su portal) con este precio y fecha; entra al corte cuando le toca pagar. ' + (x.clienteId ? 'Es para su cliente ' + esc(x.clienteCodigo) + ' ' + esc(x.clienteNombre) + ': Diana le asigna los perfiles desde «Mis cuentas».' : 'Es para ella: reparte los perfiles desde «Mis cuentas».') + '</p></div></td></tr>';
         return '<tr><td colspan="6"><div class="fz-form al-entrega" data-al-form="' + esc(x.id) + '"><label>Correo<input data-e="correo" autocomplete="off"></label><label>Clave<input data-e="clave" autocomplete="off"></label><label>Perfil<input data-e="perfil" placeholder="' + esc(x.clienteNombre) + '"></label><label>' + pinTexto(x.plataforma) + '<input data-e="pin" inputmode="numeric" maxlength="8"></label><label>Dispositivo<select data-e="disp"><option value="">—</option>' + [['tv', 'TV'], ['cel', 'Celular'], ['pc', 'PC'], ['tablet', 'Tablet']].map(function (o) { return '<option value="' + o[0] + '"' + (String(x.dispositivo || '').toLowerCase().replace('celular', 'cel') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label><label>Vence<input data-e="vence" type="date" value="' + vy + '"></label><label>Cuenta (referencia)<input data-e="cta" placeholder="' + esc(x.plataforma) + ' #12"></label><label>Precio al cliente (opcional)<input data-e="precio" inputmode="decimal" placeholder="Registra la venta pendiente de pago Diana"></label>' +
           '<div class="w2"><button type="button" class="fz-btn" data-al-entregar="' + esc(x.id) + '">Entregar y crear ficha</button> <button type="button" class="fz-btn sec" data-al-ped="' + esc(x.id) + '" data-al-est="ENTREGADO">Entregar sin acceso</button> <button type="button" class="fz-btn sec" data-al-cancelar>Cancelar</button></div><p class="fz-sub w2">El correo y la clave van solo a la ficha segura del cliente (con la marca Publinexthn). No salen en avisos, Telegram ni bitácora.</p></div></td></tr>'; };
       var abiertos = datos.pedidos.filter(function (x) { return BOT[x.estado]; }), resto = datos.pedidos.filter(function (x) { return !BOT[x.estado]; });
@@ -527,6 +538,12 @@
     if (b.dataset.am) { var am = datos.sinAmarrar[Number(b.dataset.am)], forz = b.dataset.amLlena === '1'; // R267
       if (!confirm((forz ? 'La cuenta ' + am.correo + ' ya está llena (' + am.ocupados + '/' + am.capacidad + '). ¿Amarrarla igual? Quedará con un puesto de más en el Inventario.\n\n' : '¿Amarrar ' + am.plataforma + ' de ' + am.codigo + ' ' + am.nombre + ' a la cuenta ' + am.correo + '?\n\n') + 'Desde hoy Diana paga ' + (am.dianaPaga || 'la tabla') + ' al mes mientras el cliente siga en esa cuenta.')) return;
       accion(b, function () { return api('amarrar_cuenta', { clienteId: am.clienteId, idx: am.idx, huella: am.huella, inventarioId: am.inventarioId, forzar: forz }); }); return; }
+    if (b.dataset.rcAbrir) { rcF = Number(b.dataset.rcAbrir); pintar(); return; } // R270
+    if (b.hasAttribute('data-rc-cancel')) { rcF = null; pintar(); return; }
+    if (b.hasAttribute('data-rc-ok') && rcF != null) { var dr = datos.detectadas[rcF], gv = function (k) { var el = host.querySelector('[data-rc="' + k + '"]'); return el ? el.value.trim() : ''; };
+      var cn = gv('correo') || dr.correo, cl = gv('clave'); if (!cl && cn.toLowerCase() === String(dr.correo).toLowerCase()) { alert('Escriba el correo nuevo o la clave nueva.'); return; } if (!cl) { alert('Escriba la clave de la cuenta nueva.'); return; }
+      if (!confirm('¿Cambiar ' + dr.correo + (cn.toLowerCase() !== String(dr.correo).toLowerCase() ? ' por ' + cn : ' (solo la clave)') + ' en las fichas de ' + dr.perfiles + ' cliente(s)? Sus enlaces mostrarán el acceso nuevo.')) return;
+      accion(b, function () { return api('reemplazar_cuenta_en_fichas', { correoViejo: dr.correo, correoNuevo: cn, clave: cl, plataforma: dr.plataforma, motivo: gv('motivo') }).then(function (r) { rcF = null; if (r && r.saltadas) alert(r.saltadas + ' perfil(es) están en cuentas del Inventario de Sublicuentas y no se tocaron: cámbielos con «Reemplazar» en cada cliente.'); }); }); return; }
     if (b.dataset.ccEd) { ccF = { edit: datos.cuentas[Number(b.dataset.ccEd)], pre: null }; pintar(); var fe = host.querySelector('#ccForm'); if (fe && fe.scrollIntoView) fe.scrollIntoView({ block: 'start' }); return; } // R263
     if (b.dataset.ccDet) { var d0 = datos.detectadas[Number(b.dataset.ccDet)]; ccF = { edit: null, pre: { plataforma: d0.plataforma, correo: d0.correo, clave: d0.clave, capacidad: Math.max(d0.perfiles, 1) } }; pintar(); var fd = host.querySelector('#ccForm'); if (fd && fd.scrollIntoView) fd.scrollIntoView({ block: 'start' }); return; }
     if (b.hasAttribute('data-cc-cancel')) { ccF = { edit: null, pre: null }; pintar(); return; }
@@ -608,6 +625,10 @@
     if (b.dataset.alPagado) { var f = prompt('Fecha en que Diana pagó (AAAA-MM-DD):', hoyHN()); if (!f) return; accion(b, function () { return api('confirmar_cobros', { ids: [b.dataset.alPagado], fechaCobro: f }); }); return; }
     if (b.dataset.alAnular) { var mo2 = prompt('Motivo para anular esta venta:', ''); if (!mo2) return; accion(b, function () { return api('anular_cobro', { cobroId: b.dataset.alAnular, motivo: mo2 }); }); return; }
     if (b.dataset.alAbrir) { entregando = b.dataset.alAbrir; pintar(); return; }
+    if (b.dataset.alCcent) { var fk = host.querySelector('[data-al-ccform="' + b.dataset.alCcent + '"]'), gk = function (k) { return fk.querySelector('[data-k="' + k + '"]').value.trim(); }; // R272
+      if (!gk('plataforma') || !gk('correo') || !gk('capacidad') || !gk('precio') || !gk('vence')) { alert('Llene plataforma, correo, perfiles, precio y fecha de pago.'); return; }
+      var bk = { pedidoId: b.dataset.alCcent, plataforma: gk('plataforma'), correo: gk('correo'), clave: gk('clave'), capacidad: Number(gk('capacidad')), precio: gk('precio').replace(/[L,\s]/gi, ''), vence: gk('vence') };
+      accion(b, function () { return api('guardar_cuenta_completa', bk).then(function () { entregando = ''; }); }); return; }
     if (b.hasAttribute('data-al-cancelar')) { entregando = ''; pintar(); return; }
     if (b.dataset.alEntregar) {
       var fm = host.querySelector('[data-al-form="' + b.dataset.alEntregar + '"]'), g = function (k) { return fm.querySelector('[data-e="' + k + '"]').value; };
