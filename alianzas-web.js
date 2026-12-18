@@ -70,6 +70,13 @@
 
   // R263 · Cuentas completas de Diana: usted pone precio mensual y fecha; entran al corte cuando les toca renovar
   var ccF = { edit: null, pre: null };
+  // R273 · buscador de Cuentas completas y Correos en las fichas (correo, plataforma, cliente o código PUB)
+  var ccQ = '';
+  var ccNorm = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+  var ccVe = function (txt) { var q = ccNorm(ccQ).trim(); return !q || q.split(/\s+/).every(function (w) { return txt.indexOf(w) >= 0; }); };
+  function ccFiltrar() { if (!host) return; var tot = { c: 0, d: 0 };
+    host.querySelectorAll('[data-ccq]').forEach(function (el) { var ve = ccVe(el.getAttribute('data-ccq')); el.hidden = !ve; if (ve) tot[el.getAttribute('data-ccg')]++; });
+    ['c', 'd'].forEach(function (g) { var n = host.querySelector('[data-ccn="' + g + '"]'); if (n) n.textContent = ccQ.trim() ? tot[g] + ' encontrada(s)' : ''; }); }
   // R270 · reemplazar correo y/o clave de una cuenta en TODAS las fichas de clientes de Diana que la usan
   var rcF = null;
   function rcForm(d) { return '<div class="fz-form al-venta" style="margin-top:10px" data-rc-form><label>Correo nuevo <small>(déjelo igual si solo cambia la clave)</small><input data-rc="correo" value="' + esc(d.correo) + '" autocomplete="off"></label>' +
@@ -86,15 +93,18 @@
       (ccF.edit ? '<p class="fz-sub w2">🔁 Si cambia el correo o la clave (reemplazo), se cambia también en las fichas y enlaces de todos los clientes que usan esta cuenta.</p>' : '') +
       '<div class="w2"><button type="button" class="fz-btn" data-cc-ok>' + (ccF.edit ? 'Guardar cambios' : 'Agregar cuenta') + '</button>' + (ccF.edit || ccF.pre ? ' <button type="button" class="fz-btn sec" data-cc-cancel>Cancelar</button>' : '') + '</div></div></div>'; }
   function ccHtml() { var r = datos;
-    return ccForm() + '<div class="fz-card"><h3>Cuentas completas de Diana <small>' + r.cuentas.filter(function (c) { return c.estado === 'activa'; }).length + ' · ' + esc(r.totalMensual) + ' al mes</small></h3><p class="fz-sub">Cada cuenta entra completa al corte (15 o último) en que le toca renovar, tenga o no perfiles vendidos. Al cerrar el corte la fecha avanza sola un mes. Los perfiles de adentro son de Diana: no pagan tabla.</p>' +
-      (r.cuentas.length ? '<div class="rz-lista">' + r.cuentas.map(function (c, i) {
-        return '<div class="rz-item"' + (c.estado !== 'activa' ? ' style="opacity:.55"' : '') + '><div class="rz-fila"><div class="rz-info"><b>' + esc(c.plataforma) + '</b> · ' + esc(c.correo) + (c.estado !== 'activa' ? ' <span class="rz-chip">de baja</span>' : '') +
+    return ccForm() + '<div class="fz-card" style="padding:12px 16px"><input type="search" data-cc-q value="' + esc(ccQ) + '" placeholder="🔎 Buscar por correo, plataforma, cliente o código (PUB-0001)…" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #d1d5db;border-radius:10px;font-size:15px;background:#fff"></div>' +
+      '<div class="fz-card"><h3>Cuentas completas de Diana <small>' + r.cuentas.filter(function (c) { return c.estado === 'activa'; }).length + ' · ' + esc(r.totalMensual) + ' al mes</small></h3><p class="fz-sub">Cada cuenta entra completa al corte (15 o último) en que le toca renovar, tenga o no perfiles vendidos. Al cerrar el corte la fecha avanza sola un mes. Los perfiles de adentro son de Diana: no pagan tabla.</p>' +
+      '<p class="fz-sub" data-ccn="c"></p>' + (r.cuentas.length ? '<div class="rz-lista">' + r.cuentas.map(function (c, i) {
+        var qc = ccNorm([c.plataforma, c.correo, c.estado === 'activa' ? '' : 'baja'].concat(c.perfiles.map(function (p) { return p.codigo + ' ' + p.nombre; })).join(' '));
+        return '<div class="rz-item" data-ccg="c" data-ccq="' + esc(qc) + '"' + (ccVe(qc) ? '' : ' hidden') + (c.estado !== 'activa' ? ' style="opacity:.55"' : '') + '><div class="rz-fila"><div class="rz-info"><b>' + esc(c.plataforma) + '</b> · ' + esc(c.correo) + (c.estado !== 'activa' ? ' <span class="rz-chip">de baja</span>' : '') +
           '<div class="rz-det">' + (c.capacidad - c.libres) + '/' + c.capacidad + ' perfiles · ' + c.perfiles.map(function (p) { return esc(p.codigo + ' ' + p.nombre); }).join(', ') + '</div>' +
           '<div class="rz-det">Renueva <b' + (c.vencida ? ' style="color:#dc2626"' : '') + '>' + fecha(c.vence) + '</b> · Diana paga <b>' + esc(c.precio) + '</b> al mes</div></div>' +
           (c.estado === 'activa' ? '<div class="rz-btns"><button type="button" class="fz-btn sec sm" data-cc-ed="' + i + '">✏️ Editar</button><button type="button" class="fz-btn sec sm" data-cc-baja="' + i + '">Dar de baja</button></div>' : '') + '</div></div>';
       }).join('') + '</div>' : '<p class="fz-sub">Todavía no hay cuentas completas.</p>') + '</div>' +
-      (r.detectadas && r.detectadas.length ? '<div class="fz-card"><h3>Correos en las fichas de Diana <small>' + r.detectadas.length + '</small></h3><p class="fz-sub">Salen de los clientes que ella subió (Excel). Si alguno es una cuenta completa de ella, tóquelo para ponerle precio y fecha.</p><div class="rz-lista">' + r.detectadas.map(function (d, i) {
-        return '<div class="rz-item"><div class="rz-fila"><div class="rz-info"><b>' + esc(d.plataforma) + '</b> · ' + esc(d.correo) + '<div class="rz-det">' + d.perfiles + ' perfil(es) con clientes</div></div><div class="rz-btns"><button type="button" class="fz-btn sec sm" data-rc-abrir="' + i + '">🔁 Reemplazar</button><button type="button" class="fz-btn sec sm" data-cc-det="' + i + '">Hacer cuenta completa</button></div></div>' + (rcF === i ? rcForm(d) : '') + '</div>'; }).join('') + '</div></div>' : ''); }
+      (r.detectadas && r.detectadas.length ? '<div class="fz-card"><h3>Correos en las fichas de Diana <small>' + r.detectadas.length + '</small></h3><p class="fz-sub">Salen de los clientes que ella subió (Excel). Si alguno es una cuenta completa de ella, tóquelo para ponerle precio y fecha.</p><p class="fz-sub" data-ccn="d"></p><div class="rz-lista">' + r.detectadas.map(function (d, i) {
+        var qd = ccNorm([d.plataforma, d.correo].concat((d.clientes || []).map(function (p) { return (p.codigo || '') + ' ' + (p.nombre || ''); })).join(' '));
+        return '<div class="rz-item" data-ccg="d" data-ccq="' + esc(qd) + '"' + (ccVe(qd) ? '' : ' hidden') + '><div class="rz-fila"><div class="rz-info"><b>' + esc(d.plataforma) + '</b> · ' + esc(d.correo) + '<div class="rz-det">' + d.perfiles + ' perfil(es) con clientes' + ((d.clientes || []).length ? ' · ' + d.clientes.map(function (p) { return esc((p.codigo + ' ' + p.nombre).trim()); }).join(', ') : '') + '</div></div><div class="rz-btns"><button type="button" class="fz-btn sec sm" data-rc-abrir="' + i + '">🔁 Reemplazar</button><button type="button" class="fz-btn sec sm" data-cc-det="' + i + '">Hacer cuenta completa</button></div></div>' + (rcF === i ? rcForm(d) : '') + '</div>'; }).join('') + '</div></div>' : ''); }
 
   // R267 · Clientes de Diana en cuentas de Sublicuentas: lo que debe pagar sí o sí, y las cuentas nuestras que falta amarrar
   function amHtml() { var r = datos, debe = r.amarradas.filter(function (a) { return a.meses > 0; });
@@ -514,6 +524,7 @@
   function accion(btn, fn) { btn.disabled = true; fn().then(cargar).catch(function (e) { alert(e.message); btn.disabled = false; }); }
 
   function enFiltroVz(e) { // R239 · filtros de vencimientos: solo repinta la lista (no pierde el cursor)
+    if (e.target.matches && e.target.matches('[data-cc-q]')) { ccQ = e.target.value; ccFiltrar(); return; } // R273
     if (e.target.matches && e.target.matches('[data-rz-vis]')) { var cv = host.querySelector('[data-rz-vis-c]'); if (cv) cv.hidden = e.target.value !== 'personalizado'; return; } // R261
     if (e.target.matches && e.target.matches('[data-mv-q]')) { mvF.q = e.target.value; var l1 = host.querySelector('[data-mv-lista]'); if (l1) l1.innerHTML = mvLista(); return; } // R257
     if (e.target.matches && e.target.matches('[data-mv-qc]')) { mvF.qc = e.target.value; var l2 = host.querySelector('[data-mv-cuentas]'); if (l2) l2.innerHTML = mvCuentas(); return; }
