@@ -98,5 +98,16 @@ test("Sublicuentas entrega el pedido: queda como cuenta completa de Diana (preci
 test("HQ: el pedido de cuenta completa se entrega con formulario de precio y fecha", () => {
   const w = leer("alianzas-web.js");
   assert.match(w, /data-al-ccent=/); assert.match(w, /api\('guardar_cuenta_completa', bk\)/);
-  assert.match(leer("index.html"), /alianzas-web\.js\?v=20261218-r272/);
+  assert.match(leer("index.html"), /alianzas-web\.js\?v=20261218-r27[23]/);
+});
+
+test("R273 · buscador en Cuentas completas: filtra sin repintar y busca por cliente", async () => {
+  const w = leer("alianzas-web.js");
+  assert.match(w, /data-cc-q/); assert.match(w, /matches\('\[data-cc-q\]'\)\) \{ ccQ = e\.target\.value; ccFiltrar\(\)/);
+  assert.match(w, /data-ccg="c" data-ccq=/); assert.match(w, /data-ccg="d" data-ccq=/);
+  assert.match(leer("index.html"), /alianzas-web\.js\?v=20261218-r273/);
+  const cli = (await diana({ accion: "crear_cliente", nombre: "Rita Buscable", operationId: "op-r273-cli" })).clienteId;
+  db.store.set(`alianza_clientes/${cli}`, { ...db.store.get(`alianza_clientes/${cli}`), servicios: [{ plataforma: "Netflix VIP", plataformaNombre: "Netflix VIP", correo: "busca@ejemplo.test", clave: "z" }] });
+  const r = await sub({ accion: "cuentas_completas" });
+  const d = r.detectadas.find((x) => x.correo === "busca@ejemplo.test"); assert.ok(d); assert.equal(d.clientes[0].nombre, "Rita Buscable"); assert.match(d.clientes[0].codigo, /^PUB-/);
 });
