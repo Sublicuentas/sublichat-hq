@@ -148,7 +148,7 @@ test("R223 · Sublicuentas importa el Excel de Diana: vista previa, importa, no 
   const todo = JSON.stringify(nuevos); assert.doesNotMatch(todo, /99990000/, "nunca teléfono"); assert.equal(nuevos.find((c) => c.nombre === "Cliente Importado Uno").servicios.find((x) => x.plataformaNombre === "Netflix").clave, "secreta123", "R223 · la clave va a su ficha");
   const tD2 = (await entrar("diana", "clave-diana-prueba")).alianzaToken;
   const vis = (await alz(tD2, { accion: "listar_clientes" })).clientes.map((c) => c.nombre); assert.ok(vis.includes("Cliente Importado Uno"), "Diana ve lo que subió Sublicuentas");
-  assert.equal((await alz(tD2, { accion: "importar_previa", allianceId: "otra", filas })).errores, 3, "Diana siempre importa a la suya (allianceId ajeno se ignora): todo sale duplicado");
+  { const r2 = await alz(tD2, { accion: "importar_previa", allianceId: "otra", filas }); assert.equal(r2.omitidas, 3, "Diana siempre importa a la suya (allianceId ajeno se ignora): todo sale como ya importado"); assert.equal(r2.servicios, 0); } // R269
   const aud = [...db.store.values()].filter((a) => a.accion === "importar_confirmar").pop(); assert.equal(aud.allianceId, "publinexthn"); assert.equal(aud.actorTipo, "sublicuentas");
   const rv = await alz("fb:naara", { accion: "importar_revertir", allianceId: "publinexthn", loteId: p.loteId, motivo: "Prueba" });
   assert.equal(rv.serviciosQuitados, 3); assert.equal(nuevos.length, [...db.store.entries()].filter(([k, x]) => k.startsWith("alianza_clientes/") && x.creadoPorLote === p.loteId && x.estado === "inactivo").length, "revertir no borra en silencio: quedan inactivos");

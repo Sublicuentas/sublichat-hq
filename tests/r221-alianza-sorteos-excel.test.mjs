@@ -151,7 +151,7 @@ test("importar: confirma con el mismo cálculo del servidor, reutiliza clientes 
   const nfx = carla.servicios.find((x) => x.plataformaNombre === "Netflix"); assert.equal(nfx.clave, "noimporta1", "R223 · la clave de la cuenta queda en su ficha"); assert.ok(carla.tokenAcceso, "con acceso, queda con ficha"); assert.match(carla.codigo, /^PUB-\d{4}$/);
   const t = await diana({ accion: "tablero" });
   assert.ok(t.vencenPronto.some((v) => v.nombre === "Carla Ruiz (prueba)" && v.plataforma === "Netflix"), "lo importado aparece en vencimientos");
-  assert.equal((await diana({ accion: "importar_previa", filas: FILAS })).errores, 3, "volver a importar lo mismo: duplicados");
+  { const r = await diana({ accion: "importar_previa", filas: FILAS }); assert.equal(r.errores, 0, "R269 · volver a subir lo mismo: lo ya importado se omite (no bloquea)"); assert.equal(r.servicios, 0); assert.equal(r.listo, false); }
   assert.equal(t.periodos.hoy.cobrado, (await diana({ accion: "tablero" })).periodos.hoy.cobrado, "importar no crea cobros");
 });
 
