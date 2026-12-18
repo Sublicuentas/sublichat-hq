@@ -999,7 +999,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
 
   // ================================================================ R216 · ETAPA D completa — pedidos/entregas, combos, analítica, reportes
   const ESTADOS_PEDIDO = ['SOLICITADO', 'EN_PROCESO', 'ENTREGADO', 'INCIDENCIA', 'RESUELTO', 'RECHAZADO'];
-  const vistaPedido = (id, d) => ({ id, codigo: d.codigo, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo, clienteNombre: d.clienteNombre, plataforma: d.plataforma, tipo: d.tipo, dispositivo: d.dispositivo || '', cobroId: d.cobroId || null, vendidoAt: d.vendidoAt || null, nota: d.nota || '',
+  const vistaPedido = (id, d) => ({ id, codigo: d.codigo, clienteId: d.clienteId, clienteCodigo: d.clienteCodigo, clienteNombre: d.clienteNombre, plataforma: d.plataforma, tipo: d.tipo, dispositivo: d.dispositivo || '', cobroId: d.cobroId || null, vendidoAt: d.vendidoAt || null, nota: d.nota || '', cuentaCompleta: !!d.cuentaCompleta, cuentaCompletaId: d.cuentaCompletaId || null,
     estado: d.estado, cuentaRef: d.cuentaRef || '', respuesta: d.respuesta || '', incidencia: d.incidencia || '', creadoAt: d.creadoAt, actualizadoAt: d.actualizadoAt || d.creadoAt, historial: d.historial || [] });
 
   const DISPOSITIVOS = ['TV', 'Celular', 'PC', 'Tablet'];
@@ -1194,10 +1194,16 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const otras = (await leerCuentas(aid)).filter((c) => c.estado === 'activa' && String(c.correo).toLowerCase() === correo && c.id !== ref.id);
     if (otras.length) return no(409, 'Ese correo ya está registrado como cuenta completa.');
     const antes = id ? await ref.get() : null; if (id && (!antes.exists || (antes.data() || {}).allianceId !== aid)) return no(404, 'No existe.');
+    // R272 · entregar un pedido de cuenta completa: la cuenta queda registrada y el pedido pasa a Entregado en la misma operación
+    const ped = !id && b.pedidoId ? await leerPropio(db, C.PED, b.pedidoId, { allianceId: aid }) : null;
+    if (b.pedidoId && !id) { if (!ped) return no(404, 'Pedido no existe.'); if (!ped.data.cuentaCompleta) return no(409, 'Ese pedido no es de cuenta completa.'); if (!['SOLICITADO', 'EN_PROCESO'].includes(ped.data.estado)) return no(409, 'Ese pedido ya fue atendido.'); }
     const datos = { allianceId: aid, plataforma, correo, capacidad, precioCentavos: precio, fechaRenovacion: String(b.vence), estado: 'activa', actualizadoAt: ahora, ...(b.clave != null && String(b.clave) !== '' ? { clave: String(b.clave).slice(0, 120) } : {}), ...(id ? {} : { creadoAt: ahora, creadoPor: actor.usuario }) };
     await db.runTransaction(async (tx) => { tx.set(ref, datos, { merge: true });
       auditar(tx, db, actor, { allianceId: aid, accion, objetivo: `${C.CTA}/${ref.id}`, antes: antes && antes.exists ? { precioCentavos: (antes.data() || {}).precioCentavos, fechaRenovacion: (antes.data() || {}).fechaRenovacion, capacidad: (antes.data() || {}).capacidad } : null, despues: { plataforma, cuenta: enmascarar(correo), capacidad, precioCentavos: precio, fechaRenovacion: datos.fechaRenovacion } }, ahora);
-      if (!id) avisar(tx, db, { para: 'alianza', allianceId: aid, tipo: 'cuenta_completa', ref: ref.id, texto: `🗂️ Sublicuentas registró su cuenta completa\n${plataforma} · ${correo}\n${capacidad} perfiles · L${(precio / 100).toFixed(2)} al mes · renueva ${String(b.vence).split('-').reverse().join('/')}` }, ahora); });
+      if (ped) { const cuentaRef = `${plataforma} · ${correo}`.slice(0, 120);
+        tx.set(ped.ref, { estado: 'ENTREGADO', cuentaRef, cuentaCompletaId: ref.id, actualizadoAt: ahora, historial: [...(ped.data.historial || []), { estado: 'ENTREGADO', at: ahora, por: actor.usuario }] }, { merge: true });
+        auditar(tx, db, actor, { allianceId: aid, accion: 'entregar_cuenta_completa', objetivo: `${C.PED}/${ped.id}`, antes: { estado: ped.data.estado }, despues: { estado: 'ENTREGADO', cuentaCompletaId: ref.id } }, ahora); }
+      if (!id) avisar(tx, db, { para: 'alianza', allianceId: aid, tipo: 'cuenta_completa', ref: ref.id, texto: `${ped ? `✅ Pedido ${ped.data.codigo} entregado\n` : ''}🗂️ Sublicuentas registró su cuenta completa\n${plataforma} · ${correo}\n${capacidad} perfiles · L${(precio / 100).toFixed(2)} al mes · renueva ${String(b.vence).split('-').reverse().join('/')}` }, ahora); });
     // R270 · si al editar cambió el correo o la clave, se cambia también en las fichas de los clientes que usan esa cuenta
     let enFichas = null;
     if (id && antes && antes.exists) { const ad = antes.data() || {}, viejo = String(ad.correo || '').toLowerCase(), nuevaClave = b.clave != null && String(b.clave) !== '' && String(b.clave) !== String(ad.clave || '') ? String(b.clave) : '';
@@ -1310,9 +1316,11 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   if (accion === 'crear_pedido') { // Diana pide a Sublicuentas una cuenta/perfil para su cliente
     const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
     const operationId = idSeguro(b.operationId); if (!operationId || operationId.length < 8) return no(400, 'Falta operationId.');
-    const cli = await leerPropio(db, C.CLI, b.clienteId, actor); if (!cli) return no(404, 'Cliente no existe.');
     const plataforma = txt(b.plataforma, 60); if (!claveP(plataforma)) return no(400, 'Escriba el servicio.');
-    if (b.dispositivo != null && !DISPOSITIVOS.includes(b.dispositivo)) return no(400, 'Elija dónde tendrá la cuenta: TV, Celular, PC o Tablet.');
+    const completa = b.cuentaCompleta === true || /\(cuenta completa\)\s*$/i.test(plataforma); // R272 · Diana compra una cuenta completa
+    const paraMi = completa && !b.clienteId; // sin cliente = es para ella (vende los perfiles desde «Mis cuentas»)
+    const cli = paraMi ? { id: '', data: { codigo: '', nombre: 'Para Diana (vender perfiles)' } } : await leerPropio(db, C.CLI, b.clienteId, actor); if (!cli) return no(404, 'Cliente no existe.');
+    if (b.dispositivo != null && b.dispositivo !== '' && !DISPOSITIVOS.includes(b.dispositivo)) return no(400, 'Elija dónde tendrá la cuenta: TV, Celular, PC o Tablet.');
     const opRef = db.collection(C.OPS).doc(`${actor.allianceId}_${operationId}`), alzRef = db.collection(C.ALZ).doc(actor.allianceId);
     const r = await db.runTransaction(async (tx) => {
       const op = await tx.get(opRef); if (op.exists) return { duplicado: true, ...(op.data() || {}) };
@@ -1320,6 +1328,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       const ref = db.collection(C.PED).doc(); const codigo = `PED-${String(n).padStart(4, '0')}`;
       const datos = { allianceId: actor.allianceId, codigo, clienteId: cli.id, clienteCodigo: cli.data.codigo, clienteNombre: cli.data.nombre, plataforma, tipo: b.tipo === 'renovacion' ? 'renovacion' : 'nueva',
         dispositivo: DISPOSITIVOS.includes(b.dispositivo) ? b.dispositivo : '', // R242 · dónde tendrá instalada la cuenta
+        ...(completa ? { cuentaCompleta: true } : {}),
         nota: txt(b.nota, 300), estado: 'SOLICITADO', creadoAt: ahora, creadoPor: actor.usuario, historial: [{ estado: 'SOLICITADO', at: ahora, por: actor.usuario }] };
       tx.set(ref, datos); tx.set(alzRef, { contadorPedidos: n }, { merge: true }); tx.set(opRef, { pedidoId: ref.id, codigo, accion: 'crear_pedido', at: ahora });
       auditar(tx, db, actor, { accion: 'crear_pedido', objetivo: `${C.PED}/${ref.id}`, despues: datos, operationId }, ahora);
