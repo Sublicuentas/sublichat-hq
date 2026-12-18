@@ -1131,7 +1131,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       return { id: c.id, plataforma: c.plataforma, correo: c.correo, clave: c.clave || '', capacidad: c.capacidad, precio: L(c.precioCentavos || 0), precioValor: (c.precioCentavos || 0) / 100, vence: c.fechaRenovacion || null, estado: c.estado, vencida: !!c.fechaRenovacion && c.fechaRenovacion < hoy, perfiles: ps, libres: Math.max(0, (c.capacidad || 0) - ps.length) }; })
       .sort((a, b2) => String(a.vence || '').localeCompare(String(b2.vence || '')) || a.correo.localeCompare(b2.correo));
     const yaCompletas = new Set(cuentas.filter((c) => c.estado === 'activa').map((c) => String(c.correo).toLowerCase()));
-    const detectadas = actor.tipo === 'sublicuentas' ? [...vistos.entries()].filter(([co]) => !yaCompletas.has(co)).map(([co, v]) => ({ ...v, perfiles: (usos.get(co) || []).length })).sort((a, b2) => a.plataforma.localeCompare(b2.plataforma) || a.correo.localeCompare(b2.correo)) : undefined;
+    const detectadas = actor.tipo === 'sublicuentas' ? [...vistos.entries()].filter(([co]) => !yaCompletas.has(co)).map(([co, v]) => ({ ...v, perfiles: (usos.get(co) || []).length, clientes: (usos.get(co) || []).map((u) => ({ codigo: u.codigo || '', nombre: u.nombre || '' })) })).sort((a, b2) => a.plataforma.localeCompare(b2.plataforma) || a.correo.localeCompare(b2.correo)) : undefined;
     const debe = lista.filter((c) => c.estado === 'activa').reduce((t, c) => t + Math.round(c.precioValor * 100), 0);
     return ok({ cuentas: lista, detectadas, totalMensual: L(debe) });
   }
