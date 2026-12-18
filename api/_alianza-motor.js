@@ -268,7 +268,10 @@ function previaImportacion(filas, { allianceId = "publinexthn", existentes = new
     if (!personas.has(claveP)) personas.set(claveP, { clave: claveP, codigo, nombre, allianceId, servicios: 0, filas: [] });
     const p = personas.get(claveP); p.servicios++; p.filas.push(n);
     const claveS = [claveP, sinAcentos(servicio), sinAcentos(cuenta), idx.claveCuenta != null ? "" : vence].join("|"); // R223 · con claves: no se duplica aunque cambie la fecha
-    if (vistos.has(claveS) || existentes.has(claveS)) { avisos.push({ fila: n, nivel: "error", texto: "Duplicado: mismo cliente, servicio, cuenta y vencimiento." }); return; }
+    // R269 · lo que YA se importó antes no bloquea: se omite (así se puede volver a subir el mismo Excel con los clientes que faltan).
+    // Repetido DENTRO del mismo archivo sí es error.
+    if (existentes.has(claveS)) { omitidas++; avisos.push({ fila: n, nivel: "aviso", texto: `${nombre} (${servicio}): ya estaba importado, se omite.` }); return; }
+    if (vistos.has(claveS)) { avisos.push({ fila: n, nivel: "error", texto: "Duplicado: mismo cliente, servicio, cuenta y vencimiento." }); return; }
     vistos.add(claveS);
     const plat = plataformaDeHoja(servicio), dRaw = sinAcentos(txt("dispositivo")), dispositivo = /^(tv|tele|smart|roku)/.test(dRaw) ? "tv" : /^(cel|movil|telefono|tablet|iphone|android|pc|lap|compu)/.test(dRaw) ? "cel" : "";
     const claveAcceso = idx.claveCuenta != null ? txt("claveCuenta").slice(0, 120) : undefined;
