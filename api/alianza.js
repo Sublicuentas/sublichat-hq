@@ -1135,6 +1135,46 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const debe = lista.filter((c) => c.estado === 'activa').reduce((t, c) => t + Math.round(c.precioValor * 100), 0);
     return ok({ cuentas: lista, detectadas, totalMensual: L(debe) });
   }
+  // R270 · Reemplazar una cuenta (correo y/o clave) en TODAS las fichas de clientes de Diana que la usan, de un solo.
+  // · Solo cambia correo/clave: perfil, PIN, fecha, precio y enlace del cliente quedan igual (cada línea guarda su historial).
+  // · Las líneas amarradas a una cuenta del Inventario de Sublicuentas no se tocan si cambia el correo (eso va por «Reemplazar» del cliente).
+  // · Si esa cuenta es una cuenta completa activa, también se actualiza ahí. A Diana le llega el aviso (sin la clave).
+  const propagarCuenta = async (aid, { viejo, nuevo, clave, plataforma = '', motivo = '' }) => {
+    const v = String(viejo || '').trim().toLowerCase(), n = String(nuevo || '').trim(), nl = n.toLowerCase(), cambiaCorreo = nl !== v;
+    const snap = await db.collection(C.CLI).where('allianceId', '==', aid).get();
+    const ids = snap.docs.filter((d) => { const cd = d.data() || {}; return cd.allianceId === aid && (cd.servicios || []).some((x) => String(x.correo || '').trim().toLowerCase() === v); }).map((d) => d.id);
+    const ctas = (await leerCuentas(aid)).filter((c) => c.estado === 'activa' && String(c.correo).toLowerCase() === v);
+    return db.runTransaction(async (tx) => {
+      const docs = []; for (const id of ids) docs.push(await tx.get(db.collection(C.CLI).doc(id)));
+      let lineas = 0, saltadas = 0, clientes = 0;
+      for (const ds of docs) { if (!ds.exists) continue; const cd = ds.data() || {}; const servicios = (cd.servicios || []).slice(); let toco = false;
+        servicios.forEach((x, i) => { if (!x || String(x.correo || '').trim().toLowerCase() !== v) return;
+          if (plataforma && platKey(x.plataformaNombre || x.plataforma) !== platKey(plataforma)) return;
+          if (cambiaCorreo && x.inventarioId) { saltadas++; return; }
+          const nuevaClave = clave !== '' && clave != null ? String(clave).slice(0, 120) : String(x.clave || '');
+          if (!cambiaCorreo && nuevaClave === String(x.clave || '')) return;
+          servicios[i] = { ...x, correo: cambiaCorreo ? n : x.correo, clave: nuevaClave, reemplazos: [...(Array.isArray(x.reemplazos) ? x.reemplazos : []), { at: ahora, por: actor.usuario, tipo: cambiaCorreo ? 'reemplazo' : 'edicion', antes: enmascarar(x.correo || ''), despues: enmascarar(cambiaCorreo ? n : x.correo), cambioClave: nuevaClave !== String(x.clave || ''), motivo: String(motivo || '').slice(0, 200), masivo: true }].slice(-20), actualizadoAt: ahora };
+          lineas++; toco = true; });
+        if (toco) { clientes++; tx.set(ds.ref || db.collection(C.CLI).doc(ds.id), { servicios, actualizadoAt: ahora, updatedAt: ahora }, { merge: true }); } }
+      for (const c of ctas) tx.set(db.collection(C.CTA).doc(c.id), { correo: cambiaCorreo ? nl : c.correo, ...(clave ? { clave: String(clave).slice(0, 120) } : {}), actualizadoAt: ahora }, { merge: true });
+      if (lineas) {
+        auditar(tx, db, actor, { allianceId: aid, accion: 'reemplazar_cuenta_en_fichas', objetivo: `${C.CLI}/*`, antes: { cuenta: enmascarar(viejo) }, despues: { cuenta: enmascarar(n), clientes, lineas, cambioClave: !!clave, motivo: String(motivo || '').slice(0, 200) } }, ahora);
+        avisar(tx, db, { para: 'alianza', allianceId: aid, tipo: 'cuenta_reemplazada', ref: v.slice(0, 60), texto: `🔁 Sublicuentas ${cambiaCorreo ? `cambió la cuenta ${enmascarar(viejo)} por ${n}` : `cambió la clave de ${n}`}\nSe actualizó en ${clientes} cliente(s) (${lineas} perfil(es)). Sus enlaces ya muestran el acceso nuevo.${motivo ? `\nMotivo: ${String(motivo).slice(0, 120)}` : ''}` }, ahora);
+      }
+      return { clientes, lineas, saltadas, cuentasCompletas: ctas.length };
+    });
+  };
+  if (accion === 'reemplazar_cuenta_en_fichas') {
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const aid = alianzaDe(); if (!ALZ.MARCAS[aid]) return no(400, 'Falta alianza.');
+    const viejo = txt(b.correoViejo, 120), nuevo = txt(b.correoNuevo, 120) || viejo, clave = String(b.clave == null ? '' : b.clave).trim().slice(0, 120);
+    if (!viejo) return no(400, 'Falta la cuenta a cambiar.');
+    if (nuevo.toLowerCase() === viejo.toLowerCase() && !clave) return no(400, 'Escriba el correo nuevo o la clave nueva.');
+    if (nuevo.toLowerCase() !== viejo.toLowerCase() && !clave) return no(400, 'Escriba la clave de la cuenta nueva.');
+    const r = await propagarCuenta(aid, { viejo, nuevo, clave, plataforma: txt(b.plataforma, 60), motivo: txt(b.motivo, 200) });
+    if (!r.lineas) return no(409, r.saltadas ? 'Esos perfiles están en cuentas del Inventario de Sublicuentas: cámbielos con «Reemplazar» en cada cliente.' : 'No encontré clientes con esa cuenta (o no cambió nada).');
+    return ok(r);
+  }
   if (accion === 'guardar_cuenta_completa' || accion === 'baja_cuenta_completa') {
     const bloqueo = soloSub(); if (bloqueo) return bloqueo;
     const aid = alianzaDe(); if (!ALZ.MARCAS[aid]) return no(400, 'Falta alianza.');
@@ -1158,7 +1198,11 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     await db.runTransaction(async (tx) => { tx.set(ref, datos, { merge: true });
       auditar(tx, db, actor, { allianceId: aid, accion, objetivo: `${C.CTA}/${ref.id}`, antes: antes && antes.exists ? { precioCentavos: (antes.data() || {}).precioCentavos, fechaRenovacion: (antes.data() || {}).fechaRenovacion, capacidad: (antes.data() || {}).capacidad } : null, despues: { plataforma, cuenta: enmascarar(correo), capacidad, precioCentavos: precio, fechaRenovacion: datos.fechaRenovacion } }, ahora);
       if (!id) avisar(tx, db, { para: 'alianza', allianceId: aid, tipo: 'cuenta_completa', ref: ref.id, texto: `🗂️ Sublicuentas registró su cuenta completa\n${plataforma} · ${correo}\n${capacidad} perfiles · L${(precio / 100).toFixed(2)} al mes · renueva ${String(b.vence).split('-').reverse().join('/')}` }, ahora); });
-    return ok({ id: ref.id });
+    // R270 · si al editar cambió el correo o la clave, se cambia también en las fichas de los clientes que usan esa cuenta
+    let enFichas = null;
+    if (id && antes && antes.exists) { const ad = antes.data() || {}, viejo = String(ad.correo || '').toLowerCase(), nuevaClave = b.clave != null && String(b.clave) !== '' && String(b.clave) !== String(ad.clave || '') ? String(b.clave) : '';
+      if (viejo && (viejo !== correo || nuevaClave)) enFichas = await propagarCuenta(aid, { viejo, nuevo: correo, clave: nuevaClave || (viejo !== correo ? String(b.clave || ad.clave || '') : ''), motivo: 'Edición de cuenta completa' }); }
+    return ok({ id: ref.id, enFichas });
   }
   if (accion === 'asignar_perfil') {
     const bloqueo = soloAlianza(); if (bloqueo) return bloqueo;
