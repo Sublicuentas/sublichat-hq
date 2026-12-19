@@ -614,6 +614,17 @@
           <p class="az-nota" style="margin:4px 0">${esc(c.nombre)} deja de ver esta cuenta en su enlace. No se borra nada: queda en su historial.</p>
           <div class="az-acciones"><button type="button" class="az-btn az-btn-main az-btn-chico" data-sv-mvok="${i}">Pasar cuenta</button></div></div>` : ''}
       </div>`).join('') : '<p class="az-nota">Este cliente no tiene servicios con cuenta.</p>') +
+      // R274 · Diana agrega una cuenta suya a la ficha (así Sublicuentas la ve, le pone costo y el corte se puede cerrar)
+      (abiertos.nueva ? `<div class="vk-sv vk-sv-form" data-nueva>
+          <b>➕ Agregar cuenta suya</b>
+          <label class="az-field"><span>Plataforma</span><input data-n="plataforma" list="fPlatsN" maxlength="60" placeholder="Netflix VIP"></label><datalist id="fPlatsN">${PLATS.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
+          <label class="az-field"><span>Correo de la cuenta</span><input data-n="correo" type="email" autocomplete="off"></label>
+          <label class="az-field"><span>Clave</span><input data-n="clave" autocomplete="off"></label>
+          <div class="az-form-2"><label class="az-field"><span>Perfil</span><input data-n="perfil" maxlength="60"></label><label class="az-field"><span>PIN <small>(opcional)</small></span><input data-n="pin" inputmode="numeric" maxlength="8"></label></div>
+          <label class="az-field"><span>Vence <small>(opcional)</small></span><input data-n="vence" type="date"></label>
+          <p class="az-nota" style="margin:4px 0">Si ya le registró la venta, queda ligada a esta cuenta. Sublicuentas ve el correo (la clave no) para ponerle costo.</p>
+          <div class="az-acciones"><button type="button" class="az-btn az-btn-chico" data-sv-ncancel>Cancelar</button><button type="button" class="az-btn az-btn-main az-btn-chico" data-sv-nok>Agregar cuenta</button></div></div>`
+        : '<div class="az-acciones" style="justify-content:flex-start;margin-top:8px"><button type="button" class="az-btn az-btn-chico" data-sv-nueva>➕ Agregar cuenta suya (correo y clave)</button></div>') +
       (datos.anteriores.length ? `<details class="vk-desp" style="margin-top:8px"><summary>Cuentas que tuvo antes <small>${datos.anteriores.length}</small></summary><div>${datos.anteriores.map((a) => `<div class="az-fila"><span>${esc(a.plataforma)} · ${esc(a.correo || '—')}${a.pasoA ? ` <small>→ ${esc(a.pasoA.codigo)} ${esc(a.pasoA.nombre)}</small>` : a.motivo ? ` <small>· ${esc(a.motivo)}</small>` : ''}</span><b>${fecha(String(a.quitadoAt || '').slice(0, 10))}</b></div>`).join('')}</div></details>` : '');
     };
     host.addEventListener('input', (e) => { if (e.target.matches('[data-f="vence"]')) { const card = e.target.closest('.vk-sv'), v0 = datos.servicios[Number(card.dataset.i)]; const mf = card.querySelector('[data-motfecha]'); if (mf) mf.hidden = !e.target.value || e.target.value === (v0.vence || ''); } }); // R258
@@ -623,6 +634,14 @@
       const b = e.target.closest('button'); if (!b) return;
       const tog = (i, k) => { abiertos[i] = abiertos[i] === k ? null : k; pintar(); };
       if (b.dataset.svEd) return tog(b.dataset.svEd, 'ed');
+      if (b.hasAttribute('data-sv-nueva')) { abiertos.nueva = true; pintar(); const f = host.querySelector('[data-n="plataforma"]'); if (f) f.focus(); return; } // R274
+      if (b.hasAttribute('data-sv-ncancel')) { abiertos.nueva = false; pintar(); return; }
+      if (b.hasAttribute('data-sv-nok')) { const nv = (k) => (host.querySelector(`[data-n="${k}"]`) || {}).value || '';
+        if (!nv('plataforma').trim()) { toast('Escriba la plataforma.'); return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nv('correo').trim())) { toast('Escriba el correo de la cuenta.'); return; }
+        enviar(b, async () => { const r = await api('agregar_servicio', { clienteId: c.id, plataforma: nv('plataforma').trim(), correo: nv('correo').trim(), clave: nv('clave'), perfil: nv('perfil').trim(), pin: nv('pin').trim(), vence: nv('vence') || undefined, operationId: opId() });
+          cacheClientes = null; abiertos.nueva = false; toast(r.ligados ? `Cuenta agregada. ${r.ligados} venta(s) quedaron ligadas a esta cuenta.` : 'Cuenta agregada. Sublicuentas ya la ve.'); await cargar(); });
+        return; }
       if (b.dataset.svMv) { if (!cacheClientes) api('listar_clientes').then((r) => { cacheClientes = r.clientes; tog(b.dataset.svMv, 'mv'); }).catch((er) => toast(er.message)); else tog(b.dataset.svMv, 'mv'); return; }
       if (b.dataset.disp) { b.parentNode.querySelectorAll('[data-disp]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); return; }
       const card = b.closest('.vk-sv'); const v = card ? datos.servicios[Number(card.dataset.i)] : null; if (!v) return;
@@ -757,6 +776,11 @@
       <label class="az-field"${enlace ? ' hidden' : ''}><span>Cliente</span><select id="fCli">${activos.map((c) => `<option value="${esc(c.id)}"${c.id === clienteId ? ' selected' : ''}>${esc(c.codigo)} · ${esc(c.nombre)}</option>`).join('')}</select></label>
       <label class="az-field"${enlace ? ' hidden' : ''}><span>Servicio</span><select id="fSv"></select></label>
       <label class="az-field" id="fOtroBox" hidden><span>¿Qué servicio?</span><input id="fPlat" maxlength="60" placeholder="Netflix" list="fPlats"></label>${datalistPlats()}
+      <details class="vk-desp" id="fCtaBox" hidden><summary>📧 ¿Es una cuenta suya? Ponga el correo y la clave</summary><div class="az-form" style="margin-top:6px">
+        <label class="az-field"><span>Correo de la cuenta</span><input id="fCtaCo" type="email" autocomplete="off"></label>
+        <label class="az-field"><span>Clave</span><input id="fCtaCl" autocomplete="off"></label>
+        <div class="az-form-2"><label class="az-field"><span>Perfil</span><input id="fCtaPe" maxlength="60"></label><label class="az-field"><span>PIN <small>(opcional)</small></span><input id="fCtaPi" inputmode="numeric" maxlength="8"></label></div>
+        <p class="az-nota" style="margin:0">Queda en la ficha del cliente y Sublicuentas le pone costo para su corte. Si la cuenta se la dio Sublicuentas, déjelo vacío.</p></div></details>
       <div class="az-form-2"><label class="az-field"><span>Lo que pagó</span><input id="fPre" inputmode="decimal" placeholder="L150"></label>
         <label class="az-field"><span>Banco donde pagó</span><select id="fBanco"><option value="">— Elegir —</option>${bancos.map((x) => `<option>${esc(x)}</option>`).join('')}<option value="__pend">Todavía no me paga</option></select></label></div>
       <label class="az-check"><input type="checkbox" id="fDos"> Pagó en dos bancos</label>
@@ -788,7 +812,7 @@
       };
       const elegirServicio = () => {
         const v = $m('#fSv').value, sv = servicios();
-        $m('#fOtroBox').hidden = v !== 'otro';
+        $m('#fOtroBox').hidden = v !== 'otro'; $m('#fCtaBox').hidden = v !== 'otro' || !!enlace; // R274
         if (v.startsWith('s')) {
           const x = sv[Number(v.slice(1))] || {};
           tipo = tipoDef === 'nueva' ? 'nueva' : 'renovacion';
@@ -840,9 +864,12 @@
         const v = $m('#fSv').value, sv = servicios();
         const plataforma = v.startsWith('s') ? (sv[Number(v.slice(1))] || {}).plataforma : v === 'otro' ? $m('#fPlat').value.trim() : '';
         if (v === 'otro' && !plataforma) throw new Error('Escriba qué servicio es.');
+        const ctaCo = v === 'otro' && !enlace ? $m('#fCtaCo').value.trim() : ''; // R274
+        if (ctaCo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ctaCo)) throw new Error('El correo de la cuenta no está bien escrito.');
+        const cuenta = ctaCo ? { correo: ctaCo, clave: $m('#fCtaCl').value, perfil: $m('#fCtaPe').value.trim(), pin: $m('#fCtaPi').value.trim() } : undefined;
         await api('registrar_cobro', { clienteId: $m('#fCli').value, comboId: v.startsWith('c:') ? v.slice(2) : undefined, plataforma, tipo, precio: pre, vence: $m('#fVen').value || null,
           cobrado: bn !== '__pend', banco: bn === '__pend' || dos ? undefined : bn, pagos: dos ? pagos : undefined, fechaCobro: hoy, operationId: op, meses: mesesSel(),
-          pedidoId: enlace && enlace.pedidoId ? enlace.pedidoId : undefined, entregaCompraId: enlace && enlace.entregaCompraId ? enlace.entregaCompraId : undefined });
+          pedidoId: enlace && enlace.pedidoId ? enlace.pedidoId : undefined, entregaCompraId: enlace && enlace.entregaCompraId ? enlace.entregaCompraId : undefined, cuenta });
         cacheClientes = null; toast('Cobro registrado.'); cerrar(); if (VISTAS[actual]) VISTAS[actual]();
       }));
     });
