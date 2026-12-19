@@ -97,5 +97,5 @@ test("venta nueva con la cuenta incluida (correo y clave en el mismo formulario)
 test("pantallas: portal con «Agregar cuenta suya» y correo en la venta; HQ muestra cuenta y botón «Poner costo» en Cortes", () => {
   const w = leer("alianza-web.js"); assert.match(w, /data-sv-nueva/); assert.match(w, /api\('agregar_servicio'/); assert.match(w, /id="fCtaBox"/); assert.match(w, /entregaCompraId : undefined, cuenta \}/);
   const h = leer("alianzas-web.js"); assert.match(h, /function sinCostoHtml/); assert.match(h, /Poner costo<\/button>/); assert.match(h, /sin cuenta: Diana debe agregar el correo/);
-  assert.match(leer("index.html"), /alianzas-web\.js\?v=20261218-r274/); assert.match(leer("alianza.html"), /alianza-web\.js\?v=r274/);
+  assert.match(leer("index.html"), /alianzas-web\.js\?v=2026121[89]-r27[45]/); assert.match(leer("alianza.html"), /alianza-web\.js\?v=r27[45]/);
 });
