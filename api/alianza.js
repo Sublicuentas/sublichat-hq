@@ -396,9 +396,13 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   // En el corte en que les toca renovar, Diana paga ese precio completo (tenga o no perfiles vendidos: «paga lo que tiene»).
   // Lo que vende de los perfiles de adentro es todo suyo (no paga tabla). Al cerrar el corte, la fecha avanza sola un mes por cada mes cobrado.
   const sumarMes = (ymd, n = 1) => { const [y, m, d] = ymd.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + n, 1)); const fin = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(d, fin)).padStart(2, '0')}`; };
+  // R275 · lo atrasado entra SOLO al corte abierto más viejo: mientras el corte anterior no se cierre, el actual no lo vuelve a sumar
+  // (antes salía en los dos y se veían dos cifras). Al cerrarse el anterior las fechas avanzan solas.
+  const perPrevio = (per) => { const d = new Date(`${per.inicio}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return M.periodoCorte(d.toISOString().slice(0, 10)); };
+  const tomaAtrasadas = async (allianceId, per) => { const pv = perPrevio(per); if (antesDelInicio(allianceId, pv)) return true; return (await db.collection(C.COR).doc(`${allianceId}_${pv.id}`).get()).exists; };
   const leerCuentas = async (allianceId) => (await db.collection(C.CTA).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId);
   const cargosCuentasCompletas = async (allianceId, periodoId) => {
-    const per = M.periodoPorId(periodoId), actual = M.periodoCorte(M.hoyHN()).id === periodoId;
+    const per = M.periodoPorId(periodoId), actual = await tomaAtrasadas(allianceId, per); // R275
     const out = [];
     for (const c of await leerCuentas(allianceId)) {
       if (c.estado !== 'activa' || !/^\d{4}-\d{2}-\d{2}$/.test(c.fechaRenovacion || '') || !Number.isInteger(c.precioCentavos) || c.precioCentavos <= 0) continue;
@@ -430,7 +434,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   };
   // Cuánto debe Diana por cada servicio en cuenta Sublicuentas en ese período (con lo que ya cubren sus ventas registradas).
   const deudaCuentasSub = async (allianceId, periodoId, cobrosPre) => {
-    const per = M.periodoPorId(periodoId), actual = perActual(allianceId).id === periodoId;
+    const per = M.periodoPorId(periodoId), actual = await tomaAtrasadas(allianceId, per); // R275
     const [svs, alz, cobros] = await Promise.all([leerClientesSub(allianceId), db.collection(C.ALZ).doc(allianceId).get(), cobrosPre ? Promise.resolve(cobrosPre) : leerCobrosCrudos(allianceId)]);
     const ad = (alz.exists && alz.data()) || {}, tabla = tablaDianaDe(ad), porCuenta = ad.costosCuenta || {};
     const out = [];
@@ -488,6 +492,11 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   };
   const vistaCorte = (k, cobros) => ({ periodo: k.periodo, ingresos: L(k.ingresosCentavos), costos: L(k.costosCentavos), utilidad: L(k.utilidadCentavos), parteDiana: L(k.dianaCentavos), parteSublicuentas: L(k.sublicuentasCentavos), aPagar: L(k.saldoCentavos), conPerdida: k.conPerdida,
     incluidos: k.incluidos.length, porVerificarCosto: k.bloqueados.length,
+    // R275 · de dónde sale lo que paga Diana (una sola cifra): ventas registradas + cuentas completas + clientes en cuentas Sublicuentas
+    desglose: (() => { const cg = k.cargos || [], de = (t) => cg.filter((c) => c.reparto === 'diana' && c.tipo === t), sum = (xs) => xs.reduce((a, c) => a + Number(c.costoCentavos || 0), 0);
+      const cc = de('cuenta_completa'), cs = de('cuenta_sublicuentas'), otros = cg.filter((c) => !cc.includes(c) && !cs.includes(c));
+      const ventas = Number(k.costosCentavos || 0) + Number(k.sublicuentasCentavos || 0);
+      return { ventas: { n: k.incluidos.length, total: L(ventas) }, completas: { n: cc.length, total: L(sum(cc)) }, sublicuentas: { n: cs.length, total: L(sum(cs)) }, otros: { n: otros.length, total: L(k.saldoCentavos - ventas - sum(cc) - sum(cs)) } }; })(),
     cargos: (k.cargos || []).map((c) => ({ id: c.id, tipo: c.tipo, descripcion: c.descripcion, reparto: c.reparto, costo: L(c.costoCentavos) })), costosFijosDiana: L(k.cargosDianaCentavos || 0), cuposVacios: L(k.cargosCompartidosCentavos || 0),
     rechazados: k.rechazados.map((r) => ({ ...r, cobro: vistaCobro(r.id, cobros.find((x) => x.id === r.id) || {}) })),
     // R244 · costo de lo vendido en este corte, por plataforma (lo que se le paga a Sublicuentas por las cuentas)
