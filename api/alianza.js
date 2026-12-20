@@ -22,7 +22,7 @@ function getApp() {
   return admin.initializeApp({ credential: admin.credential.cert({ projectId, clientEmail, privateKey }) });
 }
 
-const C = { CLI: 'alianza_clientes', OPS: 'alianza_operaciones', AUD: 'alianza_auditoria', ALZ: 'alianzas', SES: ALZ.COL, COB: 'alianza_cobros', COR: 'alianza_cortes', PED: 'alianza_pedidos', COM: 'alianza_combos', CAR: 'alianza_cargos', SOR: 'alianza_sorteos', LOT: 'alianza_lotes', AVI: 'alianza_avisos', TG: 'alianza_telegram', TGT: 'alianza_tg_tokens', MOV: 'alianza_movimientos', CTA: 'alianza_cuentas' };
+const C = { AJU: 'alianza_ajustes', CLI: 'alianza_clientes', OPS: 'alianza_operaciones', AUD: 'alianza_auditoria', ALZ: 'alianzas', SES: ALZ.COL, COB: 'alianza_cobros', COR: 'alianza_cortes', PED: 'alianza_pedidos', COM: 'alianza_combos', CAR: 'alianza_cargos', SOR: 'alianza_sorteos', LOT: 'alianza_lotes', AVI: 'alianza_avisos', TG: 'alianza_telegram', TGT: 'alianza_tg_tokens', MOV: 'alianza_movimientos', CTA: 'alianza_cuentas' };
 const txt = (v, n = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const idSeguro = (v) => /^[A-Za-z0-9_-]{1,80}$/.test(String(v || '')) ? String(v) : '';
 // Teléfono con código de país (Honduras y otros). Solo dígitos y un «+» inicial; vacío si no parece teléfono.
@@ -507,7 +507,12 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const movimientos = cobros.map((x) => ({ id: x.id, clienteId: x.clienteId, ingresoCentavos: x.ingresoCentavos, costoCentavos: x.costoCentavos == null ? null : x.costoCentavos, cobroConfirmado: !!x.cobroConfirmado, costoVerificado: !!x.costoVerificado, fechaCobro: x.fechaCobro || '', bpDiana: x.bpDiana != null ? x.bpDiana : bpDe(rep, x) }));
     const yaLiquidados = new Set(cobros.filter((x) => x.corteId).map((x) => x.id));
     const cargos = await cargosDelCorte(allianceId, periodoId);
-    return { cobros, corte: M.calcularCorte({ periodoId, movimientos, yaLiquidados, cargos }) };
+    // R280 · ajustes a favor de Diana (p. ej. doble cobro de un corte ya cerrado): se rebajan en el corte donde se aplicaron
+    const ajustes = (await db.collection(C.AJU).where('allianceId', '==', allianceId).get()).docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((a) => a.allianceId === allianceId && a.periodoAplica === periodoId && !a.anulado && Number.isSafeInteger(a.centavos) && a.centavos > 0);
+    const anticiposCentavos = ajustes.reduce((t, a) => t + a.centavos, 0);
+    const corte = M.calcularCorte({ periodoId, movimientos, yaLiquidados, cargos, anticiposCentavos });
+    corte.ajustes = ajustes.map((a) => ({ id: a.id, descripcion: a.descripcion, centavos: a.centavos }));
+    return { cobros, corte };
   };
   const vistaCorte = (k, cobros) => ({ periodo: k.periodo, ingresos: L(k.ingresosCentavos), costos: L(k.costosCentavos), utilidad: L(k.utilidadCentavos), parteDiana: L(k.dianaCentavos), parteSublicuentas: L(k.sublicuentasCentavos), aPagar: L(k.saldoCentavos), conPerdida: k.conPerdida,
     incluidos: k.incluidos.length, porVerificarCosto: k.bloqueados.length,
@@ -515,7 +520,8 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     desglose: (() => { const cg = k.cargos || [], de = (t) => cg.filter((c) => c.reparto === 'diana' && c.tipo === t), sum = (xs) => xs.reduce((a, c) => a + Number(c.costoCentavos || 0), 0);
       const cc = de('cuenta_completa'), cs = de('cuenta_sublicuentas'), otros = cg.filter((c) => !cc.includes(c) && !cs.includes(c));
       const ventas = Number(k.costosCentavos || 0) + Number(k.sublicuentasCentavos || 0);
-      return { ventas: { n: k.incluidos.length, total: L(ventas) }, completas: { n: cc.length, total: L(sum(cc)) }, sublicuentas: { n: cs.length, total: L(sum(cs)) }, otros: { n: otros.length, total: L(k.saldoCentavos - ventas - sum(cc) - sum(cs)) } }; })(),
+      const aj = (k.ajustes || []).reduce((t, a) => t + a.centavos, 0); // R280
+      return { ventas: { n: k.incluidos.length, total: L(ventas) }, completas: { n: cc.length, total: L(sum(cc)) }, sublicuentas: { n: cs.length, total: L(sum(cs)) }, ajustes: { n: (k.ajustes || []).length, total: L(-aj), lista: (k.ajustes || []).map((a) => ({ descripcion: a.descripcion, monto: L(-a.centavos) })) }, otros: { n: otros.length, total: L(k.saldoCentavos - ventas - sum(cc) - sum(cs) + aj) } }; })(),
     cargos: (k.cargos || []).map((c) => ({ id: c.id, tipo: c.tipo, descripcion: c.descripcion, reparto: c.reparto, costo: L(c.costoCentavos) })), costosFijosDiana: L(k.cargosDianaCentavos || 0), cuposVacios: L(k.cargosCompartidosCentavos || 0),
     rechazados: k.rechazados.map((r) => ({ ...r, cobro: vistaCobro(r.id, cobros.find((x) => x.id === r.id) || {}) })),
     // R244 · costo de lo vendido en este corte, por plataforma (lo que se le paga a Sublicuentas por las cuentas)
@@ -888,6 +894,54 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     if (b.pendientes === true) cobros = cobros.filter((x) => !x.cobroConfirmado);
     if (b.clienteId) cobros = cobros.filter((x) => x.clienteId === idSeguro(b.clienteId));
     return ok({ cobros: cobros.map((x) => vistaCobro(x.id, x)).sort((a, c) => String(c.fechaCobro || '9').localeCompare(String(a.fechaCobro || '9'))) });
+  }
+
+  // R280 · Revisar un corte ya cerrado: ventas que llevaron precio de tabla estando en una cuenta completa de Diana (se cobraron dos veces)
+  const doblesDeCorte = async (allianceId, periodoId) => {
+    const corteId = `${allianceId}_${periodoId}`;
+    const xs = (await leerCobrosCrudos(allianceId)).filter((x) => x.corteId === corteId && !x.anulado && Number(x.costoCentavos || 0) > 0 && x.costoOrigen === 'tabla_diana');
+    const ctas = (await leerCuentas(allianceId)).filter((c) => c.estado === 'activa');
+    const nk = (p) => String(p || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+    const fam = (p) => { const k = nk(p); return ['netflix', 'disney', 'hbo', 'max', 'prime', 'paramount', 'crunchyroll', 'vix', 'spotify', 'youtube', 'universal', 'viki', 'apple', 'canva', 'deezer'].find((f) => k.includes(f)) || k; };
+    const comp = new Map(ctas.map((c) => [`${fam(c.plataforma)}|${String(c.correo || '').toLowerCase()}`, c]));
+    const clis = new Map(); (await db.collection(C.CLI).where('allianceId', '==', allianceId).get()).docs.forEach((d) => clis.set(d.id, d.data() || {}));
+    const out = [];
+    for (const x of xs) { let correo = String(x.cuentaCorreo || '').toLowerCase();
+      if (!correo && clis.has(x.clienteId)) { const svs = (clis.get(x.clienteId).servicios || []).filter((sv) => sv.correo && fam(sv.plataformaNombre || sv.plataforma) === fam(x.plataforma)); if (svs.length === 1) correo = String(svs[0].correo).toLowerCase(); }
+      const c = correo && comp.get(`${fam(x.plataforma)}|${correo}`); if (!c) continue;
+      out.push({ cobroId: x.id, cliente: `${x.clienteCodigo || ''} ${x.clienteNombre || ''}`.trim(), plataforma: x.plataforma, correo, fechaCobro: x.fechaCobro || '', cobrado: L(x.ingresoCentavos), deMasCentavos: Number(x.costoCentavos), deMas: L(x.costoCentavos), cuentaPrecio: L(c.precioCentavos || 0) }); }
+    return out.sort((a, b2) => a.cliente.localeCompare(b2.cliente));
+  };
+  if (accion === 'revisar_corte_cerrado') {
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const allianceId = alianzaDe(); if (!allianceId) return no(400, 'Falta alianza.');
+    const periodoId = String(b.periodoId || ''); if (!M.periodoPorId(periodoId)) return no(400, 'Corte no válido.');
+    const cr = await db.collection(C.COR).doc(`${allianceId}_${periodoId}`).get(); if (!cr.exists) return no(404, 'Ese corte no está cerrado.');
+    const dobles = await doblesDeCorte(allianceId, periodoId), total = dobles.reduce((t, x) => t + x.deMasCentavos, 0);
+    const aj = await db.collection(C.AJU).doc(`${allianceId}_doble_${periodoId}`).get();
+    return ok({ periodoId, aPagar: L((cr.data() || {}).aPagarCentavos || 0), dobles: dobles.map(({ deMasCentavos, ...r }) => r), total: L(total), quedaba: L(((cr.data() || {}).aPagarCentavos || 0) - total), ajusteAplicado: aj.exists ? { monto: L((aj.data() || {}).centavos || 0), periodoAplica: (aj.data() || {}).periodoAplica } : null });
+  }
+  if (accion === 'aplicar_ajuste_corte') {
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const allianceId = alianzaDe(); if (!allianceId) return no(400, 'Falta alianza.');
+    const periodoId = String(b.periodoId || ''); if (!M.periodoPorId(periodoId)) return no(400, 'Corte no válido.');
+    const cr = await db.collection(C.COR).doc(`${allianceId}_${periodoId}`).get(); if (!cr.exists) return no(404, 'Ese corte no está cerrado.');
+    const dobles = await doblesDeCorte(allianceId, periodoId), total = dobles.reduce((t, x) => t + x.deMasCentavos, 0);
+    if (!total) return no(409, 'Ese corte no tiene doble cobro.');
+    const aplica = perActual(allianceId).id; if (aplica === periodoId) return no(409, 'El ajuste va al corte siguiente.');
+    const yaCerrado = (await db.collection(C.COR).doc(`${allianceId}_${aplica}`).get()).exists; if (yaCerrado) return no(409, 'El corte actual ya está cerrado.');
+    const ref = db.collection(C.AJU).doc(`${allianceId}_doble_${periodoId}`), per0 = M.periodoPorId(periodoId);
+    const fd = (y) => y.split('-').reverse().slice(0, 2).join('/');
+    const r = await db.runTransaction(async (tx) => {
+      const ya = await tx.get(ref); if (ya.exists) return { duplicado: true };
+      const descripcion = `Ajuste corte ${fd(per0.inicio)}–${fd(per0.fin)}: ${dobles.length} venta(s) en cuentas completas cobradas dos veces`;
+      tx.set(ref, { allianceId, tipo: 'doble_cobro', corteOrigen: periodoId, periodoAplica: aplica, centavos: total, descripcion, cobros: dobles.map((x) => x.cobroId), creadoAt: ahora, creadoPor: actor.usuario });
+      auditar(tx, db, actor, { allianceId, accion: 'aplicar_ajuste_corte', objetivo: `${C.AJU}/${ref.id}`, despues: { centavos: total, periodoAplica: aplica, ventas: dobles.length } }, ahora);
+      avisar(tx, db, { para: 'alianza', allianceId, tipo: 'ajuste_corte', ref: ref.id, texto: `✅ Sublicuentas le rebajó ${L$(total)}\n${descripcion}.\nSe le descuenta en el corte que está corriendo.` }, ahora);
+      return { duplicado: false };
+    });
+    if (r.duplicado) return no(409, 'Ese ajuste ya se aplicó.');
+    return ok({ total: L(total), ventas: dobles.length, periodoAplica: aplica });
   }
 
   if (accion === 'ver_corte') { // vista en vivo del corte (o la instantánea si ya se cerró)
