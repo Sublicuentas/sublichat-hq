@@ -91,14 +91,31 @@
   const kpiIco = (l) => { const x = ICONO_KPI.find(([re]) => re.test(l)) || [0, 'sparkles', 1]; return `<span class="az-kpi-ico az-bg-${x[2]}">${ico(x[1], true)}</span>`; };
   // R275 · lo que le da a Sublicuentas en el corte: una sola cifra y de dónde sale
   const desgloseCorte = (r, titulo) => { const d = r && r.desglose; if (!d) return '';
-    const lista = (t) => (r.cargos || []).filter((c) => c.reparto === 'diana' && c.tipo === t).map((c) => `<div class="az-fila"><span>${esc(c.descripcion)}</span><b>${esc(c.costo)}</b></div>`).join('');
-    const ventas = (r.costosPorPlataforma || []).map((x) => `<div class="az-fila"><span>${esc(x.plataforma)} <small>${x.ventas} venta${x.ventas === 1 ? '' : 's'} · cobré ${esc(x.vendido)}</small></span><b>${esc(x.costo)}</b></div>`).join('');
-    const g = (tit, x, det) => (x.n ? `<details class="vk-desp"><summary>${tit} <small>${x.n}</small><b>${esc(x.total)}</b></summary><div>${det}</div></details>` : '');
-    return `<div class="vk-total" style="margin:4px 0 10px"><span>${esc(titulo || 'Le doy a Sublicuentas')}</span><b>${esc(r.aPagar)}</b></div>
-      <p class="az-nota" style="margin:0 0 4px">Sale de esto (toque para ver el detalle):</p>
-      ${g('Mis ventas y renovaciones (mi tabla)', d.ventas, ventas)}${g('Mis cuentas completas', d.completas, lista('cuenta_completa'))}${g('Mis clientes en cuentas de Sublicuentas', d.sublicuentas, lista('cuenta_sublicuentas'))}
-      ${d.otros && d.otros.total !== 'L0.00' ? `<div class="az-fila"><span>Otros</span><b>${esc(d.otros.total)}</b></div>` : ''}
-      <div class="az-fila"><span>Lo que cobré a mis clientes <small>(${r.incluidos} cobros · es mío)</small></span><b>${esc(r.ingresos)}</b></div>`; };
+    // R279 · simple para Diana: 3 cifras grandes y el detalle doblado (cuentas agrupadas por día de pago, nunca una lista de 100 correos)
+    const n = (t) => Number(String(t || '0').replace(/[L,\s]/g, '')) || 0, Lx = (v) => (v < 0 ? '−' : '') + 'L' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const pc = r.porCuenta || { cuentas: [], ventas: [], yaPagadas: [], sublicuentas: [] };
+    const cobre = n(r.ingresos), doy = n(r.aPagar), queda = cobre - doy;
+    const caja = (ico, tit, val, color, sub) => `<div style="border:1px solid #e5e7eb;border-radius:14px;padding:12px 14px;background:#fff"><div style="font-size:13px;color:#6b7280">${ico} ${tit}</div><div style="font-size:26px;font-weight:800;color:${color};line-height:1.2">${val}</div>${sub ? `<div style="font-size:12px;color:#6b7280">${sub}</div>` : ''}</div>`;
+    const fd = (y) => (y ? y.split('-').reverse().slice(0, 2).join('/') : '');
+    const porDia = {}; pc.cuentas.forEach((c) => { (porDia[c.fecha] = porDia[c.fecha] || []).push(c); });
+    const dias = Object.keys(porDia).sort().map((f) => { const xs = porDia[f], tot = xs.reduce((a, c) => a + n(c.paga), 0);
+      return `<details class="vk-desp"><summary>📅 Paga el ${fd(f)} <small>${xs.length} cuenta${xs.length === 1 ? '' : 's'}</small><b>${Lx(tot)}</b></summary><div>${xs.map((c) => `<div style="padding:8px 0;border-bottom:1px dashed #e5e7eb">
+          <div style="font-size:13px"><b>${esc(c.plataforma)}</b> <span style="color:#6b7280;word-break:break-all">${esc(c.correo)}</span>${c.meses > 1 ? ` <small>(${c.meses} meses)</small>` : ''}</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px;margin-top:2px"><span>Le pago <b>${esc(c.paga)}</b></span><span>Cobré <b>${esc(c.cobrado)}</b></span><span>Me queda <b style="color:${n(c.queda) < 0 ? '#b91c1c' : '#15803d'}">${esc(c.queda)}</b></span></div>
+          ${c.clientes.length ? `<div style="font-size:12px;color:#6b7280">${c.clientes.map(esc).join(', ')}</div>` : '<div style="font-size:12px;color:#b45309">Todavía no registro el cobro de este cliente</div>'}</div>`).join('')}</div></details>`; }).join('');
+    const filas = (xs) => xs.map((x) => `<div class="az-fila"><span>${esc(x.cliente)} <small>${esc(x.plataforma)} · cobré ${esc(x.cobrado)}</small></span><b>${esc(x.paga)}</b></div>`).join('');
+    const sumar = (xs, k) => Lx(xs.reduce((a, x) => a + n(x[k]), 0));
+    return `<div style="display:grid;gap:8px;margin:4px 0 10px">
+        ${caja('💵', 'Cobré a mis clientes', esc(r.ingresos), '#111827', `${r.incluidos} cobro${r.incluidos === 1 ? '' : 's'} registrado${r.incluidos === 1 ? '' : 's'}`)}
+        ${caja('➡️', esc(titulo || 'Le doy a Sublicuentas'), esc(r.aPagar), '#b91c1c', pc.cuentas.length ? `${pc.cuentas.length} cuenta${pc.cuentas.length === 1 ? '' : 's'} que pago en este corte${pc.ventas.length ? ` + ${pc.ventas.length} venta(s) con mi tabla` : ''}` : '')}
+        ${caja('✅', 'Me queda', Lx(queda), queda < 0 ? '#b91c1c' : '#15803d', queda < 0 ? 'Todavía me faltan clientes por cobrar en este corte' : 'Mi ganancia de este corte')}
+      </div>
+      <p class="az-nota" style="margin:0 0 4px">Toque para ver el detalle:</p>
+      ${pc.cuentas.length ? `<details class="vk-desp"><summary>🗂️ Mis cuentas de este corte <small>${pc.cuentas.length}</small><b>${esc(d.completas.total)}</b></summary><div>${dias}</div></details>` : ''}
+      ${pc.ventas.length ? `<details class="vk-desp"><summary>🧾 Ventas con mi tabla <small>${pc.ventas.length}</small><b>${sumar(pc.ventas, 'paga')}</b></summary><div>${filas(pc.ventas)}</div></details>` : ''}
+      ${pc.sublicuentas.length ? `<details class="vk-desp"><summary>🏷️ Mis clientes en cuentas de Sublicuentas <small>${pc.sublicuentas.length}</small><b>${esc(d.sublicuentas.total)}</b></summary><div>${pc.sublicuentas.map((c) => `<div class="az-fila"><span>${esc(c.descripcion)}</span><b>${esc(c.paga)}</b></div>`).join('')}</div></details>` : ''}
+      ${pc.yaPagadas.length ? `<details class="vk-desp"><summary>✔️ Cobros de cuentas que ya pagué <small>${pc.yaPagadas.length}</small><b>${sumar(pc.yaPagadas, 'cobrado')}</b></summary><div><p class="az-nota" style="margin:4px 0">Esas cuentas las pagué en otro corte: lo que cobré aquí es todo mío.</p>${pc.yaPagadas.map((x) => `<div class="az-fila"><span>${esc(x.cliente)} <small>${esc(x.plataforma)}</small></span><b>${esc(x.cobrado)}</b></div>`).join('')}</div></details>` : ''}
+      ${d.otros && d.otros.total !== 'L0.00' ? `<div class="az-fila"><span>Otros</span><b>${esc(d.otros.total)}</b></div>` : ''}`; };
   const kpi = (l, v, s, rojo) => `<div class="az-card az-kpi az-tilt${rojo ? ' az-kpi-rojo' : ''}">${kpiIco(l)}<div class="az-kpi-l">${esc(l)}</div><div class="az-kpi-v">${esc(v)}</div>${s ? `<div class="az-kpi-s">${esc(s)}</div>` : ''}</div>`;
   // R227 · Portada estilo Eduna (fondo pastel liso, ola blanca, formas y el personaje de Publinexthn). Solo piel visual.
   // R232 · logo y personaje EDITABLES (Mi negocio). Se recuerdan en el teléfono para que hasta la entrada salga con los suyos.
@@ -172,7 +189,8 @@
         <div class="az-grid az-g3" style="margin-top:12px">
           <div class="az-card"><h2>Corte actual <small>${esc(corteNombre(c.periodoId || (() => { const [yy, mm, dd] = hoyHN().split('-'); return `${yy}-${mm}-${+dd <= 15 ? 'A' : 'B'}`; })()))}${c.inicioAlianza && hoyHN() < c.inicioAlianza ? ' · empieza el ' + esc(fecha(c.inicioAlianza)) : ''}</small></h2>
             ${c.estado === 'ABIERTO' ? `
-              ${r.desglose ? `<div class="az-fila az-total"><span>Le doy a Sublicuentas</span><b>${esc(r.aPagar)}</b></div><div class="az-fila"><span>Lo que cobré</span><b>${esc(r.ingresos)}</b></div>` : `
+              ${r.desglose ? (() => { const nn = (t) => Number(String(t || '0').replace(/[L,\s]/g, '')) || 0, q = nn(r.ingresos) - nn(r.aPagar);
+                return `<div class="az-fila"><span>💵 Cobré a mis clientes</span><b>${esc(r.ingresos)}</b></div><div class="az-fila az-total"><span>➡️ Le doy a Sublicuentas</span><b>${esc(r.aPagar)}</b></div><div class="az-fila"><span>✅ Me queda</span><b style="color:${q < 0 ? '#b91c1c' : '#15803d'}">${q < 0 ? '−' : ''}L${Math.abs(q).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div>`; })() : `
               <div class="az-fila"><span>Cobrado</span><b>${esc(r.ingresos)}</b></div>
               <div class="az-fila"><span>Le doy a Sublicuentas</span><b>${esc(r.costos)}</b></div>
               <div class="az-fila"><span>Mi ganancia</span><b>${esc(r.parteDiana)}</b></div>
@@ -271,7 +289,7 @@
       for (const id of ids) if (!cerrados.has(id)) { const v = await api('ver_corte', { periodoId: id }); if (v.estado === 'ABIERTO' && v.resumen.incluidos + v.resumen.porVerificarCosto > 0) porCerrar.push([id, v]); }
       if (yo !== navSeq) return;
       const bloque = (id, v, actualCorte) => { const r = v.resumen; return `<div class="az-card"><h2>${esc(corteNombre(id))} <small>${actualCorte ? 'en curso' : 'listo para cerrar'}</small></h2>
-        ${r.desglose ? desgloseCorte(r, actualCorte ? 'Va sumando (le doy a Sublicuentas)' : 'Le doy a Sublicuentas en este corte') : `
+        ${r.desglose ? desgloseCorte(r, actualCorte ? 'Le doy a Sublicuentas (va sumando)' : 'Le doy a Sublicuentas') : `
         <div class="az-fila"><span>Cobrado (${r.incluidos} cobros)</span><b>${esc(r.ingresos)}</b></div>
         <div class="az-fila"><span>Le doy a Sublicuentas (mi tabla)</span><b>${esc(r.costos)}</b></div>
         ${(r.cargos || []).filter((c) => c.reparto === 'diana').map((c) => `<div class="az-fila"><span>${esc(c.descripcion)}</span><b>${esc(c.costo)}</b></div>`).join('')}
