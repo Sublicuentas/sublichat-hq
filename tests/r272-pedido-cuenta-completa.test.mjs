@@ -67,7 +67,7 @@ test("portal: el catálogo trae cuentas completas de Disney, HBO, Prime, Crunchy
   for (const n of ["Netflix", "Disney Premium", "HBO Max", "Prime Video", "Paramount+", "Crunchyroll", "ViX", "Viki Rakuten"]) assert.ok(w.includes(`['${n}', `), n);
   assert.match(w, /n \+ ' \(cuenta completa\)'/);
   assert.match(w, /value="__yo" hidden/); assert.match(w, /cuentaCompleta: cc/); assert.match(w, /!disp && !cc/);
-  assert.match(leer("alianza.html"), /alianza-web\.js\?v=r27[2457]/);
+  assert.match(leer("alianza.html"), /alianza-web\.js\?v=r27[24579]/);
 });
 
 test("pedido de cuenta completa: para ella (sin cliente) o para un cliente; perfil normal sigue pidiendo cliente", async () => {

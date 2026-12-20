@@ -80,7 +80,7 @@ test("cuenta completa del corte anterior sin cerrar: sale solo en ese corte, no 
 test("pantallas: HQ y portal muestran una sola cifra con desglose", () => {
   const h = leer("alianzas-web.js"); assert.match(h, /function resumenCorte\(r\) \{ var d = r\.desglose/); assert.match(h, /Clientes en cuentas de Sublicuentas/);
   const w = leer("alianza-web.js"); assert.match(w, /const desgloseCorte = /); assert.match(w, /desgloseCorte\(r, actualCorte/);
-  assert.match(leer("index.html"), /alianzas-web\.js\?v=2026122[0-9]-r27[57]/); assert.match(leer("alianza.html"), /alianza-web\.js\?v=r27[57]/);
+  assert.match(leer("index.html"), /alianzas-web\.js\?v=2026122[0-9]-r27[57]/); assert.match(leer("alianza.html"), /alianza-web\.js\?v=r27[579]/);
 });
 
 test("R276 · aviso de cierre: una sola cifra «Diana paga» con su desglose (sin Cobrado/Costo)", async () => {
@@ -111,4 +111,17 @@ test("R278 · venta registrada ANTES de hacer completa la cuenta: no se cobra do
   const r = await sub({ accion: "guardar_cuenta_completa", plataforma: "Netflix VIP", correo: "doble@ejemplo.test", capacidad: 1, precio: "73", vence: actual.fin });
   assert.equal(r.ok, true, JSON.stringify(r));
   const desp = await costoDe(); assert.equal(desp.costo, "L0.00", "con cuenta completa ya no lleva tabla");
+});
+
+test("R279 · porCuenta: cada cuenta del corte con lo que paga, lo que cobró y lo que le queda (sin claves)", async () => {
+  const cli = (await diana({ accion: "crear_cliente", nombre: "Cuenta Simple", operationId: "op-r279-c" })).clienteId;
+  db.store.set(`alianza_clientes/${cli}`, { ...db.store.get(`alianza_clientes/${cli}`), servicios: [{ plataforma: "Netflix VIP", plataformaNombre: "Netflix VIP", correo: "simple@ejemplo.test", clave: "secretisima" }] });
+  await sub({ accion: "guardar_cuenta_completa", plataforma: "Netflix VIP", correo: "simple@ejemplo.test", clave: "secretisima", capacidad: 1, precio: "73", vence: actual.fin });
+  await diana({ accion: "registrar_cobro", clienteId: cli, plataforma: "Netflix VIP", precio: "150", banco: "BAC", cobrado: true, fechaCobro: hoy, operationId: "op-r279-v" });
+  const v = await diana({ accion: "ver_corte" }); const pc = v.resumen.porCuenta;
+  const c = pc.cuentas.find((x) => x.correo === "simple@ejemplo.test");
+  assert.ok(c, JSON.stringify(pc.cuentas.slice(0, 3)));
+  assert.equal(c.paga, "L73.00"); assert.equal(c.cobrado, "L150.00"); assert.equal(c.queda, "L77.00"); assert.deepEqual(c.clientes, ["Cuenta Simple"]);
+  assert.doesNotMatch(JSON.stringify(v), /secretisima/);
+  const w = leer("alianza-web.js"); assert.match(w, /📅 Paga el \$\{fd\(f\)\}/); assert.match(w, /'Me queda'/); assert.match(w, /Cobros de cuentas que ya pagué/);
 });
