@@ -67,7 +67,7 @@ test("portal: el catálogo trae cuentas completas de Disney, HBO, Prime, Crunchy
   for (const n of ["Netflix", "Disney Premium", "HBO Max", "Prime Video", "Paramount+", "Crunchyroll", "ViX", "Viki Rakuten"]) assert.ok(w.includes(`['${n}', `), n);
   assert.match(w, /n \+ ' \(cuenta completa\)'/);
   assert.match(w, /value="__yo" hidden/); assert.match(w, /cuentaCompleta: cc/); assert.match(w, /!disp && !cc/);
-  assert.match(leer("alianza.html"), /alianza-web\.js\?v=r27[245]/);
+  assert.match(leer("alianza.html"), /alianza-web\.js\?v=r27[2457]/);
 });
 
 test("pedido de cuenta completa: para ella (sin cliente) o para un cliente; perfil normal sigue pidiendo cliente", async () => {
@@ -98,14 +98,14 @@ test("Sublicuentas entrega el pedido: queda como cuenta completa de Diana (preci
 test("HQ: el pedido de cuenta completa se entrega con formulario de precio y fecha", () => {
   const w = leer("alianzas-web.js");
   assert.match(w, /data-al-ccent=/); assert.match(w, /api\('guardar_cuenta_completa', bk\)/);
-  assert.match(leer("index.html"), /alianzas-web\.js\?v=2026121[89]-r27[2345]/);
+  assert.match(leer("index.html"), /alianzas-web\.js\?v=20261[0-9]{3}-r27[23457]/);
 });
 
 test("R273 · buscador en Cuentas completas: filtra sin repintar y busca por cliente", async () => {
   const w = leer("alianzas-web.js");
   assert.match(w, /data-cc-q/); assert.match(w, /matches\('\[data-cc-q\]'\)\) \{ ccQ = e\.target\.value; ccFiltrar\(\)/);
   assert.match(w, /data-ccg="c" data-ccq=/); assert.match(w, /data-ccg="d" data-ccq=/);
-  assert.match(leer("index.html"), /alianzas-web\.js\?v=2026121[89]-r27[345]/);
+  assert.match(leer("index.html"), /alianzas-web\.js\?v=20261[0-9]{3}-r27[3457]/);
   const cli = (await diana({ accion: "crear_cliente", nombre: "Rita Buscable", operationId: "op-r273-cli" })).clienteId;
   db.store.set(`alianza_clientes/${cli}`, { ...db.store.get(`alianza_clientes/${cli}`), servicios: [{ plataforma: "Netflix VIP", plataformaNombre: "Netflix VIP", correo: "busca@ejemplo.test", clave: "z" }] });
   const r = await sub({ accion: "cuentas_completas" });

@@ -80,7 +80,7 @@ test("cuenta completa del corte anterior sin cerrar: sale solo en ese corte, no 
 test("pantallas: HQ y portal muestran una sola cifra con desglose", () => {
   const h = leer("alianzas-web.js"); assert.match(h, /function resumenCorte\(r\) \{ var d = r\.desglose/); assert.match(h, /Clientes en cuentas de Sublicuentas/);
   const w = leer("alianza-web.js"); assert.match(w, /const desgloseCorte = /); assert.match(w, /desgloseCorte\(r, actualCorte/);
-  assert.match(leer("index.html"), /alianzas-web\.js\?v=20261219-r275/); assert.match(leer("alianza.html"), /alianza-web\.js\?v=r275/);
+  assert.match(leer("index.html"), /alianzas-web\.js\?v=2026122[0-9]-r27[57]/); assert.match(leer("alianza.html"), /alianza-web\.js\?v=r27[57]/);
 });
 
 test("R276 · aviso de cierre: una sola cifra «Diana paga» con su desglose (sin Cobrado/Costo)", async () => {
@@ -89,4 +89,13 @@ test("R276 · aviso de cierre: una sola cifra «Diana paga» con su desglose (si
   assert.equal(r.ok, true, JSON.stringify(r));
   const av = [...db.store.values()].filter((x) => x.tipo === "corte_cerrado").pop();
   assert.match(av.texto, /💰 Diana paga: L/); assert.match(av.texto, /Cuentas completas: L/); assert.doesNotMatch(av.texto, /Cobrado:|Costo:/);
+});
+
+test("R277 · Ganancias: «Le doy a Sublicuentas» suma tabla + cuentas completas, y la ganancia las resta", async () => {
+  const t = await diana({ accion: "tablero" });
+  const m = t.periodos.mes, n = (x) => Number(String(x).replace(/[L,]/g, ""));
+  assert.ok("cuentas" in m && "cuotaTabla" in m);
+  assert.equal((n(m.cuotaTabla) + n(m.cuentas)).toFixed(2), n(m.cuota).toFixed(2));
+  assert.ok(n(m.cuentas) > 0, "la cuenta completa de prueba entra al mes");
+  assert.match(leer("alianza-web.js"), /ventas \$\{m\.cuotaTabla\} · cuentas \$\{m\.cuentas\}/);
 });
