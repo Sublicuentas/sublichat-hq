@@ -80,7 +80,7 @@ test("cuenta completa del corte anterior sin cerrar: sale solo en ese corte, no 
 test("pantallas: HQ y portal muestran una sola cifra con desglose", () => {
   const h = leer("alianzas-web.js"); assert.match(h, /function resumenCorte\(r\) \{ var d = r\.desglose/); assert.match(h, /Clientes en cuentas de Sublicuentas/);
   const w = leer("alianza-web.js"); assert.match(w, /const desgloseCorte = /); assert.match(w, /desgloseCorte\(r, actualCorte/);
-  assert.match(leer("index.html"), /alianzas-web\.js\?v=2026122[0-9]-r27[57]/); assert.match(leer("alianza.html"), /alianza-web\.js\?v=r27[579]/);
+  assert.match(leer("index.html"), /alianzas-web\.js\?v=2026122[0-9]-r2[78][0-9]/); assert.match(leer("alianza.html"), /alianza-web\.js\?v=r2[78][0-9]/);
 });
 
 test("R276 · aviso de cierre: una sola cifra «Diana paga» con su desglose (sin Cobrado/Costo)", async () => {
@@ -124,4 +124,25 @@ test("R279 · porCuenta: cada cuenta del corte con lo que paga, lo que cobró y 
   assert.equal(c.paga, "L73.00"); assert.equal(c.cobrado, "L150.00"); assert.equal(c.queda, "L77.00"); assert.deepEqual(c.clientes, ["Cuenta Simple"]);
   assert.doesNotMatch(JSON.stringify(v), /secretisima/);
   const w = leer("alianza-web.js"); assert.match(w, /📅 Paga el \$\{fd\(f\)\}/); assert.match(w, /'Me queda'/); assert.match(w, /Cobros de cuentas que ya pagué/);
+});
+
+test("R280 · revisar corte cerrado: encuentra las ventas cobradas dos veces y el ajuste se rebaja en el corte que corre", async () => {
+  const cid = `publinexthn_${prev.id}`;
+  db.store.set(`alianza_cortes/${cid}`, { allianceId: "publinexthn", periodoId: prev.id, estado: "CERRADO", aPagarCentavos: 100000 });
+  await sub({ accion: "guardar_cuenta_completa", plataforma: "Netflix VIP", correo: "dob.cerrado@ejemplo.test", capacidad: 1, precio: "73", vence: actual.fin });
+  db.store.set("alianza_cobros/cob-dob-1", { allianceId: "publinexthn", clienteId: "x1", clienteCodigo: "PUB-9001", clienteNombre: "Dob Uno", plataforma: "Netflix VIP", cuentaCorreo: "dob.cerrado@ejemplo.test", ingresoCentavos: 15000, costoCentavos: 8000, costoOrigen: "tabla_diana", costoVerificado: true, cobroConfirmado: true, fechaCobro: prev.inicio, periodoId: prev.id, corteId: cid });
+  db.store.set("alianza_cobros/cob-ok-1", { allianceId: "publinexthn", clienteId: "x2", clienteCodigo: "PUB-9002", clienteNombre: "Sin Doble", plataforma: "HBO Max", cuentaCorreo: "otra@ejemplo.test", ingresoCentavos: 6000, costoCentavos: 3000, costoOrigen: "tabla_diana", costoVerificado: true, cobroConfirmado: true, fechaCobro: prev.inicio, periodoId: prev.id, corteId: cid });
+  const v = await sub({ accion: "revisar_corte_cerrado", periodoId: prev.id });
+  assert.equal(v.ok, true, JSON.stringify(v)); assert.equal(v.dobles.length, 1); assert.equal(v.dobles[0].cliente, "PUB-9001 Dob Uno"); assert.equal(v.total, "L80.00"); assert.equal(v.quedaba, "L920.00");
+  assert.equal((await diana({ accion: "aplicar_ajuste_corte", periodoId: prev.id })).status, 403);
+  const antes = await sub({ accion: "ver_corte" });
+  const a = await sub({ accion: "aplicar_ajuste_corte", periodoId: prev.id }); assert.equal(a.ok, true, JSON.stringify(a)); assert.equal(a.total, "L80.00");
+  assert.equal((await sub({ accion: "aplicar_ajuste_corte", periodoId: prev.id })).status, 409, "no se aplica dos veces");
+  const desp = await sub({ accion: "ver_corte" }); const n = (t) => Number(String(t).replace(/[L,]/g, ""));
+  assert.equal((n(antes.resumen.aPagar) - n(desp.resumen.aPagar)).toFixed(2), "80.00");
+  assert.equal(desp.resumen.desglose.ajustes.n, 1); assert.equal(desp.resumen.desglose.ajustes.total, "-L80.00");
+  const suma = ["ventas", "completas", "sublicuentas", "ajustes", "otros"].reduce((t, k) => t + n(desp.resumen.desglose[k].total), 0);
+  assert.equal(suma.toFixed(2), n(desp.resumen.aPagar).toFixed(2));
+  assert.ok([...db.store.values()].some((x) => x.tipo === "ajuste_corte" && /rebajó L80\.00/.test(x.texto)));
+  const v2 = await sub({ accion: "revisar_corte_cerrado", periodoId: prev.id }); assert.equal(v2.ajusteAplicado.monto, "L80.00");
 });
