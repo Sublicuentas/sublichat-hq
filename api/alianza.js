@@ -427,7 +427,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       if (c.estado !== 'activa' || !/^\d{4}-\d{2}-\d{2}$/.test(c.fechaRenovacion || '') || !Number.isInteger(c.precioCentavos) || c.precioCentavos <= 0) continue;
       if (c.fechaRenovacion > per.fin || (c.fechaRenovacion < per.inicio && !actual)) continue; // las atrasadas entran al corte actual
       let f = c.fechaRenovacion, meses = 0; while (f <= per.fin && meses < 24) { meses++; f = sumarMes(f); }
-      out.push({ id: `cta:${c.id}:${meses}:${f}`, tipo: 'cuenta_completa', reparto: 'diana', descripcion: `${c.plataforma} · ${c.correo} (cuenta completa${meses > 1 ? ` × ${meses} meses` : ''}, renueva ${c.fechaRenovacion.split('-').reverse().join('/')})`, costoCentavos: c.precioCentavos * meses });
+      out.push({ id: `cta:${c.id}:${meses}:${f}`, tipo: 'cuenta_completa', reparto: 'diana', descripcion: `${c.plataforma} · ${c.correo} (cuenta completa${meses > 1 ? ` × ${meses} meses` : ''}, renueva ${c.fechaRenovacion.split('-').reverse().join('/')})`, costoCentavos: c.precioCentavos * meses, plataforma: c.plataforma, correo: String(c.correo || '').toLowerCase(), fecha: c.fechaRenovacion, meses });
     }
     return out;
   };
@@ -519,6 +519,19 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     cargos: (k.cargos || []).map((c) => ({ id: c.id, tipo: c.tipo, descripcion: c.descripcion, reparto: c.reparto, costo: L(c.costoCentavos) })), costosFijosDiana: L(k.cargosDianaCentavos || 0), cuposVacios: L(k.cargosCompartidosCentavos || 0),
     rechazados: k.rechazados.map((r) => ({ ...r, cobro: vistaCobro(r.id, cobros.find((x) => x.id === r.id) || {}) })),
     // R244 · costo de lo vendido en este corte, por plataforma (lo que se le paga a Sublicuentas por las cuentas)
+    // R279 · para Diana, en simple: cada cuenta que paga en este corte (agrupadas por día de pago), lo que cobró a los clientes de esa cuenta
+    // y lo que le queda; aparte las ventas con tabla y lo cobrado de cuentas que ya pagó en otro corte. Nunca claves.
+    porCuenta: (() => { const inc = new Set(k.incluidos), mios = cobros.filter((x) => inc.has(x.id)), usados = new Set();
+      const cuentas = (k.cargos || []).filter((c) => c.reparto === 'diana' && c.tipo === 'cuenta_completa').map((c0) => { // el motor guarda solo id/descripción/costo: lo demás sale de la descripción
+        const m = /^(.*) · (\S+) \(cuenta completa(?: × (\d+) meses)?, renueva (\d{2})\/(\d{2})\/(\d{4})\)$/.exec(String(c0.descripcion || ''));
+        const c = { ...c0, plataforma: c0.plataforma || (m ? m[1] : ''), correo: String(c0.correo || (m ? m[2] : '')).toLowerCase(), meses: c0.meses || (m && m[3] ? Number(m[3]) : 1), fecha: c0.fecha || (m ? `${m[6]}-${m[5]}-${m[4]}` : '') };
+        const cx = mios.filter((x) => c.correo && String(x.cuentaCorreo || '').toLowerCase() === c.correo); cx.forEach((x) => usados.add(x.id));
+        const cobrado = cx.reduce((a, x) => a + Number(x.ingresoCentavos || 0), 0);
+        return { plataforma: c.plataforma || '', correo: c.correo || '', fecha: c.fecha || '', meses: c.meses || 1, paga: L(c.costoCentavos), cobrado: L(cobrado), queda: L(cobrado - c.costoCentavos), clientes: cx.map((x) => x.clienteNombre || x.clienteCodigo || '').filter(Boolean) }; });
+      const conTabla = mios.filter((x) => !usados.has(x.id) && Number(x.costoCentavos || 0) > 0), yaPagadas = mios.filter((x) => !usados.has(x.id) && !(Number(x.costoCentavos || 0) > 0));
+      const fila = (x) => ({ cliente: x.clienteNombre || x.clienteCodigo || '', plataforma: x.plataforma || '', cobrado: L(x.ingresoCentavos), paga: L(x.costoCentavos || 0), queda: L(Number(x.ingresoCentavos || 0) - Number(x.costoCentavos || 0)) });
+      const sub = (k.cargos || []).filter((c) => c.reparto === 'diana' && c.tipo === 'cuenta_sublicuentas').map((c) => ({ descripcion: c.descripcion, paga: L(c.costoCentavos) }));
+      return { cuentas, ventas: conTabla.map(fila), yaPagadas: yaPagadas.map(fila), sublicuentas: sub }; })(),
     costosPorPlataforma: (() => { const inc = new Set(k.incluidos); const g = {};
       cobros.filter((x) => inc.has(x.id)).forEach((x) => { const pl = x.plataforma || 'Otro'; const r = g[pl] || (g[pl] = { plataforma: pl, ventas: 0, costoCentavos: 0, ingresoCentavos: 0 }); r.ventas++; r.costoCentavos += Number(x.costoCentavos || 0); r.ingresoCentavos += Number(x.ingresoCentavos || 0); });
       return Object.values(g).sort((a, b2) => b2.costoCentavos - a.costoCentavos).map((r) => ({ plataforma: r.plataforma, ventas: r.ventas, costo: L(r.costoCentavos), vendido: L(r.ingresoCentavos) })); })() });
