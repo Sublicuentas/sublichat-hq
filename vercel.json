@@ -19,6 +19,15 @@
   ],
   "headers": [
     {
+      "source": "/alianza",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/((?!turnstile-app\\.html).*)",
       "headers": [
         {
