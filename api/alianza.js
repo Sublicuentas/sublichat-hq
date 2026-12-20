@@ -974,6 +974,20 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
       return { ventas: xs.filter((x) => x.tipo !== 'renovacion').length, renovaciones: xs.filter((x) => x.tipo === 'renovacion').length, cobrado: L(cobrado), ganancia: L(ganancia), cuota: L(cuota), sinCosto, ticket: xs.length ? L(Math.round(cobrado / xs.length)) : L(0) };
     };
     const periodos = {}; for (const k of Object.keys(rangos)) periodos[k] = { desde: rangos[k][0], hasta: rangos[k][1], ...kpi(rangos[k]) };
+    // R277 · lo que Diana le da a Sublicuentas también lleva sus cuentas completas y sus clientes en cuentas Sublicuentas (los cargos de cada corte),
+    // no solo la tabla de lo vendido; y su ganancia es lo cobrado menos todo eso. Cortes cerrados: lo que quedó al cerrar; abiertos: en vivo.
+    const cen = (t) => Math.round(Number(String(t || '0').replace(/[L,\s]/gi, '')) * 100) || 0;
+    const cargosCache = new Map();
+    const cargosDe = async (per) => { if (cargosCache.has(per.id)) return cargosCache.get(per.id);
+      const cr = await db.collection(C.COR).doc(`${allianceId}_${per.id}`).get(); let v;
+      if (cr.exists) { const r = (cr.data() || {}).resumen || {}; v = cen(r.costosFijosDiana); }
+      else v = (await cargosDelCorte(allianceId, per.id)).filter((c) => c.reparto === 'diana').reduce((a, c) => a + Number(c.costoCentavos || 0), 0);
+      cargosCache.set(per.id, v); return v; };
+    for (const k of ['quincena', 'mes', 'anio']) {
+      const [a, z] = rangos[k]; let per = M.periodoCorte(a < inicioDe(allianceId) ? inicioDe(allianceId) : a), cuentas = 0, n = 0;
+      while (per.inicio <= z && per.inicio <= hoy && n < 30) { if (!antesDelInicio(allianceId, per)) cuentas += await cargosDe(per); const d = new Date(per.fin + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); per = M.periodoCorte(d.toISOString().slice(0, 10)); n++; }
+      const P = periodos[k]; Object.assign(P, { cuotaTabla: P.cuota, cuentas: L(cuentas), cuota: L(cen(P.cuota) + cuentas), ganancia: L(cen(P.ganancia) - cuentas) });
+    }
     // Por cliente (ranking y riesgo) y por plataforma (Mis ganancias)
     const porCli = new Map(), porPlat = new Map();
     for (const x of cobrados) {
