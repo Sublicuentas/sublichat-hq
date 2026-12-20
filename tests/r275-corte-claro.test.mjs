@@ -99,3 +99,16 @@ test("R277 · Ganancias: «Le doy a Sublicuentas» suma tabla + cuentas completa
   assert.ok(n(m.cuentas) > 0, "la cuenta completa de prueba entra al mes");
   assert.match(leer("alianza-web.js"), /ventas \$\{m\.cuotaTabla\} · cuentas \$\{m\.cuentas\}/);
 });
+
+test("R278 · venta registrada ANTES de hacer completa la cuenta: no se cobra dos veces (tabla + cuenta completa)", async () => {
+  const cli = (await diana({ accion: "crear_cliente", nombre: "Doble Prueba", operationId: "op-r278-c" })).clienteId;
+  db.store.set(`alianza_clientes/${cli}`, { ...db.store.get(`alianza_clientes/${cli}`), servicios: [{ plataforma: "Netflix VIP", plataformaNombre: "Netflix VIP", correo: "doble@ejemplo.test", clave: "x" }] });
+  const v = await diana({ accion: "registrar_cobro", clienteId: cli, plataforma: "Netflix VIP", precio: "140", banco: "BAC", cobrado: true, fechaCobro: hoy, operationId: "op-r278-v" });
+  assert.equal(v.ok, true, JSON.stringify(v));
+  const costoDe = async () => (await sub({ accion: "listar_cobros" })).cobros.find((x) => x.id === v.cobroId);
+  await sub({ accion: "fijar_costo_cuenta", plataforma: "Netflix VIP", correo: "doble@ejemplo.test", costo: "73" });
+  const antes = await costoDe(); assert.notEqual(antes.costo, "L0.00", "sin cuenta completa lleva tabla");
+  const r = await sub({ accion: "guardar_cuenta_completa", plataforma: "Netflix VIP", correo: "doble@ejemplo.test", capacidad: 1, precio: "73", vence: actual.fin });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const desp = await costoDe(); assert.equal(desp.costo, "L0.00", "con cuenta completa ya no lleva tabla");
+});
