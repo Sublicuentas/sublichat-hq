@@ -44,6 +44,15 @@
 
   function fila(a, b) { return '<div class="pw-row al-fila"><span>' + a + '</span><b>' + b + '</b></div>'; }
   // R275 · una sola cifra: «Diana paga» y de dónde sale (ventas que registró + cuentas completas + clientes en cuentas Sublicuentas)
+  // R280 · revisar un corte cerrado: qué ventas llevaron tabla estando en una cuenta completa, y rebajarlo en el corte que corre
+  var revDobles = null;
+  function doblesHtml(v) { var hay = v.dobles.length;
+    return '<div class="fz-card" style="margin-top:10px;border:2px solid #111"><h3>Doble cobro · ' + esc(corteNombre(v.periodoId)) + '</h3>' +
+      (hay ? '<p class="fz-sub">Estas ventas llevaron precio de tabla aunque el cliente está en una cuenta completa de Diana (esa cuenta ya la paga entera):</p><table class="pw-t"><thead><tr><th>Cliente</th><th>Cuenta</th><th class="n">Cobró</th><th class="n">Se le cobró de más</th></tr></thead><tbody>' +
+        v.dobles.map(function (x) { return '<tr><td>' + esc(x.cliente) + '<small> ' + fecha(x.fechaCobro) + '</small></td><td>' + esc(x.plataforma) + '<br><small>' + esc(x.correo) + ' · cuenta ' + esc(x.cuentaPrecio) + '</small></td><td class="n">' + esc(x.cobrado) + '</td><td class="n"><b>' + esc(x.deMas) + '</b></td></tr>'; }).join('') +
+        '</tbody></table>' + fila('Diana pagó en ese corte', esc(v.aPagar)) + fila('<b>Se le cobró de más</b>', '<b class="al-rojo">' + esc(v.total) + '</b>') + fila('Lo correcto era', '<b>' + esc(v.quedaba) + '</b>') +
+        (v.ajusteAplicado ? '<p class="fz-sub">✅ Ajuste ya aplicado: ' + esc(v.ajusteAplicado.monto) + ' se rebaja en ' + esc(corteNombre(v.ajusteAplicado.periodoAplica)) + '.</p>' : '<button type="button" class="fz-btn" data-al-ajustar="' + esc(v.periodoId) + '">Rebajarle ' + esc(v.total) + ' en el corte que corre</button>')
+        : '<p class="fz-sub">✅ Ese corte no tiene doble cobro.</p>') + ' <button type="button" class="fz-btn sec" data-al-dobles-cerrar>Cerrar</button></div>'; }
   function resumenCorte(r) { var d = r.desglose; if (!d) return resumenCorteViejo(r);
     var lista = function (t) { return (r.cargos || []).filter(function (c) { return c.reparto === 'diana' && c.tipo === t; }).map(function (c) { return fila(esc(c.descripcion), esc(c.costo)); }).join(''); };
     var grupo = function (tit, g, det) { if (!g.n) return ''; return det ? '<details class="al-desp"><summary><b>' + tit + '</b> <small>' + g.n + '</small><span>' + esc(g.total) + '</span></summary>' + det + '</details>' : fila('<b>' + tit + '</b> <small>' + g.n + '</small>', esc(g.total)); };
@@ -51,6 +60,7 @@
     return '<div class="al-pagar" style="display:flex;justify-content:space-between;align-items:baseline;border:2px solid #111;border-radius:12px;padding:12px 14px;margin:6px 0 10px"><span style="font-weight:700">Diana paga</span><b class="al-rojo" style="font-size:24px">' + esc(r.aPagar) + '</b></div>' +
       '<p class="fz-sub" style="margin:0 0 6px">Sale de esto (toque cada grupo para ver el detalle):</p>' +
       grupo('Ventas y renovaciones que registró', d.ventas, ventasDet) + grupo('Cuentas completas', d.completas, lista('cuenta_completa')) + grupo('Clientes en cuentas de Sublicuentas', d.sublicuentas, lista('cuenta_sublicuentas')) +
+      (d.ajustes && d.ajustes.n ? d.ajustes.lista.map(function (a) { return fila('✅ ' + esc(a.descripcion), '<b>' + esc(a.monto) + '</b>'); }).join('') : '') +
       (d.otros && d.otros.total !== 'L0.00' ? fila('Otros', esc(d.otros.total)) : '') + fila('<b>Total</b>', '<b>' + esc(r.aPagar) + '</b>') +
       '<p class="fz-sub" style="margin:6px 0 0">Diana cobró ' + esc(r.ingresos) + ' a sus clientes (' + r.incluidos + ' cobros); eso es de ella y no suma aquí.</p>'; }
   function resumenCorteViejo(r) { return fila('Cobrado (' + r.incluidos + ')', esc(r.ingresos)) + fila('Costo de cuentas', esc(r.costos)) + fila('Ganancia', esc(r.utilidad)) + fila('Parte Diana', esc(r.parteDiana)) + fila('Parte Sublicuentas', esc(r.parteSublicuentas)) + (r.cargos || []).map(function (c) { return fila(esc(c.descripcion) + (c.reparto === '50/50' ? ' (50/50)' : ''), esc(c.costo)); }).join('') + fila('<b>Diana paga</b>', '<span class="al-rojo">' + esc(r.aPagar) + '</span>'); }
@@ -331,8 +341,8 @@
           (a.resumen.conPerdida ? '<div class="fz-form in"><label>Nota de revisión de la pérdida<input data-al-nota></label><button type="button" class="fz-btn" data-al-perdida="' + esc(corteAnterior()) + '">Autorizar cierre con pérdida</button></div>' : '') + '</div>' : '') +
         '<div class="fz-card"><h3>Cortes cerrados</h3>' + (datos.l.cortes.length ? '<table class="pw-t"><thead><tr><th>Corte</th><th>Cerrado</th><th class="n">Diana paga</th><th class="n">Avisó pago</th><th>Libro</th></tr></thead><tbody>' + datos.l.cortes.map(function (x) {
           var lib = x.libro === 'asentado' ? '<span class="fz-pill ok">En Pendientes</span>' : x.libro === 'sin_monto' ? '<span class="fz-pill">Sin monto</span>' : '<button type="button" class="fz-btn sec" data-al-libro="' + esc(x.periodoId) + '">Reintentar</button>';
-          return '<tr><td>' + esc(corteNombre(x.periodoId)) + '</td><td>' + fecha(x.cerradoAt) + '</td><td class="n"><b>' + esc(x.aPagar) + '</b></td><td class="n">' + esc(x.reportado) + '</td><td>' + lib + '</td></tr>';
-        }).join('') + '</tbody></table><p class="fz-sub">Cuando el dinero entre al banco, regístrelo en Pendientes (cliente «Publinexthn»), con la fecha real.</p><button type="button" class="fz-btn sec" data-fz-tab="pendientes">Ir a Pendientes</button>' : '<p class="fz-sub">Diana aún no ha cerrado cortes.</p>') + '</div>';
+          return '<tr><td>' + esc(corteNombre(x.periodoId)) + '</td><td>' + fecha(x.cerradoAt) + '</td><td class="n"><b>' + esc(x.aPagar) + '</b></td><td class="n">' + esc(x.reportado) + '</td><td>' + lib + ' <button type="button" class="fz-btn sec sm" data-al-dobles="' + esc(x.periodoId) + '">Revisar doble cobro</button></td></tr>';
+        }).join('') + '</tbody></table>' + (revDobles ? doblesHtml(revDobles) : '') + '<p class="fz-sub">Cuando el dinero entre al banco, regístrelo en Pendientes (cliente «Publinexthn»), con la fecha real.</p><button type="button" class="fz-btn sec" data-fz-tab="pendientes">Ir a Pendientes</button>' : '<p class="fz-sub">Diana aún no ha cerrado cortes.</p>') + '</div>';
     }
     if (sub === 'ventas') {
       var hoy = hoyHN();
@@ -651,6 +661,10 @@
     if (b.dataset.alPagado) { var f = prompt('Fecha en que Diana pagó (AAAA-MM-DD):', hoyHN()); if (!f) return; accion(b, function () { return api('confirmar_cobros', { ids: [b.dataset.alPagado], fechaCobro: f }); }); return; }
     if (b.dataset.alAnular) { var mo2 = prompt('Motivo para anular esta venta:', ''); if (!mo2) return; accion(b, function () { return api('anular_cobro', { cobroId: b.dataset.alAnular, motivo: mo2 }); }); return; }
     if (b.dataset.alAbrir) { entregando = b.dataset.alAbrir; pintar(); return; }
+    if (b.dataset.alDobles) { accion(b, function () { return api('revisar_corte_cerrado', { periodoId: b.dataset.alDobles }).then(function (v) { revDobles = v; }); }); return; } // R280
+    if (b.hasAttribute('data-al-dobles-cerrar')) { revDobles = null; pintar(); return; }
+    if (b.dataset.alAjustar) { if (!confirm('¿Rebajarle a Diana lo cobrado de más? Se descuenta en el corte que está corriendo.')) return;
+      var pid = b.dataset.alAjustar; accion(b, function () { return api('aplicar_ajuste_corte', { periodoId: pid }).then(function () { return api('revisar_corte_cerrado', { periodoId: pid }); }).then(function (v) { revDobles = v; }); }); return; }
     if (b.dataset.alCcent) { var fk = host.querySelector('[data-al-ccform="' + b.dataset.alCcent + '"]'), gk = function (k) { return fk.querySelector('[data-k="' + k + '"]').value.trim(); }; // R272
       if (!gk('plataforma') || !gk('correo') || !gk('capacidad') || !gk('precio') || !gk('vence')) { alert('Llene plataforma, correo, perfiles, precio y fecha de pago.'); return; }
       var bk = { pedidoId: b.dataset.alCcent, plataforma: gk('plataforma'), correo: gk('correo'), clave: gk('clave'), capacidad: Number(gk('capacidad')), precio: gk('precio').replace(/[L,\s]/gi, ''), vence: gk('vence') };
