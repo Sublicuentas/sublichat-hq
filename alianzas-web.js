@@ -284,7 +284,7 @@
       var q = datos.t.periodos.quincena, m = datos.t.periodos.mes, c = datos.c;
       return '<div class="al-kpis">' +
         kpi('Cobrado por Diana (quincena)', q.cobrado, q.ventas + ' nuevas · ' + q.renovaciones + ' renovaciones') +
-        kpi('Le toca a Sublicuentas (quincena)', q.cuota, 'costo + su parte de ganancia') + kpi('Cobrado del mes', m.cobrado, 'ganancia Diana ' + m.ganancia) +
+        kpi('Le toca a Sublicuentas (quincena)', q.cuota, q.cuentas ? 'ventas ' + q.cuotaTabla + ' · cuentas ' + q.cuentas : 'según su tabla') + kpi('Cobrado del mes', m.cobrado, 'ganancia Diana ' + m.ganancia) +
         kpi('Clientes de Diana', datos.t.clientes.total, datos.t.clientes.conServicioVigente + ' con servicio vigente') + '</div>' +
         (q.sinCosto ? '<div class="fz-card pw-aviso">' + q.sinCosto + ' cobro(s) de la quincena sin costo. <button type="button" class="fz-btn sec" data-al-sub="costos">Poner costos</button></div>' : '') +
         '<div class="fz-card"><h3>Corte en curso' + (c.periodoId ? ' · ' + esc(corteNombre(c.periodoId)) : '') + '</h3>' + (c.estado === 'ABIERTO' ? resumenCorte(c.resumen) + '<p class="fz-sub">Va sumando hasta el cierre. Lo atrasado de un corte sin cerrar se queda en ese corte (no se suma dos veces). Entra al libro solo cuando Diana lo cierre.</p>' : '<p class="fz-sub">' + esc(c.estado) + '</p>') + '</div>' +

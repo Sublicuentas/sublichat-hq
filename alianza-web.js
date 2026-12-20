@@ -164,8 +164,8 @@
         <div class="az-per-fila"><div class="az-seg" role="group">${PERIODOS.map(([k, n]) => `<button type="button" data-per="${k}" aria-pressed="${k === periodoInicio}">${n}</button>`).join('')}</div><span class="az-per-rango" id="azRango">🗓️ ${esc(rango)}</span></div>
         <div class="az-grid az-g4">
           ${kpi('Cobrado', p.cobrado, `${p.ventas + p.renovaciones} cobros · ticket ${p.ticket}`)}
-          ${kpi('Mi ganancia', p.ganancia, 'lo que cobré − mi tabla', true)}
-          ${kpi('Le doy a Sublicuentas', p.cuota, 'según mi tabla de precios')}
+          ${kpi('Mi ganancia', p.ganancia, p.cuentas ? 'lo que cobré − lo que le doy a Sublicuentas' : 'lo que cobré − mi tabla', true)}
+          ${kpi('Le doy a Sublicuentas', p.cuota, p.cuentas ? `ventas ${p.cuotaTabla} · cuentas ${p.cuentas}` : 'según mi tabla (las cuentas completas van por corte)')}
           ${kpi('Ventas / renovaciones', `${p.ventas} / ${p.renovaciones}`, `${t.clientes.activos} clientes activos · ${t.clientes.conServicioVigente} con servicio vigente`)}
         </div>
         ${p.sinCosto ? `<p class="az-aviso" style="margin-top:12px">${p.sinCosto} cobro(s) sin costo todavía: no entran en la ganancia hasta que Sublicuentas ponga el costo.</p>` : ''}
@@ -250,13 +250,13 @@
       const t = await api('tablero'); const m = t.periodos.mes, a = t.periodos.anio; if (yo !== navSeq) return;
       $('azVista').innerHTML = `<div class="az-grid az-g4">
           ${kpi('Mi ganancia del mes', m.ganancia, `Cobrado ${m.cobrado}`, true)}
-          ${kpi('Le doy a Sublicuentas (mes)', m.cuota, 'según mi tabla de precios')}
+          ${kpi('Le doy a Sublicuentas (mes)', m.cuota, m.cuentas ? `ventas ${m.cuotaTabla} · cuentas ${m.cuentas}` : 'según mi tabla de precios')}
           ${kpi('Mi ganancia del año', a.ganancia, `Cobrado ${a.cobrado}`)}
           ${kpi('Ticket medio del mes', m.ticket, `${m.ventas} nuevas · ${m.renovaciones} renovaciones`)}
         </div>
         <div class="az-card az-scroll" style="margin-top:12px"><h2>Por servicio <small>todo el historial</small></h2>
           ${t.porPlataforma.length ? `<table class="az-tabla"><thead><tr><th>Servicio</th><th class="num">Cobros</th><th class="num">Cobrado</th><th class="num">Le doy a Sublicuentas</th><th class="num">Ganancia</th><th class="num">Mi parte</th><th class="num">Sublicuentas</th></tr></thead><tbody>${t.porPlataforma.map((q) => `<tr><td>${esc(q.plataforma)}${q.sinCosto ? ` <span class="az-chip az-chip-av">${q.sinCosto} sin costo</span>` : ''}</td><td class="num">${q.cobros}</td><td class="num">${esc(q.ingreso)}</td><td class="num">${esc(q.costo)}</td><td class="num">${esc(q.utilidad)}</td><td class="num"><b>${esc(q.diana)}</b></td><td class="num">${esc(q.sublicuentas)}</td></tr>`).join('')}</tbody></table>` : '<div class="az-vacio">Todavía no hay cobros confirmados.</div>'}
-          <p class="az-nota">La ganancia de cada cobro es precio − costo de la cuenta, repartida 50/50. El costo lo pone Sublicuentas.</p></div>`;
+          <p class="az-nota">Mi ganancia = lo que cobré − lo que le doy a Sublicuentas (mi tabla por cada venta + mis cuentas completas + mis clientes en cuentas de Sublicuentas). Esta tabla por servicio muestra solo las ventas; las cuentas completas salen en Cortes.</p></div>`;
     },
 
     async cortes() {
