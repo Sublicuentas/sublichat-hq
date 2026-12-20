@@ -387,6 +387,25 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
   const leerCobros = async (allianceId) => {
     const [xs, alz, cbs] = await Promise.all([leerCobrosCrudos(allianceId), db.collection(C.ALZ).doc(allianceId).get(), db.collection(C.COM).where('allianceId', '==', allianceId).get()]);
     const tabla = tablaDianaDe(alz.exists ? alz.data() : null), combos = new Map(cbs.docs.map((d) => [d.id, d.data() || {}]));
+    // R278 · venta de un perfil en una cuenta completa de Diana: NO lleva tabla (la cuenta ya la paga completa en «Cuentas completas»).
+    // Antes solo se marcaba si la cuenta ya era «completa» el día de la venta; las que se hicieron completas después se cobraban dos veces.
+    const abiertos = xs.filter((x) => !x.corteId && !x.anulado && !x.deCuentaCompleta && x.costoOrigen !== 'editado');
+    if (abiertos.length) {
+      const ctas = (await db.collection(C.CTA).where('allianceId', '==', allianceId).get()).docs.map((d) => d.data() || {}).filter((c) => c.allianceId === allianceId && c.estado === 'activa');
+      if (ctas.length) {
+        const nk = (p) => String(p || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+        const fam = (p) => { const k = nk(p); return ['netflix', 'disney', 'hbo', 'max', 'prime', 'paramount', 'crunchyroll', 'vix', 'spotify', 'youtube', 'universal', 'viki', 'apple', 'canva', 'deezer'].find((f) => k.includes(f)) || k; };
+        const comp = new Set(ctas.map((c) => `${fam(c.plataforma)}|${String(c.correo || '').toLowerCase()}`));
+        const sinCorreo = abiertos.filter((x) => !x.cuentaCorreo && x.clienteId);
+        const clis = new Map();
+        if (sinCorreo.length) (await db.collection(C.CLI).where('allianceId', '==', allianceId).get()).docs.forEach((d) => clis.set(d.id, d.data() || {}));
+        for (const x of abiertos) {
+          let correo = String(x.cuentaCorreo || '').toLowerCase();
+          if (!correo && clis.has(x.clienteId)) { const svs = (clis.get(x.clienteId).servicios || []).filter((sv) => sv.correo && fam(sv.plataformaNombre || sv.plataforma) === fam(x.plataforma)); if (svs.length === 1) correo = String(svs[0].correo).toLowerCase(); }
+          if (correo && comp.has(`${fam(x.plataforma)}|${correo}`)) { x.deCuentaCompleta = true; x.cuentaCorreo = x.cuentaCorreo || correo; }
+        }
+      }
+    }
     return xs.map((x) => aplicarTabla(x, tabla, combos));
   };
   // R220 · Cargos del corte: costos fijos (Diana los paga completos, venda o no venda; p. ej. Netflix VIP) vigentes en el
