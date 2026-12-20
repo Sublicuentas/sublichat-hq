@@ -82,3 +82,11 @@ test("pantallas: HQ y portal muestran una sola cifra con desglose", () => {
   const w = leer("alianza-web.js"); assert.match(w, /const desgloseCorte = /); assert.match(w, /desgloseCorte\(r, actualCorte/);
   assert.match(leer("index.html"), /alianzas-web\.js\?v=20261219-r275/); assert.match(leer("alianza.html"), /alianza-web\.js\?v=r275/);
 });
+
+test("R276 · aviso de cierre: una sola cifra «Diana paga» con su desglose (sin Cobrado/Costo)", async () => {
+  db.store.delete(`alianza_cortes/publinexthn_${prev.id}`);
+  const r = await diana({ accion: "cerrar_corte", periodoId: prev.id, operationId: "op-r276-cierre" });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const av = [...db.store.values()].filter((x) => x.tipo === "corte_cerrado").pop();
+  assert.match(av.texto, /💰 Diana paga: L/); assert.match(av.texto, /Cuentas completas: L/); assert.doesNotMatch(av.texto, /Cobrado:|Costo:/);
+});
