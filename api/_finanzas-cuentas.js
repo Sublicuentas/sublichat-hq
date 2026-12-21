@@ -73,7 +73,8 @@ function filaCuenta(c, cfg = null, lotes = [], tarjeta = null, hoy = "") {
     ocupados: ocupadosDe(c), capacidad: Math.max(1, Number(c.capacidad || c.perfilesTotales || 1) || 1), // solo consulta
     configurada: !!cfg, modalidad: (cfg && cfg.modalidad) || "", moneda: (cfg && cfg.moneda) || "", frecuencia: cfg ? frecuencia : "",
     tarjeta: tarjeta ? { id: tarjeta.id, banco: tarjeta.banco, titular: tarjeta.titular, ultimos4: tarjeta.ultimos4 } : null,
-    costo: conCosto ? { fecha: ult.fecha, moneda: ult.moneda, montoMoneda: ult.costoTotalMoneda, costoHnl: ult.costoTotalHnl, tasa: ult.tasa, duracionDias: Number(ult.duracionDias) || 0, loteId: ult.id || ult.compraId } : null,
+    costo: conCosto ? { fecha: ult.fecha, moneda: ult.moneda, montoMoneda: ult.costoTotalMoneda, costoHnl: ult.costoTotalHnl, tasa: ult.tasa, duracionDias: Number(ult.duracionDias) || 0, loteId: ult.id || ult.compraId,
+      productoId: ult.productoId || "", proveedorId: ult.proveedorId || "", pago: ult.pago || "", cuentaPago: ult.cuentaPago || "", binanceHistorico: !!ult.binanceHistorico } : null, // R282 · para llenar solo el próximo pago
     estadoCosto: conCosto ? "con_costo" : "pendiente", compras: lotes.length, ultimaCompra: ult ? ult.fecha : "", proximoPago: proximo,
     pronto: !!(proximo && hoy && proximo <= en7), vencido: !!(proximo && hoy && proximo < hoy), porActivacion: puntual, sinFecha: puntual && !proximo,
     ...(plat === "primevideo" ? primeConSaldo(giftcardsDe(cfg, hoy), hoy) : {}), // R200i · gift cards SAR de Prime Video
