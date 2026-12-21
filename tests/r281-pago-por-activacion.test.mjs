@@ -18,3 +18,13 @@ test("mensual sigue igual: fecha de pago + 30 días", () => {
   const f = F.filaCuenta(c, { ...cfg, frecuencia: "mensual" }, [lote], null, "2026-12-21");
   assert.equal(f.proximoPago, "2027-01-08"); assert.equal(f.porActivacion, false);
 });
+
+test("R282 · pago rápido: la fila trae lo del último pago y el formulario arranca en la fecha del vencimiento", () => {
+  const f = F.filaCuenta(c, { ...cfg, frecuencia: "mensual" }, [{ ...lote, productoId: "p1", proveedorId: "pr1", pago: "banco", cuentaPago: "bac" }], null, "2026-12-21");
+  assert.equal(f.costo.productoId, "p1"); assert.equal(f.costo.proveedorId, "pr1"); assert.equal(f.costo.cuentaPago, "bac"); assert.equal(f.costo.pago, "banco");
+  const fs = require("node:fs"); const w = fs.readFileSync(new URL("../finanzas-web.js", import.meta.url), "utf8");
+  assert.match(w, /var fechaIni = venceYmd && venceYmd <= hoy \? venceYmd : hoy;/);
+  assert.match(w, /name="fecha" value="' \+ esc\(fechaIni\)/);
+  assert.match(w, /previa: x\.costo, vence: x\.proximoPago/);
+  assert.match(w, /pv\.cuentaPago === b\.id \? ' selected'/);
+});
