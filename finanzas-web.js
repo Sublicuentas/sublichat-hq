@@ -1018,7 +1018,8 @@
       // R202 · Si se paga por link/activación y hay producto de link, ese va primero; con tarjeta o gift card, la cuenta madre.
       var pLink = (mod === 'link' || mod === 'binance') && prods.find(function (p) { return p.modelo === 'link'; });
       if (pLink) pSel = pLink.id;
-      abrirCompra(pSel, { titulo: 'Registrar pago · ' + (P.nombre || ''), cuentaId: x.cuentaId, correo: x.correo, plan: x.plan, plataforma: x.plataforma, plataformaNombre: P.nombre, tarjeta: x.tarjeta, productos: prods, monedas: P.monedas, frecuencia: fr, moneda: (mod === 'binance' || mod === 'link') && (P.monedas || []).indexOf('USDT') >= 0 ? 'USDT' : mon, pago: mon === 'USDT' || mod === 'binance' || mod === 'link' ? 'binance_hist' : 'banco', alGuardar: recargar }); // R200i · activación/link = Binance ya pagado (USDT + Lempiras)
+      if (x.costo && x.costo.productoId && prods.some(function (p) { return p.id === x.costo.productoId; })) pSel = x.costo.productoId; // R282 · el mismo producto del último pago
+      abrirCompra(pSel, { titulo: 'Registrar pago · ' + (P.nombre || ''), cuentaId: x.cuentaId, correo: x.correo, plan: x.plan, plataforma: x.plataforma, plataformaNombre: P.nombre, tarjeta: x.tarjeta, productos: prods, monedas: P.monedas, frecuencia: fr, moneda: (mod === 'binance' || mod === 'link') && (P.monedas || []).indexOf('USDT') >= 0 ? 'USDT' : mon, pago: mon === 'USDT' || mod === 'binance' || mod === 'link' ? 'binance_hist' : 'banco', previa: x.costo, vence: x.proximoPago, alGuardar: recargar }); // R200i · R282 previa/vence · activación/link = Binance ya pagado (USDT + Lempiras)
       return;
     }
     if (acc === 'hist') { verHistorial({ cuentaId: id }, x.correo); return; }
@@ -1409,23 +1410,29 @@
     var monSel = ctx.moneda && monedas.indexOf(ctx.moneda) >= 0 ? ctx.moneda : monedas[0];
     var pagoSel = ctx.pago || 'banco';
     var dur = ctx.frecuencia != null ? FREC_DIAS[ctx.frecuencia] : null;
+    // R282 · pago rápido: la fecha de pago es la del vencimiento que tocaba (si ya llegó; si es adelantado, hoy) y el próximo pago
+    // sigue el mismo día del mes siguiente. Monto, moneda, forma de pago, banco, proveedor y producto salen del último pago (se pueden cambiar).
+    var pv = ctx.previa || null, venceYmd = /^\d{4}-\d{2}-\d{2}$/.test(ctx.vence || '') ? ctx.vence : '';
+    var fechaIni = venceYmd && venceYmd <= hoy ? venceYmd : hoy;
+    if (pv && pv.moneda && monedas.indexOf(pv.moneda) >= 0) monSel = pv.moneda;
+    if (pv && pv.pago) pagoSel = pv.binanceHistorico ? 'binance_hist' : pv.pago === 'banco' || pv.pago === 'binance' ? pv.pago : pagoSel;
     var cuenta = ctx.cuentaId ? '<div class="fz-cuenta-ro w2"><small>Cuenta vinculada (Control Maestro · solo lectura)</small><b>' + esc(ctx.correo || '') + '</b><span>' + esc(ctx.plataformaNombre || '') + (ctx.plan ? ' · ' + esc(ctx.plan) : '') + (ctx.tarjeta ? ' · ' + esc(ctx.tarjeta.banco) + ' •••• ' + esc(ctx.tarjeta.ultimos4) : '') + '</span></div>' : '';
     var html = '<div class="fz-form">' + cuenta +
       '<label class="w2">Producto<select name="productoId"><option value="">— elegir —</option>' + prods.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === prodId ? ' selected' : '') + '>' + esc(p.nombre) + ' · ' + esc((d.modelos[p.modelo] || {}).label || p.modelo) + '</option>'; }).join('') + '</select>' + fe('productoId') + '</label>' +
-      '<label>Fecha de pago<input type="date" name="fecha" value="' + esc(hoy) + '" max="' + esc(hoy) + '">' + fe('fecha') + '</label>' +
+      '<label>Fecha de pago<input type="date" name="fecha" value="' + esc(fechaIni) + '" max="' + esc(hoy) + '">' + fe('fecha') + '</label>' +
       '<label>Fecha de activación <small>(opcional)</small><input type="date" name="fechaActivacion" max="' + esc(hoy) + '">' + fe('fechaActivacion') + '</label>' +
       (ctx.cuentaId ? '<label>Próximo pago <small>(cubre hasta · puede cambiarlo)</small><input type="date" name="vigenciaHasta">' + fe('vigenciaHasta') + '</label>' // R201 · se calcula con la frecuencia y se puede editar
         : '<label>Vence / cubre hasta <small>(opcional)</small><input type="date" name="vigenciaHasta">' + fe('vigenciaHasta') + '</label>') + // R200i · activación: no se vuelve a pagar hasta que venza
       (ctx.cuentaId ? '<input type="hidden" name="cantidad" value="1">' : '<label>Cantidad<input type="number" name="cantidad" min="1" step="1" value="1" placeholder="Ej. 1">' + fe('cantidad') + '</label>') +
       '<label>Pagado con<select name="pago">' + [['banco', 'Banco / tarjeta (Lempiras o divisa)'], ['binance_hist', 'Binance USDT · ya pagado (histórico)'], ['binance', 'Binance USDT · descontar del saldo en Sublichat'], ['credito', 'A crédito (por pagar)'], ['inicial', 'Inventario inicial (ya lo tenía)']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === pagoSel ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
-      '<label>Proveedor<select name="proveedorId"><option value="">— sin proveedor —</option>' + (d.proveedores || []).filter(function (p) { return p.activo; }).map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.alias) + '</option>'; }).join('') + '</select>' + fe('proveedorId') + '</label>' +
+      '<label>Proveedor<select name="proveedorId"><option value="">— sin proveedor —</option>' + (d.proveedores || []).filter(function (p) { return p.activo; }).map(function (p) { return '<option value="' + esc(p.id) + '"' + (pv && pv.proveedorId === p.id ? ' selected' : '') + '>' + esc(p.alias) + '</option>'; }).join('') + '</select>' + fe('proveedorId') + '</label>' +
       '<label>Moneda<select name="moneda">' + monedas.map(function (x) { return '<option' + (x === monSel ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' + fe('moneda') + '</label>' +
-      '<label>Costo total<input type="number" name="costoTotal" min="0" step="any" inputmode="decimal">' + fe('costoTotal') + '</label>' +
-      '<label data-si="banco">Banco del libro<select name="bancoId"><option value="">— elegir —</option>' + (d.metodos || []).map(function (b) { return '<option value="' + esc(b.id) + '">' + esc(b.nombre) + '</option>'; }).join('') + '</select>' + fe('bancoId') + '</label>' +
+      '<label>Costo total' + (pv && pv.montoMoneda ? ' <small>(igual al último)</small>' : '') + '<input type="number" name="costoTotal" min="0" step="any" inputmode="decimal" value="' + (pv && Number(pv.montoMoneda) > 0 ? esc(pv.montoMoneda) : '') + '">' + fe('costoTotal') + '</label>' +
+      '<label data-si="banco">Banco del libro<select name="bancoId"><option value="">— elegir —</option>' + (d.metodos || []).map(function (b) { return '<option value="' + esc(b.id) + '"' + (pv && pv.cuentaPago === b.id ? ' selected' : '') + '>' + esc(b.nombre) + '</option>'; }).join('') + '</select>' + fe('bancoId') + '</label>' +
       '<label data-si="hist">Tasa HNL por USDT<input type="number" name="tasa" min="0" step="any" inputmode="decimal" placeholder="Ej. 28.00">' + fe('tasa') + '</label>' +
       '<label data-si="hist">o Lempiras que pagó<input type="number" name="hnlHist" min="0" step="any" inputmode="decimal" placeholder="Ej. 280">' + fe('hnlHist') + '</label>' +
       '<div class="fz-cuenta-ro" data-si="hist"><small>Equivalente en Lempiras</small><b data-equiv>—</b><span>Gasto ya pagado: no descuenta saldo de Binance ni de bancos.</span></div>' +
-      '<label data-si="divisa">Cargo real en Lempiras<input type="number" name="cargoHnl" min="0" step="any" inputmode="decimal" placeholder="Se calcula con la tasa BAC (USD)">' + fe('cargoHnl') + '</label>' +
+      '<label data-si="divisa">Cargo real en Lempiras<input type="number" name="cargoHnl" min="0" step="any" inputmode="decimal" placeholder="' + (pv && pv.costoHnl ? 'Último: L' + esc(Number(pv.costoHnl).toFixed(2)) : 'Se calcula con la tasa BAC (USD)') + '">' + fe('cargoHnl') + '</label>' +
       '<p class="fz-sub w2" data-si="divisa" data-tasa-bac></p>' +
       (dur != null ? '<input type="hidden" name="duracionDias" value="' + dur + '">' : '') +
       '<label class="w2">Referencia<input name="referencia" maxlength="80" placeholder="Comprobante o nota (opcional)"></label></div>' +
@@ -1464,7 +1471,9 @@
     function sumarMeses(ymd, n) { if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd || '') || !n) return ''; var p = ymd.split('-').map(Number), d = new Date(Date.UTC(p[0], p[1] - 1 + n, 1, 12)), fin = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0, 12)).getUTCDate(); d.setUTCDate(Math.min(p[2], fin)); return d.toISOString().slice(0, 10); }
     function proponerVence(m) {
       if (!ctx.cuentaId) return; var inp = m.querySelector('[name="vigenciaHasta"]'); if (!inp || inp.dataset.editado === '1') return;
-      var n = MESES_FREC[ctx.frecuencia]; inp.value = n ? sumarMeses(val(m, 'fechaActivacion') || val(m, 'fecha'), n) : '';
+      var n = MESES_FREC[ctx.frecuencia], base = val(m, 'fechaActivacion') || val(m, 'fecha');
+      if (n && venceYmd && !val(m, 'fechaActivacion') && base <= venceYmd && venceYmd <= sumarMeses(base, 1)) base = venceYmd; // R282 · pago adelantado: conserva el día de corte
+      inp.value = n ? sumarMeses(base, n) : '';
     }
     var opid = opId();
     modal(ctx.titulo || 'Registrar compra', html, async function (m) {
