@@ -360,7 +360,7 @@ export function previsualizarSimple(tipo, filas = [], { cuentas = [], existentes
   return { tipo, filas: out, resumen: { total: out.length, nuevos: n("nuevo"), actualizados: n("actualiza"), sinCambios: n("sin_cambios"), ambiguos: n("ambiguo"), sinCoincidencia: n("sin_coincidencia"), duplicados: n("duplicado"), conError: n("error"), ...(vipX ? { enControlMaestro: nv("control_maestro"), enBodega: nv("bodega"), enTelegram: nv("telegram"), sinAsignacion: nv("sin_asignacion") } : {}), ventasNuevas: 0, clientesNuevos: 0 } };
 }
 
-export const ACCIONES_PANEL = Object.freeze(["finp_avisos_pagos", "finp_simple_preview", "finp_simple_confirmar", "finp_panel", "finp_costear", "finp_config", "finp_vip_preview", "finp_vip_confirmar", "finp_vip_deshacer", "finp_vip_lista", "finp_vip_editar", "finp_vip_reemplazar", "finp_vip_bodega_preview", "finp_vip_bodega_pasar", "finp_vip_reemplazo_nuevo", "finp_reporte", "finp_importaciones", "finp_spf_lista", "finp_spf_guardar", "finp_hbo_lista", "finp_hbo_guardar", "finp_cuentas_lista", "finp_cuenta_config", "finp_cuenta_historial", "finp_ganancias", "finp_ganancias_cuenta", "finp_ganancias_excel", "finp_excel_financiero", "finp_ganancias_plataforma", "finp_auditoria_cartera", "finp_costo_conciliar", "finp_costo_conciliar_quitar", "finp_rentabilidad", "finp_tasa_bac", "finp_giftcard_guardar"]); // R200g · tasa BAC Honduras // R196n · HBO Max: tarjeta o activación // R196f · Spotify Familiar
+export const ACCIONES_PANEL = Object.freeze(["finp_avisos_pagos", "finp_simple_preview", "finp_simple_confirmar", "finp_panel", "finp_costear", "finp_config", "finp_vip_preview", "finp_vip_confirmar", "finp_vip_deshacer", "finp_vip_lista", "finp_vip_editar", "finp_vip_eliminar", "finp_vip_reemplazar", "finp_vip_bodega_preview", "finp_vip_bodega_pasar", "finp_vip_reemplazo_nuevo", "finp_reporte", "finp_importaciones", "finp_spf_lista", "finp_spf_guardar", "finp_hbo_lista", "finp_hbo_guardar", "finp_cuentas_lista", "finp_cuenta_config", "finp_cuenta_historial", "finp_ganancias", "finp_ganancias_cuenta", "finp_ganancias_excel", "finp_excel_financiero", "finp_ganancias_plataforma", "finp_auditoria_cartera", "finp_costo_conciliar", "finp_costo_conciliar_quitar", "finp_rentabilidad", "finp_tasa_bac", "finp_giftcard_guardar"]); // R200g · tasa BAC Honduras // R196n · HBO Max: tarjeta o activación // R196f · Spotify Familiar
 
 // ---------------- R200g · Tasa del dólar de BAC Honduras (compra/venta) para convertir pagos en USD a Lempiras.
 // Fuente pública de BAC Credomatic (XML por país). Se guarda una vez por día en `fin_tasas/bac_{fecha}` para que el
@@ -625,6 +625,28 @@ export async function handlePanel(db, accion, body, identity, authUser, res, d) 
       filas.sort((a, b) => String(a.proximoPagoProveedor || "9999").localeCompare(String(b.proximoPagoProveedor || "9999")) || a.correo.localeCompare(b.correo));
       const porPagina = 25, pagina = Math.max(1, Math.floor(Number(body.pagina) || 1));
       return ok({ conteo, total: filas.length, pagina, paginas: Math.max(1, Math.ceil(filas.length / porPagina)), porPagina, filas: filas.slice((pagina - 1) * porPagina, pagina * porPagina) });
+    }
+
+    // R284 · Eliminar un Netflix VIP que NO es de Sublicuentas: el registro de Finanzas (y, si se pide, la unidad de Control Maestro/Bodega)
+    // va a la papelera (fin_papelera) y deja de salir y de contarse. Nunca si tiene clientes asignados en Control Maestro.
+    if (accion === "finp_vip_eliminar") {
+      if (identity.role !== "sublicuentas") throw errUsuario("Solo Sublicuentas elimina cuentas.", 403);
+      const cmId = String(body.cmId || "").replace(/[\/]/g, "").slice(0, 200); if (!cmId) throw errUsuario("Falta la cuenta.");
+      const tambienCM = body.tambienControlMaestro === true, motivo = txt(body.motivo, 200) || "No es de Sublicuentas";
+      const r = await db.runTransaction(async (tx) => {
+        const refF = col("fin_vip_extras").doc(cmId), refI = col("inventario").doc(cmId);
+        const [sF, sI] = await Promise.all([tx.get(refF), tx.get(refI)]);
+        const inv = sI.exists ? sI.data() || {} : null, esVipInv = !!inv && String(inv.plataforma || "") === "vipnetflix";
+        if (!sF.exists && !esVipInv) throw errUsuario("Esa cuenta ya no existe.");
+        const cls = esVipInv ? (Array.isArray(inv.clientes) ? inv.clientes : []).filter(Boolean) : [];
+        if (cls.length) throw errUsuario(`Tiene ${cls.length} cliente(s) en Control Maestro (${cls.map((c) => c.nombre || "sin nombre").slice(0, 3).join(", ")}). Quítelos primero si de verdad no es suya.`);
+        const correo = (sF.exists && sF.data().correo) || (inv && inv.correo) || "";
+        if (sF.exists) { tx.set(col("fin_papelera").doc(), { coleccion: "fin_vip_extras", docId: cmId, correo, datos: sF.data(), motivo, borradoAt: ahora, borradoPor: actor }); tx.delete(refF); }
+        if (tambienCM && esVipInv) { tx.set(col("fin_papelera").doc(), { coleccion: "inventario", docId: cmId, correo, datos: inv, motivo, borradoAt: ahora, borradoPor: actor }); tx.delete(refI); }
+        tx.set(col("fin_auditoria").doc(), { accion: "finp_vip_eliminar", cmId, correo, motivo, controlMaestro: tambienCM && esVipInv, at: ahora, por: actor });
+        return { correo, finanzas: sF.exists, controlMaestro: tambienCM && esVipInv };
+      });
+      return ok(r);
     }
 
     if (accion === "finp_vip_editar") {
