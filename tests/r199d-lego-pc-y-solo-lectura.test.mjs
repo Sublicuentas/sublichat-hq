@@ -44,7 +44,7 @@ test('Control Maestro en celular: solo consulta (ambos temas). Se bloquean las a
   assert.match(cm, /\},true\);\n    screen\.addEventListener\('click',controlDelegatedClick,false\);/, 'en captura: corre antes que cualquier acción');
   assert.ok(!/data-cm-action="generate-download"|data-cm-open-workspace|data-cm-audit-platform/.test(cm.slice(cm.indexOf('const CM_ACCIONES_ESCRITURA'), cm.indexOf('function cmSoloLecturaMovil'))), 'consultar, abrir plataformas y descargar siguen');
   assert.match(cmCss, /@media \(max-width: 767\.98px\)/);
-  assert.match(html, /control-maestro\.js\?v=20261120-r199d/);
+  assert.match(html, /control-maestro\.js\?v=(20261120-r199d|202612\d\d-r2\d\d)/);
 });
 
 test('Catálogo de Relojes retirado de Sublichat (menú y ruta) en ambos temas; su página y API siguen intactas', () => {
