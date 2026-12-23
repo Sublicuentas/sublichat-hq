@@ -10,8 +10,8 @@
   const RENEW_API='/api/renovar';
   const BUILD='CONTROL-MAESTRO-COMPARTIDO-20261023-72';
   // Regla de negocio: Sublicuentas y Geisell tienen control maestro; la
-  // auditoría por cuenta ahora se solicita 1 vez al mes (antes cada 15 días).
-  const REVIEW_CYCLE_DAYS=30;
+  // auditoría por cuenta cada 15 días (R285: vuelve a 15 días por pedido del dueño).
+  const REVIEW_CYCLE_DAYS=15;
   // Dibujar miles de filas de una sola vez bloqueaba el hilo principal y hacía
   // que hasta el botón de pantalla completa pareciera averiado. El conteo y la
   // búsqueda siguen usando TODAS las cuentas; solamente el DOM se pagina.
@@ -787,7 +787,9 @@
       // Una diferencia administrativa corregida no invalida la revisión real del
       // proveedor. Sí se solicita otra revisión si cambian los clientes o aparecen
       // más diferencias que las guardadas anteriormente.
-      const reviewDataChanged=!!revision&&(Number(revision.clientesEsperados)!==roster.length||internalIssueCount>Number(revision.diferencias||0));
+      // R285 · vender o quitar un cliente NO borra la revisión: la cuenta sigue revisada hasta que se cumplan los 15 días.
+      // Solo se pide otra revisión antes si aparecen MÁS diferencias que las que había al revisarla.
+      const reviewDataChanged=!!revision&&internalIssueCount>Number(revision.diferencias||0);
       const reviewDue=!revision||reviewAge>=REVIEW_CYCLE_DAYS||reviewDataChanged;
       const occupied=g.inventoryAccounts.length?g.invClients.length:(g.services.length||g.excelRows.length);
       const maxExcelProfile=Math.max(0,...g.excelRows.map((x)=>Number(x.profile)||0));
@@ -1051,7 +1053,7 @@
     const dates=accountReviewDates(review.revisadoAt);
     let result;
     if(review.resultado==='incidencia')result={tone:'bad',label:'⚠️ INCIDENCIA',rowText:`Revisada: ${dates.reviewed}`,detail:`Incidencia registrada el ${dates.reviewed}.`,reviewed:dates.reviewed,next:dates.next,isReviewed:false};
-    else if(a.reviewDataChanged)result={tone:'due',label:'🕒 TOCA REVISAR',rowText:'Cambió la asignación',detail:`La cuenta cambió después de revisarla el ${dates.reviewed}.`,reviewed:dates.reviewed,next:dates.next,isReviewed:false};
+    else if(a.reviewDataChanged)result={tone:'due',label:'🕒 TOCA REVISAR',rowText:'Hay diferencias nuevas',detail:`Aparecieron diferencias nuevas después de revisarla el ${dates.reviewed}.`,reviewed:dates.reviewed,next:dates.next,isReviewed:false};
     else if(a.reviewDue)result={tone:'due',label:'🕒 TOCA REVISAR',rowText:`Venció: ${dates.next}`,detail:`Revisada: ${dates.reviewed} · debía revisarse: ${dates.next}`,reviewed:dates.reviewed,next:dates.next,isReviewed:false};
     else result={tone:'ok',label:'✅ REVISADA',rowText:`Próxima: ${dates.next}`,detail:`Revisada: ${dates.reviewed} · próxima revisión: ${dates.next}`,reviewed:dates.reviewed,next:dates.next,isReviewed:true};
     if(a)a._reviewScheduleCache=result;
@@ -1183,7 +1185,7 @@
     if(a.overCapacity)list.push('🚨 Sobre capacidad');
     if(a.rosterIssues)list.push(`👥 ${a.rosterIssues} por revisar`);
     if(a.recordedIncident)list.push('⚠️ Incidencia manual abierta');
-    if(a.reviewDataChanged)list.push('🔄 Cambió desde la última revisión');
+    if(a.reviewDataChanged)list.push('🔄 Diferencias nuevas desde la última revisión');
     if(!list.length)list.push('✅ Base interna coincide');
     return list.map((x)=>`<span class="cm-account-issue ${a.issueCount?'bad':'ok'}">${esc(x)}</span>`).join('');
   }
