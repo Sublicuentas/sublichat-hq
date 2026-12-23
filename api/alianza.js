@@ -448,7 +448,7 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const [cs, completas] = await Promise.all([db.collection(C.CLI).where('allianceId', '==', allianceId).get(), correosCompletas(allianceId)]);
     const out = [];
     cs.docs.forEach((d) => { const c = d.data() || {}; if (c.allianceId !== allianceId || c.estado === 'inactivo') return;
-      (c.servicios || []).forEach((x, i) => { if (!x || !x.inventarioId || completas.has(String(x.correo || '').toLowerCase())) return; out.push({ clienteId: d.id, codigo: c.codigo || '', nombre: c.nombre || '', idx: i, key: svKey(x, i), sv: x }); }); });
+      (c.servicios || []).forEach((x, i) => { if (!x || !(x.inventarioId || x.cuentaSubManual) || completas.has(String(x.correo || '').toLowerCase())) return; out.push({ clienteId: d.id, codigo: c.codigo || '', nombre: c.nombre || '', idx: i, key: svKey(x, i), sv: x }); }); });
     return out;
   };
   // Cuánto debe Diana por cada servicio en cuenta Sublicuentas en ese período (con lo que ya cubren sus ventas registradas).
@@ -623,8 +623,8 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const id = huellaCuenta(plat, correo), ref = db.collection(C.ALZ).doc(allianceId);
     const pend = await cobrosAbiertosDe(allianceId, (x) => String(x.cuentaCorreo || '').toLowerCase() === correo.toLowerCase() && mismaPlat(x.plataforma, plat) && (!x.costoVerificado || x.costoOrigen === 'pendiente' || x.costoOrigen === 'cuenta')); // R274
     await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref); const actual = ((snap.exists && snap.data()) || {}).costosCuenta || {}; // R286 · leer antes de escribir (Firestore lo exige)
       pend.forEach((x) => tx.set(x.ref, { costoCentavos: c, costoVerificado: true, costoOrigen: 'cuenta' }, { merge: true }));
-      const snap = await tx.get(ref); const actual = ((snap.exists && snap.data()) || {}).costosCuenta || {};
       tx.set(ref, { costosCuenta: { ...actual, [id]: { costoCentavos: c, plataforma: plat, cuenta: enmascarar(correo), por: actor.usuario, at: ahora } } }, { merge: true });
       auditar(tx, db, actor, { allianceId, accion: 'fijar_costo_cuenta', objetivo: `${C.ALZ}/${allianceId}`, antes: actual[id] ? { costoCentavos: actual[id].costoCentavos } : null, despues: { plataforma: plat, cuenta: enmascarar(correo), costoCentavos: c } }, ahora);
     });
@@ -1731,6 +1731,43 @@ async function handleAlianza(db, actor, b, res, { ahora = new Date().toISOString
     const cuentas = snap.docs.map((d) => ({ id: d.id, d: d.data() || {} })).map(({ id, d }) => ({ id, correo: String(d.correo || ''), capacidad: Math.max(1, Number(d.capacidad) || 1), ocupados: Array.isArray(d.clientes) ? d.clientes.length : Number(d.ocupados || 0), libres: libresDe(d), proveedor: String(d.proveedor || '') }))
       .filter((x) => x.libres > 0 && x.correo).sort((a, b2) => b2.libres - a.libres || a.correo.localeCompare(b2.correo)).slice(0, 300);
     return ok({ plataforma: plat, nombre: PLATS_ENTREGA[plat], cuentas });
+  }
+
+  // R286 · Entregar una cuenta escrita a mano (la que se está creando en ese momento, p. ej. Spotify que no está en el Inventario):
+  // correo, clave, perfil, PIN y el costo de la cuenta. Queda en la ficha como «cuenta Sublicuentas» (Diana la paga con su tabla).
+  if (accion === 'entregar_cuenta' && !b.inventarioId && b.manual && typeof b.manual === 'object') {
+    const bloqueo = soloSub(); if (bloqueo) return bloqueo;
+    const aid = actor.allianceId;
+    const operationId = idSeguro(b.operationId); if (!operationId || operationId.length < 8) return no(400, 'Falta operationId.');
+    const venceYmd = txt(b.vence, 10); try { M.periodoCorte(venceYmd); } catch (_) { return no(400, 'Elija hasta cuándo es la cuenta.'); }
+    const perfil = txt(b.perfil, 60), pin = txt(b.pin, 12); if (pin && !/^\d{4,8}$/.test(pin)) return no(400, 'El PIN lleva solo números (4 a 8).');
+    const plat = String(b.manual.plataforma || ''), nombreP = PLATS_ENTREGA[plat]; if (!nombreP) return no(400, 'Elija el servicio.');
+    const correo = txt(b.manual.correo, 120).toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return no(400, 'Escriba el correo de la cuenta.');
+    const clave = String(b.manual.clave || '').slice(0, 120);
+    let costoC = null; if (b.manual.costo != null && String(b.manual.costo).trim() !== '') { try { costoC = centavos(b.manual.costo, 'Costo de la cuenta'); } catch (e) { return no(400, e.publico); } }
+    const cliRef = db.collection(C.CLI).doc(String(b.clienteId || '').replace(/[\/]/g, '').slice(0, 200) || '-');
+    const opRef = db.collection(C.OPS).doc(`${aid}_${operationId}`), alzRef = db.collection(C.ALZ).doc(aid);
+    const r = await db.runTransaction(async (tx) => {
+      const op = await tx.get(opRef); if (op.exists) return { duplicado: true, ...(op.data() || {}) };
+      const cs = await tx.get(cliRef); const alz = costoC != null ? await tx.get(alzRef) : null;
+      if (!cs.exists || (cs.data() || {}).allianceId !== aid) return { error: 'Ese cliente no es de Publinexthn.' };
+      const cd = cs.data() || {}, compraId = `entrega-${operationId}`.slice(0, 120);
+      const nuevo = { compraId, plataforma: plat, plataformaNombre: nombreP, fechaRenovacion: dmy(venceYmd), correo, clave, perfil, nombrePerfil: perfil || cd.nombre, pinPerfil: pin, cuentaSubManual: true, tablaDesde: M.hoyHN(new Date(ahora)), origenCuenta: 'sublicuentas', cuentaRef: `${nombreP} · ${correo.slice(0, 60)}${perfil ? ' · perfil ' + perfil : ''}`.slice(0, 120), entregadoAt: ahora, entregadoPor: actor.usuario, origenEntrega: 'sublicuentas' };
+      const servicios = Array.isArray(cd.servicios) ? cd.servicios.slice() : [];
+      const i = servicios.findIndex((x) => (x.plataforma === plat || claveP(x.plataformaNombre || '') === claveP(nombreP)) && !x.correo && !x.inventarioId);
+      if (i >= 0) servicios[i] = { ...servicios[i], ...nuevo, compraId: servicios[i].compraId || compraId, precioReferenciaCentavos: servicios[i].precioReferenciaCentavos }; else servicios.push(nuevo);
+      let token = cd.tokenAcceso;
+      if (!token) { token = require('crypto').randomBytes(16).toString('base64url'); tx.set(db.collection('enlaces').doc(token), { tipo: 'beneficiario', beneficiarioKey: 'titular', coleccion: C.CLI, allianceId: aid, clienteId: cs.id, activo: true, creadoAt: ahora }); }
+      tx.set(cliRef, { servicios, tokenAcceso: token, actualizadoAt: ahora }, { merge: true });
+      if (costoC != null) { const actual = ((alz.exists && alz.data()) || {}).costosCuenta || {}, hid = huellaCuenta(nombreP, correo);
+        tx.set(alzRef, { costosCuenta: { ...actual, [hid]: { costoCentavos: costoC, plataforma: nombreP, cuenta: enmascarar(correo), por: actor.usuario, at: ahora } } }, { merge: true }); }
+      tx.set(opRef, { clienteId: cs.id, manual: true, accion: 'entregar_cuenta', at: ahora });
+      auditar(tx, db, actor, { allianceId: aid, accion: 'entregar_cuenta', objetivo: `${C.CLI}/${cs.id}`, despues: { plataforma: nombreP, manual: true, cuenta: enmascarar(correo), perfil: perfil || null, vence: venceYmd, conClave: !!clave, costoCentavos: costoC }, operationId }, ahora);
+      avisar(tx, db, { para: 'alianza', allianceId: aid, tipo: 'cuenta_entregada', ref: cs.id, texto: `🎁 Sublicuentas le entregó una cuenta\n${cd.codigo} ${cd.nombre} · ${nombreP}${perfil ? ' · perfil ' + perfil : ''}\nVence: ${dmy(venceYmd)}\nLos accesos ya están en la ficha del cliente. Usted pone el precio cuando le cobre.` }, ahora);
+      return { duplicado: false, clienteId: cs.id, codigo: cd.codigo, plataforma: nombreP, token, manual: true };
+    });
+    if (r.error) return no(409, r.error);
+    return ok(r);
   }
 
   if (accion === 'entregar_cuenta') {
