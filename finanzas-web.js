@@ -1084,7 +1084,7 @@
     var rows = r.filas.map(function (f) {
       return '<tr><td><b>' + esc(f.correo) + '</b>' + (f.madre ? '<small>Cuenta madre: ' + esc(f.madre) + '</small>' : '') + '</td><td>' + esc(f.cliente || '—') + (f.sinInventario ? '<small>' + (f.estadoCM === 'sin_asignacion' ? 'Sin asignación comercial' : 'Asignada en Telegram · sin unidad en Bodega') + '</small>' : '') + '</td><td>' + esc(f.proveedor || '—') + '</td><td class="n">' + (f.moneda === 'USD' ? (f.costoMensualUsd != null ? esc(f.costoMensualUsd) + ' USD' : '—') : U(f.costoMensualUsdt)) + '<small>' + (f.costoMensualHnl ? L(f.costoMensualHnl, true) : f.moneda === 'USD' ? 'L pendiente' : '') + (f.ultimos4 ? ' · BAC •••• ' + esc(f.ultimos4) : '') + '</small></td>' +
         '<td>' + fecha(f.proximoPagoProveedor) + '</td><td>' + esc(f.loteId || '—') + '</td><td class="c">' + pill(ESTADO_VIP, f.estado) + '</td><td class="c"><div class="fz-menu"><button type="button" class="fz-ib" data-fz-menu aria-label="Opciones">' + ico('dots') + '</button>' +
-        '<div class="fz-menu-l"><button type="button" data-fz-vip="editar" data-id="' + esc(f.cmId) + '">Editar</button><button type="button" data-fz-vip="reemplazar" data-id="' + esc(f.cmId) + '">Reemplazar por correo nuevo</button><button type="button" data-fz-vip="baja" data-id="' + esc(f.cmId) + '"' + (f.estado === 'sin_registro' || f.estado === 'baja' ? ' disabled' : '') + '>Dar de baja</button><button type="button" data-fz-vip="historial" data-id="' + esc(f.cmId) + '">Historial</button></div></div></td></tr>';
+        '<div class="fz-menu-l"><button type="button" data-fz-vip="editar" data-id="' + esc(f.cmId) + '">Editar</button><button type="button" data-fz-vip="reemplazar" data-id="' + esc(f.cmId) + '">Reemplazar por correo nuevo</button><button type="button" data-fz-vip="baja" data-id="' + esc(f.cmId) + '"' + (f.estado === 'sin_registro' || f.estado === 'baja' ? ' disabled' : '') + '>Dar de baja</button><button type="button" data-fz-vip="historial" data-id="' + esc(f.cmId) + '">Historial</button><button type="button" data-fz-vip="eliminar" data-id="' + esc(f.cmId) + '" style="color:#b91c1c">🗑 Eliminar (no es mía)</button></div></div></td></tr>';
     }).join('');
     var pag = '<div class="fz-pag"><span>' + r.total + ' extra(s) · página ' + r.pagina + ' de ' + r.paginas + '</span><button type="button" class="fz-btn sec sm" data-fz-pag="-1"' + (r.pagina <= 1 ? ' disabled' : '') + '>Anterior</button><button type="button" class="fz-btn sec sm" data-fz-pag="1"' + (r.pagina >= r.paginas ? ' disabled' : '') + '>Siguiente</button></div>';
     return cab + '<div class="fz-tw"><table class="fz-t"><thead><tr><th>Correo / ID extra</th><th>Cliente (Control Maestro)</th><th>Proveedor</th><th class="n">Costo mensual</th><th>Próximo cobro proveedor</th><th>Lote</th><th class="c">Estado</th><th></th></tr></thead><tbody>' +
@@ -1176,6 +1176,15 @@
   async function confirmarSimple() {
     var imp = st.imp; if (!imp || !imp.pvs) return;
     if (!imp.confirmo) { toast('Marque la confirmación.', true); return; }
+    // R284 · si quitó cuentas, se vuelve a revisar el archivo SIN ellas y se confirma eso (nunca se suben las quitadas)
+    var qs = Object.keys(imp.quitar || {}).filter(function (k) { return imp.quitar[k]; });
+    if (qs.length) {
+      imp.todas = imp.todas || imp.payload.filas;
+      imp.payload = Object.assign({}, imp.payload, { filas: imp.todas.filter(function (f) { return !imp.quitar[f._fila]; }) });
+      try { var pv = await api('finp_simple_preview', Object.assign({}, imp.payload, { tasa: Number(imp.tasa) || 0, resoluciones: imp.res })); imp.pvs = pv; imp.hash = pv.hash; }
+      catch (e) { toast(e.message, true); return; }
+      if (!(pv.resumen.nuevos + pv.resumen.actualizados)) { toast('Sin las cuentas quitadas no queda nada que subir.', true); pintar(); return; }
+    }
     try { var r = await api('finp_simple_confirmar', Object.assign({}, imp.payload, { tasa: Number(imp.tasa) || 0, resoluciones: imp.res, hash: imp.hash, confirmo: true })); toast(r.tipo === 'vip' ? 'Importado: ' + r.aplicados + ' registro(s) VIP · ' + (r.vinculadas || 0) + ' vinculados · ' + (r.sinAsignacion || 0) + ' sin asignación comercial. 0 ventas y 0 clientes creados.' : 'Importado: ' + r.aplicados + ' cuenta(s) existentes. 0 ventas y 0 clientes creados.'); st.imp = null; st.jobs = null; st.vip.res = null; cargar(true); }
     catch (e) { toast(e.message, true); }
   }
@@ -1192,8 +1201,23 @@
     if (amb.length) html += '<h4 class="fz-h4">Correo repetido en Control Maestro: elija la cuenta</h4>' + amb.map(function (x) { return '<div class="fz-amb"><span>Fila ' + x.fila + ' · <b>' + esc(x.correo) + '</b></span><select data-fz-res="' + x.fila + '"><option value="">— elegir —</option>' + x.candidatos.map(function (k) { return '<option value="' + esc(k.id) + '"' + (imp.res[x.fila] === k.id ? ' selected' : '') + '>' + esc(k.id + ' · ' + (k.cliente || 'sin cliente')) + '</option>'; }).join('') + '</select></div>'; }).join('') + '<button type="button" class="fz-btn sec sm" data-fz="previasimple">Aplicar y revisar de nuevo</button>';
     var VINC = { control_maestro: 'Control Maestro', bodega: 'Bodega VIP', telegram: 'Asignada en Telegram (solo Finanzas)', sin_asignacion: 'Sin asignación comercial' };
     var est = { nuevo: ['Nuevo', 'ok'], actualiza: ['Actualiza', 'ok'], sin_cambios: ['Sin cambios', 'gris'], ambiguo: ['Ambiguo', 'warn'], sin_coincidencia: ['Sin coincidencia', 'pend'], duplicado: ['Duplicado', 'pend'], error: ['Error', 'pend'] };
+    // R284 · las ~500 filas: filtro (con cliente / sin cliente / quitadas), buscador, páginas de 100 y «Quitar» para las que no son suyas
+    imp.quitar = imp.quitar || {}; imp.filtro = imp.filtro || 'todos'; imp.pag = imp.pag || 1;
+    var tieneCli = function (x) { return !!x.cliente; }, nq = Object.keys(imp.quitar).filter(function (k) { return imp.quitar[k]; }).length;
+    var qq = String(imp.q || '').toLowerCase().trim();
+    var vis = r.filas.filter(function (x) { var qu = !!imp.quitar[x.fila];
+      if (imp.filtro === 'quitadas' ? !qu : qu) return false;
+      if (imp.filtro === 'con' && !tieneCli(x)) return false; if (imp.filtro === 'sin' && tieneCli(x)) return false;
+      return !qq || String(x.correo || '').toLowerCase().indexOf(qq) >= 0 || String(x.cliente || '').toLowerCase().indexOf(qq) >= 0; });
+    var nCon = r.filas.filter(function (x) { return !imp.quitar[x.fila] && tieneCli(x); }).length, nSin = r.filas.filter(function (x) { return !imp.quitar[x.fila] && !tieneCli(x); }).length;
+    var paginas = Math.max(1, Math.ceil(vis.length / 100)); if (imp.pag > paginas) imp.pag = paginas;
+    html += '<div class="fz-acc" style="flex-wrap:wrap;gap:6px;margin:8px 0">' + [['todos', 'Todas', r.filas.length - nq], ['con', '👤 Con cliente', nCon], ['sin', '— Sin cliente', nSin], ['quitadas', '🗑 Quitadas', nq]].map(function (f) { return '<button type="button" class="fz-btn ' + (imp.filtro === f[0] ? '' : 'sec ') + 'sm" data-fz-impfiltro="' + f[0] + '">' + f[1] + ' ' + f[2] + '</button>'; }).join('') +
+      '<input class="fz-in" type="search" data-fz-impq placeholder="Buscar correo o cliente" value="' + esc(imp.q || '') + '" style="min-width:220px">' +
+      (nSin ? '<button type="button" class="fz-btn sec sm" data-fz-quitarsin="1">🗑 Quitar todas las sin cliente (' + nSin + ')</button>' : '') + '</div>' +
+      (nq ? '<p class="fz-sub">🗑 ' + nq + ' cuenta(s) quitada(s): no se van a subir. Al confirmar se vuelve a revisar sin ellas.</p>' : '');
     html += '<div class="fz-tw"><table class="fz-t sm"><thead><tr><th>Fila</th><th>Correo</th><th>' + (vip ? 'Vínculo / cliente' : 'Cliente (Control Maestro)') + '</th>' + (propio ? '<th>Cuenta madre</th><th>Cobro</th><th class="n">USD</th><th class="n">L</th>' : vip ? '<th>Proveedor</th><th>Renovación</th><th class="n">USDT</th><th class="n">L</th>' : '<th>Banco</th><th>Tarjeta</th><th>Cobro</th><th class="n">USD</th><th class="n">L</th>') + '<th>Estado</th><th>Detalle</th></tr></thead><tbody>' +
-      r.filas.slice(0, 200).map(function (x) { var d = x.datos || {}; return '<tr><td>' + x.fila + '</td><td>' + esc(x.correo) + '</td><td>' + (vip && x.vinculo ? '<b>' + esc(VINC[x.vinculo] || '') + (x.bodega ? ' · ' + esc(x.bodega) : '') + '</b>' + (x.cliente ? '<small>' + esc(x.cliente) + '</small>' : '') : esc(x.cliente || '—')) + '</td>' + (vip ? '<td>' + esc(propio ? (d.madreCorreo || '—') : (d.proveedor || '—')) + '</td><td>' + (d.proximoPagoProveedor ? fecha(d.proximoPagoProveedor) : '—') + '</td><td class="n">' + (propio ? (d.costoMensualUsd != null ? esc(d.costoMensualUsd) : '—') : (d.costoMensualUsdt != null ? esc(d.costoMensualUsdt) : '—')) + '</td><td class="n">' + (d.costoMensualHnl != null ? L(d.costoMensualHnl, true) : '—') + '</td>' : '<td>' + esc(d.banco || '—') + '</td><td>' + (d.ultimos4 ? '•••• ' + esc(d.ultimos4) : '—') + '</td><td>' + (d.fechaCobro ? fecha(d.fechaCobro) : '—') + '</td><td class="n">' + (d.pagoUsd != null ? esc(d.pagoUsd) : '—') + '</td><td class="n">' + (d.cargoHnl != null ? L(d.cargoHnl, true) : '<span class="fz-pend">Pendiente</span>') + '</td>') + '<td>' + pill(est, x.estado) + '</td><td>' + esc(x.errores.concat(x.avisos).join(' · ')) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      vis.slice((imp.pag - 1) * 100, imp.pag * 100).map(function (x) { var d = x.datos || {}; return '<tr' + (imp.quitar[x.fila] ? ' style="opacity:.5"' : '') + '><td>' + x.fila + '</td><td>' + esc(x.correo) + '<br><button type="button" class="fz-btn sec sm" data-fz-quitar="' + x.fila + '">' + (imp.quitar[x.fila] ? '↩ Volver a poner' : '🗑 Quitar') + '</button></td><td>' + (vip && x.vinculo ? '<b>' + esc(VINC[x.vinculo] || '') + (x.bodega ? ' · ' + esc(x.bodega) : '') + '</b>' + (x.cliente ? '<small>' + esc(x.cliente) + '</small>' : '') : esc(x.cliente || '—')) + '</td>' + (vip ? '<td>' + esc(propio ? (d.madreCorreo || '—') : (d.proveedor || '—')) + '</td><td>' + (d.proximoPagoProveedor ? fecha(d.proximoPagoProveedor) : '—') + '</td><td class="n">' + (propio ? (d.costoMensualUsd != null ? esc(d.costoMensualUsd) : '—') : (d.costoMensualUsdt != null ? esc(d.costoMensualUsdt) : '—')) + '</td><td class="n">' + (d.costoMensualHnl != null ? L(d.costoMensualHnl, true) : '—') + '</td>' : '<td>' + esc(d.banco || '—') + '</td><td>' + (d.ultimos4 ? '•••• ' + esc(d.ultimos4) : '—') + '</td><td>' + (d.fechaCobro ? fecha(d.fechaCobro) : '—') + '</td><td class="n">' + (d.pagoUsd != null ? esc(d.pagoUsd) : '—') + '</td><td class="n">' + (d.cargoHnl != null ? L(d.cargoHnl, true) : '<span class="fz-pend">Pendiente</span>') + '</td>') + '<td>' + pill(est, x.estado) + '</td><td>' + esc(x.errores.concat(x.avisos).join(' · ')) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if (paginas > 1) html += '<div class="fz-pag"><span>' + vis.length + ' fila(s) · página ' + imp.pag + ' de ' + paginas + '</span><button type="button" class="fz-btn sec sm" data-fz-imppag="-1"' + (imp.pag <= 1 ? ' disabled' : '') + '>Anterior</button><button type="button" class="fz-btn sec sm" data-fz-imppag="1"' + (imp.pag >= paginas ? ' disabled' : '') + '>Siguiente</button></div>';
     var hay = c.nuevos + c.actualizados;
     html += '<label class="fz-check"><input type="checkbox" data-fz-confirmo' + (imp.confirmo ? ' checked' : '') + '> Confirmo: ' + (propio ? 'se guardan en Finanzas la cuenta madre, el cobro, el pago USD y su cargo en Lempiras (BAC) de cada extra propio' : vip ? 'se guardan solo proveedor, renovación y costo USDT en Finanzas. Las cuentas que ya existen se vinculan sin duplicarse; las demás quedan como «Sin asignación comercial». No se crean clientes, ventas ni cuentas en Control Maestro.' : 'solo se guardan datos de Finanzas en cuentas que YA existen. No se crean clientes ni ventas y Control Maestro no cambia.') + '</label>' +
       '<div class="fz-acc"><button type="button" class="fz-btn" data-fz="importarsimple"' + (hay ? '' : ' disabled') + '>Confirmar (' + hay + ')</button><button type="button" class="fz-btn sec" data-fz="cancelarimp">Cancelar</button></div>';
@@ -1631,6 +1655,15 @@
       return;
     }
     if (acc === 'reemplazar') { abrirReemplazoVip(f, id); return; }
+    if (acc === 'eliminar') { // R284 · cuentas que no son de Sublicuentas
+      var conCli = !!(f.cliente && !f.sinInventario);
+      modal('Eliminar · ' + f.correo, (conCli ? '<p class="fz-err">Esta cuenta tiene cliente en Control Maestro (' + esc(f.cliente) + '). No se puede eliminar mientras tenga clientes.</p>' : '') +
+        '<p>Se quita de <b>Finanzas</b> (deja de salir y de contarse como costo). Queda en la papelera por si se equivocó.</p>' +
+        '<div class="fz-form"><label class="fz-check w2"><input type="checkbox" name="cm" checked> Quitarla también de Control Maestro / Bodega (solo si no tiene clientes)</label><label class="w2">Motivo<input name="motivo" maxlength="200" value="No es de Sublicuentas"></label></div>',
+        async function (m) { var r = await api('finp_vip_eliminar', { cmId: id, tambienControlMaestro: !!(m.querySelector('[name="cm"]') || {}).checked, motivo: val(m, 'motivo') });
+          toast('Eliminada: ' + (r.correo || f.correo) + (r.controlMaestro ? ' (también de Control Maestro)' : '')); st.vip.res = null; pintar(); }, 'Eliminar');
+      return;
+    }
     var provs = [['Trap colombiano', 'trap'], ['Deku peruano', 'deku'], ['VIP propio', 'propio']];
     var html = '<div class="fz-form"><label>Proveedor<select name="proveedor"><option value="">—</option>' + provs.map(function (p) { return '<option' + (f.grupo === p[1] ? ' selected' : '') + '>' + p[0] + '</option>'; }).join('') + '</select></label>' +
       '<label>Costo mensual USDT<input type="number" step="any" name="costo" value="' + esc(f.costoMensualUsdt == null ? '' : f.costoMensualUsdt) + '"></label><label>Tasa HNL por USDT<input type="number" step="any" name="tasa" value="' + esc(f.tasa == null ? '' : f.tasa) + '"></label>' +
@@ -1710,6 +1743,10 @@
       if ((t = e.target.closest('[data-fz-cta]'))) { abrirCuenta(t.dataset.fzCta, t.dataset.plat, t.dataset.id); return; }
       if ((t = e.target.closest('[data-fz-ctaf]'))) { st.ctaF[st.sub] = t.dataset.fzCtaf; pintar(); return; }
       if ((t = e.target.closest('[data-fz-cta-retry]'))) { delete st.cta[t.dataset.fzCtaRetry]; pintar(); return; } // R201
+      if (st.imp && (t = e.target.closest('[data-fz-quitar]'))) { var fq = Number(t.dataset.fzQuitar); st.imp.quitar = st.imp.quitar || {}; st.imp.quitar[fq] = !st.imp.quitar[fq]; pintar(); return; } // R284
+      if (st.imp && (t = e.target.closest('[data-fz-impfiltro]'))) { st.imp.filtro = t.dataset.fzImpfiltro; st.imp.pag = 1; pintar(); return; }
+      if (st.imp && (t = e.target.closest('[data-fz-imppag]'))) { st.imp.pag = (st.imp.pag || 1) + Number(t.dataset.fzImppag); pintar(); return; }
+      if (st.imp && st.imp.pvs && (t = e.target.closest('[data-fz-quitarsin]'))) { st.imp.quitar = st.imp.quitar || {}; st.imp.pvs.filas.forEach(function (x) { if (!x.cliente) st.imp.quitar[x.fila] = true; }); pintar(); return; }
       if ((t = e.target.closest('[data-fz-vip]'))) { h.querySelectorAll('.fz-menu.on').forEach(function (x) { x.classList.remove('on'); }); abrirVip(t.dataset.fzVip, t.dataset.id); return; }
       h.querySelectorAll('.fz-menu.on').forEach(function (x) { x.classList.remove('on'); });
       if (!(t = e.target.closest('[data-fz]'))) return;
@@ -1748,6 +1785,7 @@
       if (t.matches('[data-fz-compf]') && t.dataset.fzCompf !== 'q') { st.compF[t.dataset.fzCompf] = t.value; pintar(); } // R200a
       else if (t.matches('[data-fz-file]') && t.files[0]) leerArchivo(t.files[0]);
       else if (t.matches('[data-fz-res]')) { st.imp.res[t.dataset.fzRes] = t.value; }
+      else if (t.matches('[data-fz-impq]')) { st.imp.q = t.value; st.imp.pag = 1; pintar(); var iq = h.querySelector('[data-fz-impq]'); if (iq) { iq.focus(); iq.setSelectionRange(iq.value.length, iq.value.length); } } // R284
       else if (t.matches('[data-fz-confirmo]')) { st.imp.confirmo = t.checked; }
       else if (t.matches('[data-fz-tasa]')) { st.imp.tasa = t.value; }
       else if (t.matches('[data-fz-rep]')) { st.rep[t.dataset.fzRep] = t.value; }
