@@ -79,11 +79,14 @@
     if (!plat) return;
     api('inventario_libre', { plataforma: plat }).then(function (r) {
       if (enF.plat !== plat) return;
-      sel.innerHTML = r.cuentas.length ? '<option value="">— Elegir cuenta (' + r.cuentas.length + ' con espacio) —</option>' + r.cuentas.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.correo) + ' · ' + c.libres + ' libre' + (c.libres === 1 ? '' : 's') + ' de ' + c.capacidad + (c.proveedor ? ' · ' + esc(c.proveedor) : '') + '</option>'; }).join('') : '<option value="">No hay cuentas libres de ' + esc(r.nombre) + ' en el inventario</option>';
-      sel.disabled = !r.cuentas.length;
-    }).catch(function (e) { sel.innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
+      // R286 · siempre se puede escribir la cuenta a mano (la que se está creando en ese momento), con su costo
+      sel.innerHTML = (r.cuentas.length ? '<option value="">— Elegir cuenta (' + r.cuentas.length + ' con espacio) —</option>' + r.cuentas.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.correo) + ' · ' + c.libres + ' libre' + (c.libres === 1 ? '' : 's') + ' de ' + c.capacidad + (c.proveedor ? ' · ' + esc(c.proveedor) : '') + '</option>'; }).join('') : '<option value="">No hay libres de ' + esc(r.nombre) + ' en el inventario</option>') +
+        '<option value="__mano"' + (r.cuentas.length ? '' : ' selected') + '>✍️ Escribir la cuenta a mano</option>';
+      sel.disabled = false; enMano();
+    }).catch(function (e) { sel.innerHTML = '<option value="">' + esc(e.message) + '</option><option value="__mano">✍️ Escribir la cuenta a mano</option>'; sel.disabled = false; enMano(); });
   }
 
+  function enMano() { var sel = host.querySelector('[data-en="inv"]'), box = host.querySelector('[data-en-mano]'); if (box) box.hidden = !(sel && sel.value === '__mano'); }
   // R251 · Disney, HBO Max, Prime Video y Crunchyroll se entregan con PIN de perfil; en Netflix VIP el PIN es opcional
   function pinTexto(plat) { var p = String(plat || '').toLowerCase(); if (/disney|hbo|max|prime|crunchy/.test(p)) return 'PIN del perfil <small>(' + (/disney/.test(p) ? 'Disney' : /hbo|max/.test(p) ? 'HBO Max' : /prime/.test(p) ? 'Prime Video' : 'Crunchyroll') + ' lleva PIN)</small>'; return 'PIN del perfil <small>(opcional' + (/vip/.test(p) ? ', VIP' : '') + ')</small>'; }
   function pinLleva(plat) { return /disney|hbo|max|prime|crunchy/.test(String(plat || '').toLowerCase()); }
@@ -370,6 +373,9 @@
         '<label data-en-nuevo hidden>Nombre del cliente nuevo<input data-en="nom" maxlength="80" placeholder="Nombre y apellido"></label>' +
         '<label>Servicio<select data-en="plat"><option value="">— Elegir —</option>' + datos.plats.map(function (x) { return '<option value="' + esc(x.k) + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label>' +
         '<label>Cuenta del inventario<select data-en="inv" disabled><option value="">Primero elija el servicio</option></select></label>' +
+        '<div class="w2" data-en-mano hidden style="border:1px solid #e5e7eb;border-radius:12px;padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px"><b style="grid-column:1/-1">✍️ Cuenta escrita a mano</b>' +
+          '<label>Correo de la cuenta<input data-en="mcorreo" type="email" autocomplete="off" placeholder="correo@ejemplo.com"></label><label>Clave<input data-en="mclave" autocomplete="off"></label>' +
+          '<label>Costo de la cuenta (L al mes)<input data-en="mcosto" inputmode="decimal" placeholder="L120"></label><p class="fz-sub" style="margin:0;align-self:end">Lo que le cuesta a Sublicuentas. Diana paga según su tabla.</p></div>' +
         '<label>Perfil (opcional)<input data-en="perfil" maxlength="60" placeholder="Nombre del perfil"></label>' +
         '<label data-en-pinlab>PIN del perfil (opcional)<input data-en="pin" inputmode="numeric" maxlength="8" placeholder="1234"></label>' +
         '<div class="w2"><span class="fz-sub" style="display:block;margin-bottom:6px">¿Hasta cuándo es la cuenta? (desde hoy)</span><div class="vz-chips" style="margin:0">' + [['d31', '+31 días'], ['m1', '1 mes'], ['m2', '2 meses'], ['m3', '3 meses'], ['m6', '6 meses'], ['m12', '12 meses']].map(function (x) { return '<button type="button" class="vz-chip" data-en-plazo="' + x[0] + '" aria-pressed="' + (x[0] === 'm1') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
@@ -558,6 +564,7 @@
     vzF[el.dataset.alVf] = el.value; var l = host.querySelector('[data-al-vzlista]'); if (l) l.innerHTML = vzTabla(vzLista());
   }
   function enCambio(e) {
+    if (e.target.matches('[data-en="inv"]')) { enMano(); return; } // R286
     if (e.target.matches('[data-en="plat"]')) { var lb = host.querySelector('[data-en-pinlab]'); if (lb && lb.firstChild) { lb.firstChild.remove(); lb.insertAdjacentHTML('afterbegin', '<span>' + pinTexto(e.target.value) + '</span>'); } enCargarCuentas(e.target.value); return; } // R241 · R251 PIN según plataforma
     if (e.target.matches('[data-en="cli"]')) { var nn = host.querySelector('[data-en-nuevo]'); if (nn) nn.hidden = e.target.value !== '__nuevo'; return; }
     if (e.target.matches('[data-al-iarch]')) {
@@ -626,12 +633,14 @@
       var cliE = ve('cli'), opE = 'ent-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       if (!cliE) { alert('Elija el cliente de Diana.'); return; }
       if (cliE === '__nuevo' && !ve('nom')) { alert('Escriba el nombre del cliente nuevo.'); return; }
-      if (!ve('inv')) { alert('Elija la cuenta del inventario.'); return; }
+      var manoE = ve('inv') === '__mano'; // R286
+      if (!ve('inv')) { alert('Elija la cuenta del inventario o «Escribir la cuenta a mano».'); return; }
+      if (manoE && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ve('mcorreo'))) { alert('Escriba el correo de la cuenta.'); return; }
       if (!ve('ven')) { alert('Elija hasta cuándo es la cuenta.'); return; }
       if (pinLleva(ve('plat')) && !ve('pin') && !confirm('Este servicio lleva PIN de perfil. ¿Entregar sin PIN?')) return; // R251
       accion(b, function () {
         var paso = cliE === '__nuevo' ? api('crear_cliente', { nombre: ve('nom'), operationId: opE + '-c' }).then(function (r) { return r.clienteId; }) : Promise.resolve(cliE);
-        return paso.then(function (id) { return api('entregar_cuenta', { clienteId: id, inventarioId: ve('inv'), perfil: ve('perfil'), pin: ve('pin'), vence: ve('ven'), operationId: opE }); })
+        return paso.then(function (id) { return api('entregar_cuenta', manoE ? { clienteId: id, manual: { plataforma: ve('plat'), correo: ve('mcorreo'), clave: ve('mclave'), costo: ve('mcosto').replace(/[L,\s]/gi, '') || undefined }, perfil: ve('perfil'), pin: ve('pin'), vence: ve('ven'), operationId: opE } : { clienteId: id, inventarioId: ve('inv'), perfil: ve('perfil'), pin: ve('pin'), vence: ve('ven'), operationId: opE }); })
           .then(function (r) { rzF.pend = { clienteId: r.clienteId, plataforma: r.plataforma }; alert('Listo: ' + r.codigo + ' · ' + r.plataforma + ' ya está en la ficha de Diana.\nAbajo le sale el mensaje para mandárselo a Diana.'); });
       }); return;
     }
