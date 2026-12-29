@@ -1,0 +1,2429 @@
+{
+ "version": 2,
+ "categorias": [
+  "Bienvenida",
+  "Compras",
+  "Cotizaciones",
+  "Cierre",
+  "Pagos",
+  "Entrega",
+  "Soporte",
+  "Reclamos",
+  "Insistencia",
+  "Condiciones",
+  "Renovaciones",
+  "Fidelización",
+  "Recuperación",
+  "Objeciones",
+  "Venta cruzada",
+  "Despedidas"
+ ],
+ "tonos": [
+  "Amable",
+  "Directo",
+  "Formal"
+ ],
+ "respuestas": [
+  {
+   "id": "sc-hola",
+   "cat": 0,
+   "title": "Saludo inicial",
+   "cmd": "hola",
+   "keys": "buenas tardes",
+   "texts": [
+    "¡Hola! 😊 Bienvenido a Sublicuentas. ¿En qué podemos ayudarle hoy?",
+    "Bienvenido a Sublicuentas. ¿En qué podemos ayudarle hoy?",
+    "Le atiende {vendedor} de Sublicuentas. ¿Cómo puedo ayudarle?"
+   ]
+  },
+  {
+   "id": "sc-regreso",
+   "cat": 0,
+   "title": "Cliente habitual",
+   "cmd": "regreso",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Qué gusto saludarle de nuevo, {nombre}. ¿Qué necesita hoy?",
+    "Qué gusto saludarle de nuevo, {nombre}. ¿Qué necesita hoy?",
+    "Atención de Sublicuentas. Qué gusto saludarle de nuevo, {nombre}. ¿Qué necesita hoy?"
+   ]
+  },
+  {
+   "id": "sc-manana",
+   "cat": 0,
+   "title": "Primer contacto matutino",
+   "cmd": "manana",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Buenos días. ¿Qué servicio le interesa?",
+    "Buenos días. ¿Qué servicio le interesa?",
+    "Atención de Sublicuentas. Buenos días. ¿Qué servicio le interesa?"
+   ]
+  },
+  {
+   "id": "sc-tarde",
+   "cat": 0,
+   "title": "Consulta por la tarde",
+   "cmd": "tarde",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Buenas tardes. ¿Cómo podemos apoyarle?",
+    "Buenas tardes. ¿Cómo podemos apoyarle?",
+    "Atención de Sublicuentas. Buenas tardes. ¿Cómo podemos apoyarle?"
+   ]
+  },
+  {
+   "id": "sc-noche",
+   "cat": 0,
+   "title": "Consulta nocturna",
+   "cmd": "noche",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Buenas noches. ¿En qué podemos atenderle?",
+    "Buenas noches. ¿En qué podemos atenderle?",
+    "Atención de Sublicuentas. Buenas noches. ¿En qué podemos atenderle?"
+   ]
+  },
+  {
+   "id": "sc-referido",
+   "cat": 0,
+   "title": "Recomendación de un amigo",
+   "cmd": "referido",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Gracias por venir recomendado. ¿Qué servicio le comentaron?",
+    "Gracias por venir recomendado. ¿Qué servicio le comentaron?",
+    "Atención de Sublicuentas. Gracias por venir recomendado. ¿Qué servicio le comentaron?"
+   ]
+  },
+  {
+   "id": "sc-anuncio",
+   "cat": 0,
+   "title": "Viene de una publicación",
+   "cmd": "anuncio",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Qué oferta vio en la publicación?",
+    "¿Qué oferta vio en la publicación?",
+    "Atención de Sublicuentas. ¿Qué oferta vio en la publicación?"
+   ]
+  },
+  {
+   "id": "sc-estado",
+   "cat": 0,
+   "title": "Responde a un estado",
+   "cmd": "estado",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Sobre cuál de las opciones del estado desea información?",
+    "¿Sobre cuál de las opciones del estado desea información?",
+    "Atención de Sublicuentas. ¿Sobre cuál de las opciones del estado desea información?"
+   ]
+  },
+  {
+   "id": "sc-enlace",
+   "cat": 0,
+   "title": "Llega desde la tienda",
+   "cmd": "enlace",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Qué producto estaba viendo en nuestro catálogo?",
+    "¿Qué producto estaba viendo en nuestro catálogo?",
+    "Atención de Sublicuentas. ¿Qué producto estaba viendo en nuestro catálogo?"
+   ]
+  },
+  {
+   "id": "sc-audio",
+   "cat": 0,
+   "title": "Nota de voz inaudible",
+   "cmd": "audio",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 El audio se escucha entrecortado. ¿Podría escribirme el nombre del servicio?",
+    "El audio se escucha entrecortado. ¿Podría escribirme el nombre del servicio?",
+    "Atención de Sublicuentas. El audio se escucha entrecortado. ¿Podría escribirme el nombre del servicio?"
+   ]
+  },
+  {
+   "id": "sc-imagen",
+   "cat": 0,
+   "title": "Foto sin explicación",
+   "cmd": "imagen",
+   "keys": "",
+   "texts": [
+    "Gracias por la imagen. ¿Qué detalle desea que revisemos?",
+    "Recibí la imagen. ¿Qué parte desea que revisemos?",
+    "Atención de Sublicuentas. Recibí la imagen. ¿Qué parte desea que revisemos?"
+   ]
+  },
+  {
+   "id": "sc-retomar",
+   "cat": 0,
+   "title": "Conversación pausada",
+   "cmd": "retomar",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Desea retomar su consulta anterior o necesita ayuda con otro tema?",
+    "¿Desea retomar su consulta anterior o necesita ayuda con otro tema?",
+    "Atención de Sublicuentas. ¿Desea retomar su consulta anterior o necesita ayuda con otro tema?"
+   ]
+  },
+  {
+   "id": "sc-asesor",
+   "cat": 0,
+   "title": "Cambio de asesor",
+   "cmd": "asesor",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Soy {vendedor}. Voy a revisar lo que ya nos comentó para continuar desde ahí.",
+    "Soy {vendedor}. Voy a revisar lo que ya nos comentó para continuar desde ahí.",
+    "Le atiende {vendedor}. Revisaré el historial de la consulta para continuar con su atención."
+   ]
+  },
+  {
+   "id": "sc-idioma",
+   "cat": 0,
+   "title": "Prefiere instrucciones sencillas",
+   "cmd": "idioma",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Le resulta más cómodo que le envíe una imagen o una indicación a la vez?",
+    "¿Le resulta más cómodo que le envíe una imagen o una indicación a la vez?",
+    "Atención de Sublicuentas. ¿Le resulta más cómodo que le envíe una imagen o una indicación a la vez?"
+   ]
+  },
+  {
+   "id": "sc-horario",
+   "cat": 0,
+   "title": "Mensaje fuera de horario",
+   "cmd": "horario",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Recibimos su mensaje. ¿Podría dejarnos el motivo de su consulta para retomarla al abrir?",
+    "Recibimos su mensaje. ¿Podría dejarnos el motivo de su consulta para retomarla al abrir?",
+    "Atención de Sublicuentas. Recibimos su mensaje. ¿Podría dejarnos el motivo de su consulta para retomarla al abrir?"
+   ]
+  },
+  {
+   "id": "sc-compra",
+   "cat": 1,
+   "title": "Compra de plataforma",
+   "cmd": "compra",
+   "keys": "streaming paramount vix viki",
+   "texts": [
+    "¡Con gusto! 😊 Tenemos {plataforma} desde {precio} mensuales. ¿En qué dispositivo desea utilizarlo?",
+    "Tenemos {plataforma} desde {precio} mensuales. ¿En qué dispositivo desea utilizarlo?",
+    "El precio mensual de {plataforma} comienza en {precio}. ¿En qué equipo desea utilizar el servicio?"
+   ]
+  },
+  {
+   "id": "sc-netflix",
+   "cat": 1,
+   "title": "Quiero comprar Netflix",
+   "cmd": "netflix",
+   "keys": "",
+   "texts": [
+    "¡Con gusto! 😊 Tenemos Netflix desde {precio} al mes. ¿Lo utilizará en un televisor o en varios dispositivos?",
+    "Tenemos Netflix desde {precio} al mes. ¿Lo utilizará en un televisor o en varios dispositivos?",
+    "Netflix está disponible desde {precio} al mes. ¿Cuántos dispositivos desea utilizar?"
+   ]
+  },
+  {
+   "id": "sc-disney",
+   "cat": 1,
+   "title": "Disney+ para la familia",
+   "cmd": "disney",
+   "keys": "",
+   "texts": [
+    "¡Con gusto! 😊 ¿Cuántas personas verán Disney+ al mismo tiempo?",
+    "¿Cuántas personas verán Disney+ al mismo tiempo?",
+    "Para orientar su compra, le consulto lo siguiente. ¿Cuántas personas verán Disney+ al mismo tiempo?"
+   ]
+  },
+  {
+   "id": "sc-hbo",
+   "cat": 1,
+   "title": "HBO Max",
+   "cmd": "hbo",
+   "keys": "",
+   "texts": [
+    "¡Con gusto! 😊 ¿En qué dispositivo desea ver HBO Max?",
+    "¿En qué dispositivo desea ver HBO Max?",
+    "Para orientar su compra, le consulto lo siguiente. ¿En qué dispositivo desea ver HBO Max?"
+   ]
+  },
+  {
+   "id": "sc-prime",
+   "cat": 1,
+   "title": "Prime Video",
+   "cmd": "prime",
+   "keys": "",
+   "texts": [
+    "¡Con gusto! 😊 ¿Desea utilizar Prime Video en su televisor o en un dispositivo móvil?",
+    "¿Desea utilizar Prime Video en su televisor o en un dispositivo móvil?",
+    "Para orientar su compra, le consulto lo siguiente. ¿Desea utilizar Prime Video en su televisor o en un dispositivo móvil?"
+   ]
+  },
+  {
+   "id": "sc-anime",
+   "cat": 1,
+   "title": "Crunchyroll",
+   "cmd": "anime",
+   "keys": "",
+   "texts": [
+    "¡Con gusto! 😊 ¿Busca una opción individual de Crunchyroll o necesita varias pantallas?",
+    "¿Busca una opción individual de Crunchyroll o necesita varias pantallas?",
+    "Para orientar su compra, le consulto lo siguiente. ¿Busca una opción individual de Crunchyroll o necesita varias pantallas?"
+   ]
+  },
+  {
+   "id": "sc-iptv",
+   "cat": 1,
+   "title": "Icomplay, Nanotech, Latin TV",
+   "cmd": "iptv",
+   "keys": "",
+   "texts": [
+    "¡Con gusto! 😊 Para revisar la compatibilidad de TV digital, ¿qué marca y modelo de televisor utiliza?",
+    "Para revisar la compatibilidad de TV digital, ¿qué marca y modelo de televisor utiliza?",
+    "Para orientar su compra, le consulto lo siguiente. Para revisar la compatibilidad de TV digital, ¿qué marca y modelo de televisor utiliza?"
+   ]
+  },
+  {
+   "id": "sc-android",
+   "cat": 1,
+   "title": "Oleada, Stella o Lion TV",
+   "cmd": "android",
+   "keys": "",
+   "texts": [
+    "¡Con gusto! 😊 ¿Usa Android TV, una TV Box u otro equipo?",
+    "¿Usa Android TV, una TV Box u otro equipo?",
+    "Para orientar su compra, le consulto lo siguiente. ¿Usa Android TV, una TV Box u otro equipo?"
+   ]
+  },
+  {
+   "id": "sc-musica",
+   "cat": 1,
+   "title": "Spotify y música",
+   "cmd": "musica",
+   "keys": "deezer",
+   "texts": [
+    "¡Con gusto! 😊 ¿Busca una suscripción individual o familiar?",
+    "¿Busca una suscripción individual o familiar?",
+    "Para orientar su compra, le consulto lo siguiente. ¿Busca una suscripción individual o familiar?"
+   ]
+  },
+  {
+   "id": "sc-youtube",
+   "cat": 1,
+   "title": "YouTube Premium",
+   "cmd": "youtube",
+   "keys": "",
+   "texts": [
+    "¡Con gusto! 😊 ¿Desea consultar una activación nueva o renovar su servicio?",
+    "¿Desea consultar una activación nueva o renovar su servicio?",
+    "Para orientar su compra, le consulto lo siguiente. ¿Desea consultar una activación nueva o renovar su servicio?"
+   ]
+  },
+  {
+   "id": "sc-ia",
+   "cat": 1,
+   "title": "ChatGPT y Gemini",
+   "cmd": "ia",
+   "keys": "",
+   "texts": [
+    "¡Con gusto! 😊 ¿Qué herramienta necesita para su trabajo o estudio?",
+    "¿Qué herramienta necesita para su trabajo o estudio?",
+    "Para orientar su compra, le consulto lo siguiente. ¿Qué herramienta necesita para su trabajo o estudio?"
+   ]
+  },
+  {
+   "id": "sc-office",
+   "cat": 1,
+   "title": "Office y productividad",
+   "cmd": "office",
+   "keys": "",
+   "texts": [
+    "¡Con gusto! 😊 ¿Usará Office en Windows o en Mac?",
+    "¿Usará Office en Windows o en Mac?",
+    "Para orientar su compra, le consulto lo siguiente. ¿Usará Office en Windows o en Mac?"
+   ]
+  },
+  {
+   "id": "sc-canva",
+   "cat": 1,
+   "title": "Canva para diseño",
+   "cmd": "canva",
+   "keys": "",
+   "texts": [
+    "¡Con gusto! 😊 ¿Trabajará de forma individual o con su equipo?",
+    "¿Trabajará de forma individual o con su equipo?",
+    "Para orientar su compra, le consulto lo siguiente. ¿Trabajará de forma individual o con su equipo?"
+   ]
+  },
+  {
+   "id": "sc-antivirus",
+   "cat": 1,
+   "title": "Antivirus y dispositivos",
+   "cmd": "antivirus",
+   "keys": "",
+   "texts": [
+    "¡Con gusto! 😊 ¿Cuántos equipos necesita proteger?",
+    "¿Cuántos equipos necesita proteger?",
+    "Para orientar su compra, le consulto lo siguiente. ¿Cuántos equipos necesita proteger?"
+   ]
+  },
+  {
+   "id": "sc-recarga",
+   "cat": 1,
+   "title": "Recargas de juegos",
+   "cmd": "recarga",
+   "keys": "free fire roblox",
+   "texts": [
+    "¡Con gusto! 😊 ¿Qué juego y paquete de recarga desea comprar?",
+    "¿Qué juego y paquete de recarga desea comprar?",
+    "Para orientar su compra, le consulto lo siguiente. ¿Qué juego y paquete de recarga desea comprar?"
+   ]
+  },
+  {
+   "id": "sc-precio",
+   "cat": 2,
+   "title": "Precio puntual",
+   "cmd": "precio",
+   "keys": "",
+   "texts": [
+    "Con gusto le asesoro. El precio de {plataforma} por {duracion} es de {precio}. ¿Desea conocer las condiciones?",
+    "El precio de {plataforma} por {duracion} es de {precio}. ¿Desea conocer las condiciones?",
+    "Sobre su cotización, le comento lo siguiente. El precio de {plataforma} por {duracion} es de {precio}. ¿Desea conocer las condiciones?"
+   ]
+  },
+  {
+   "id": "sc-economico",
+   "cat": 2,
+   "title": "Opción económica",
+   "cmd": "economico",
+   "keys": "",
+   "texts": [
+    "Con gusto le asesoro. ¿Qué presupuesto desea destinar al servicio cada mes?",
+    "¿Qué presupuesto desea destinar al servicio cada mes?",
+    "Sobre su cotización, le comento lo siguiente. ¿Qué presupuesto desea destinar al servicio cada mes?"
+   ]
+  },
+  {
+   "id": "sc-comparar",
+   "cat": 2,
+   "title": "Comparar planes",
+   "cmd": "comparar",
+   "keys": "",
+   "texts": [
+    "Con gusto le asesoro. ¿Qué le interesa priorizar, el precio o la cantidad de pantallas?",
+    "¿Qué le interesa priorizar, el precio o la cantidad de pantallas?",
+    "Sobre su cotización, le comento lo siguiente. ¿Qué le interesa priorizar, el precio o la cantidad de pantallas?"
+   ]
+  },
+  {
+   "id": "sc-combo",
+   "cat": 2,
+   "title": "Cotizar un combo",
+   "cmd": "combo",
+   "keys": "",
+   "texts": [
+    "Con gusto le asesoro. ¿Qué dos servicios desea combinar?",
+    "¿Qué dos servicios desea combinar?",
+    "Sobre su cotización, le comento lo siguiente. ¿Qué dos servicios desea combinar?"
+   ]
+  },
+  {
+   "id": "sc-trimestre",
+   "cat": 2,
+   "title": "Tres meses",
+   "cmd": "trimestre",
+   "keys": "",
+   "texts": [
+    "Con gusto le asesoro. Revisaré el total para tres meses. ¿Qué plan desea cotizar?",
+    "Revisaré el total para tres meses. ¿Qué plan desea cotizar?",
+    "Sobre su cotización, le comento lo siguiente. Revisaré el total para tres meses. ¿Qué plan desea cotizar?"
+   ]
+  },
+  {
+   "id": "sc-anual",
+   "cat": 2,
+   "title": "Solicitud anual",
+   "cmd": "anual",
+   "keys": "",
+   "texts": [
+    "Con gusto le asesoro. ¿Desea conocer el costo anual completo o compararlo con el mensual?",
+    "¿Desea conocer el costo anual completo o compararlo con el mensual?",
+    "Sobre su cotización, le comento lo siguiente. ¿Desea conocer el costo anual completo o compararlo con el mensual?"
+   ]
+  },
+  {
+   "id": "sc-oferta",
+   "cat": 2,
+   "title": "Promoción vigente",
+   "cmd": "oferta",
+   "keys": "",
+   "texts": [
+    "Con gusto le asesoro. ¿Qué promoción desea que verifique antes de calcular el total?",
+    "¿Qué promoción desea que verifique antes de calcular el total?",
+    "Indíqueme la promoción que desea consultar para verificar su vigencia."
+   ]
+  },
+  {
+   "id": "sc-mayorista",
+   "cat": 2,
+   "title": "Precio de socio",
+   "cmd": "mayorista",
+   "keys": "",
+   "texts": [
+    "Con gusto le asesoro. ¿Solicita precio para reventa o para uso personal?",
+    "¿Solicita precio para reventa o para uso personal?",
+    "Sobre su cotización, le comento lo siguiente. ¿Solicita precio para reventa o para uso personal?"
+   ]
+  },
+  {
+   "id": "sc-moneda",
+   "cat": 2,
+   "title": "Cobro en otra moneda",
+   "cmd": "moneda",
+   "keys": "",
+   "texts": [
+    "Con gusto le asesoro. ¿En qué moneda desea recibir la cotización?",
+    "¿En qué moneda desea recibir la cotización?",
+    "Sobre su cotización, le comento lo siguiente. ¿En qué moneda desea recibir la cotización?"
+   ]
+  },
+  {
+   "id": "sc-desglose",
+   "cat": 2,
+   "title": "Desglose del total",
+   "cmd": "desglose",
+   "keys": "",
+   "texts": [
+    "Con gusto le asesoro. Le detallo el costo de cada servicio antes del pago. El total cotizado es {precio}.",
+    "Le detallo el costo de cada servicio antes del pago. El total cotizado es {precio}.",
+    "Sobre su cotización, le comento lo siguiente. Le detallo el costo de cada servicio antes del pago. El total cotizado es {precio}."
+   ]
+  },
+  {
+   "id": "sc-activar",
+   "cat": 3,
+   "title": "Cliente decidido",
+   "cmd": "activar",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! ¿Le comparto los métodos de pago para activar su servicio?",
+    "¿Le comparto los métodos de pago para activar su servicio?",
+    "Antes de continuar, confirmemos este punto. ¿Le comparto los métodos de pago para activar su servicio?"
+   ]
+  },
+  {
+   "id": "sc-pedido",
+   "cat": 3,
+   "title": "Confirmación del pedido",
+   "cmd": "pedido",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! 😊 Su pedido es {plataforma} por {duracion}, con un total de {precio}. ¿Está correcto?",
+    "Su pedido es {plataforma} por {duracion}, con un total de {precio}. ¿Está correcto?",
+    "Antes de continuar, confirmemos este punto. Su pedido es {plataforma} por {duracion}, con un total de {precio}. ¿Está correcto?"
+   ]
+  },
+  {
+   "id": "sc-vip",
+   "cat": 3,
+   "title": "Eligió VIP",
+   "cmd": "vip",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! El plan VIP cuesta {precio} por {duracion}. ¿Revisamos el límite de uso antes de pagar?",
+    "El plan VIP cuesta {precio} por {duracion}. ¿Revisamos el límite de uso antes de pagar?",
+    "Antes de continuar, confirmemos este punto. El plan VIP cuesta {precio} por {duracion}. ¿Revisamos el límite de uso antes de pagar?"
+   ]
+  },
+  {
+   "id": "sc-elegir",
+   "cat": 3,
+   "title": "Decisión entre dos planes",
+   "cmd": "elegir",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! Por el uso que me comenta, le recomiendo {plataforma}. ¿Desea revisar el total?",
+    "Por el uso que me comenta, le recomiendo {plataforma}. ¿Desea revisar el total?",
+    "Antes de continuar, confirmemos este punto. Por el uso que me comenta, le recomiendo {plataforma}. ¿Desea revisar el total?"
+   ]
+  },
+  {
+   "id": "sc-aceptar",
+   "cat": 3,
+   "title": "Confirmar condiciones",
+   "cmd": "aceptar",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! El plan permite {limite}. ¿Está de acuerdo con esta condición?",
+    "El plan permite {limite}. ¿Está de acuerdo con esta condición?",
+    "Antes de continuar, confirmemos este punto. El plan permite {limite}. ¿Está de acuerdo con esta condición?"
+   ]
+  },
+  {
+   "id": "sc-fecha",
+   "cat": 3,
+   "title": "Inicio programado",
+   "cmd": "fecha",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! ¿En qué fecha desea iniciar el servicio?",
+    "¿En qué fecha desea iniciar el servicio?",
+    "Antes de continuar, confirmemos este punto. ¿En qué fecha desea iniciar el servicio?"
+   ]
+  },
+  {
+   "id": "sc-cantidad",
+   "cat": 3,
+   "title": "Varias unidades",
+   "cmd": "cantidad",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! ¿Cuántas unidades desea incluir en el pedido?",
+    "¿Cuántas unidades desea incluir en el pedido?",
+    "Antes de continuar, confirmemos este punto. ¿Cuántas unidades desea incluir en el pedido?"
+   ]
+  },
+  {
+   "id": "sc-perfil",
+   "cat": 3,
+   "title": "Nombre del perfil",
+   "cmd": "perfil",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! ¿Qué nombre desea que aparezca en su perfil?",
+    "¿Qué nombre desea que aparezca en su perfil?",
+    "Antes de continuar, confirmemos este punto. ¿Qué nombre desea que aparezca en su perfil?"
+   ]
+  },
+  {
+   "id": "sc-disponible",
+   "cat": 3,
+   "title": "Confirmar disponibilidad",
+   "cmd": "disponible",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! Voy a verificar disponibilidad antes de indicarle que realice el pago.",
+    "Voy a verificar disponibilidad antes de indicarle que realice el pago.",
+    "Antes de continuar, confirmemos este punto. Voy a verificar disponibilidad antes de indicarle que realice el pago."
+   ]
+  },
+  {
+   "id": "sc-cambio",
+   "cat": 3,
+   "title": "Modificar pedido",
+   "cmd": "cambio",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! ¿Qué parte del pedido desea cambiar antes de confirmar?",
+    "¿Qué parte del pedido desea cambiar antes de confirmar?",
+    "¿Qué modificación desea realizar antes de confirmar su pedido?"
+   ]
+  },
+  {
+   "id": "sc-regalo",
+   "cat": 3,
+   "title": "Compra para regalo",
+   "cmd": "regalo",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! ¿Para qué fecha necesita tener listo el regalo?",
+    "¿Para qué fecha necesita tener listo el regalo?",
+    "Antes de continuar, confirmemos este punto. ¿Para qué fecha necesita tener listo el regalo?"
+   ]
+  },
+  {
+   "id": "sc-reserva",
+   "cat": 3,
+   "title": "Consulta de reserva",
+   "cmd": "reserva",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! Revisaré si podemos reservar el plan. ¿Hasta cuándo lo necesita?",
+    "Revisaré si podemos reservar el plan. ¿Hasta cuándo lo necesita?",
+    "Antes de continuar, confirmemos este punto. Revisaré si podemos reservar el plan. ¿Hasta cuándo lo necesita?"
+   ]
+  },
+  {
+   "id": "sc-factura",
+   "cat": 3,
+   "title": "Solicitud de factura",
+   "cmd": "factura",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! ¿Necesita una factura o un comprobante de compra?",
+    "¿Necesita una factura o un comprobante de compra?",
+    "Antes de continuar, confirmemos este punto. ¿Necesita una factura o un comprobante de compra?"
+   ]
+  },
+  {
+   "id": "sc-dudas",
+   "cat": 3,
+   "title": "Última duda",
+   "cmd": "dudas",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! ¿Qué detalle le gustaría aclarar antes de continuar?",
+    "¿Qué detalle le gustaría aclarar antes de continuar?",
+    "Antes de continuar, confirmemos este punto. ¿Qué detalle le gustaría aclarar antes de continuar?"
+   ]
+  },
+  {
+   "id": "sc-pausa",
+   "cat": 3,
+   "title": "Compra aplazada",
+   "cmd": "pausa",
+   "keys": "",
+   "texts": [
+    "¡Perfecto! ¿Desea que retomemos la cotización en otra fecha?",
+    "¿Desea que retomemos la cotización en otra fecha?",
+    "Antes de continuar, confirmemos este punto. ¿Desea que retomemos la cotización en otra fecha?"
+   ]
+  },
+  {
+   "id": "sc-pago",
+   "cat": 4,
+   "title": "Métodos de pago",
+   "cmd": "pago",
+   "keys": "",
+   "texts": [
+    "Gracias por escribirnos. ¿Prefiere pagar por transferencia bancaria o consultar otra opción?",
+    "¿Prefiere pagar por transferencia bancaria o consultar otra opción?",
+    "¿Qué método de pago prefiere para completar su compra?"
+   ]
+  },
+  {
+   "id": "sc-banco",
+   "cat": 4,
+   "title": "Banco preferido",
+   "cmd": "banco",
+   "keys": "",
+   "texts": [
+    "Gracias por escribirnos. ¿Desde qué banco realizará el pago para indicarle la opción correspondiente?",
+    "¿Desde qué banco realizará el pago para indicarle la opción correspondiente?",
+    "Para la gestión del pago, tenga en cuenta lo siguiente. ¿Desde qué banco realizará el pago para indicarle la opción correspondiente?"
+   ]
+  },
+  {
+   "id": "sc-comprobante",
+   "cat": 4,
+   "title": "Pedir comprobante",
+   "cmd": "comprobante",
+   "keys": "",
+   "texts": [
+    "Gracias por escribirnos. Envíeme el comprobante con su nombre y apellido. Puede ocultar los datos bancarios que no sean necesarios.",
+    "Envíeme el comprobante con su nombre y apellido. Puede ocultar los datos bancarios que no sean necesarios.",
+    "Para la gestión del pago, tenga en cuenta lo siguiente. Envíeme el comprobante con su nombre y apellido. Puede ocultar los datos bancarios que no sean necesarios."
+   ]
+  },
+  {
+   "id": "sc-recibido",
+   "cat": 4,
+   "title": "Comprobante recibido",
+   "cmd": "recibido",
+   "keys": "",
+   "texts": [
+    "Gracias por escribirnos. Ya recibí su comprobante. Le avisaré cuando termine de verificar el pago.",
+    "Ya recibí su comprobante. Le avisaré cuando termine de verificar el pago.",
+    "Hemos recibido su comprobante. La acreditación está pendiente de verificación."
+   ]
+  },
+  {
+   "id": "sc-confirmado",
+   "cat": 4,
+   "title": "Pago verificado",
+   "cmd": "confirmado",
+   "keys": "",
+   "texts": [
+    "Gracias por escribirnos. Pago confirmado. Vamos a preparar su servicio.",
+    "Pago confirmado. Vamos a preparar su servicio.",
+    "El pago ha sido verificado. Continuaremos con la activación de su servicio."
+   ]
+  },
+  {
+   "id": "sc-pendiente",
+   "cat": 4,
+   "title": "Transferencia pendiente",
+   "cmd": "pendiente",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Aún no vemos el pago acreditado. Evite repetir la transferencia mientras revisamos.",
+    "Aún no vemos el pago acreditado. Evite repetir la transferencia mientras revisamos.",
+    "Para la gestión del pago, tenga en cuenta lo siguiente. Aún no vemos el pago acreditado. Evite repetir la transferencia mientras revisamos."
+   ]
+  },
+  {
+   "id": "sc-diferencia",
+   "cat": 4,
+   "title": "Monto diferente",
+   "cmd": "diferencia",
+   "keys": "",
+   "texts": [
+    "Gracias por escribirnos. El monto recibido difiere del total acordado. ¿Revisamos juntos el detalle?",
+    "El monto recibido difiere del total acordado. ¿Revisamos juntos el detalle?",
+    "Para la gestión del pago, tenga en cuenta lo siguiente. El monto recibido difiere del total acordado. ¿Revisamos juntos el detalle?"
+   ]
+  },
+  {
+   "id": "sc-doble",
+   "cat": 4,
+   "title": "Posible pago duplicado",
+   "cmd": "doble",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Revisaremos ambos movimientos. Por favor, evite hacer otro pago mientras verificamos.",
+    "Revisaremos ambos movimientos. Por favor, evite hacer otro pago mientras verificamos.",
+    "Para la gestión del pago, tenga en cuenta lo siguiente. Revisaremos ambos movimientos. Por favor, evite hacer otro pago mientras verificamos."
+   ]
+  },
+  {
+   "id": "sc-recargo",
+   "cat": 4,
+   "title": "Comisión del método",
+   "cmd": "recargo",
+   "keys": "",
+   "texts": [
+    "Gracias por escribirnos. Antes de transferir, le confirmaré el total con cualquier cargo aplicable.",
+    "Antes de transferir, le confirmaré el total con cualquier cargo aplicable.",
+    "Para la gestión del pago, tenga en cuenta lo siguiente. Antes de transferir, le confirmaré el total con cualquier cargo aplicable."
+   ]
+  },
+  {
+   "id": "sc-tercero",
+   "cat": 4,
+   "title": "Pagó otra persona",
+   "cmd": "tercero",
+   "keys": "",
+   "texts": [
+    "Gracias por escribirnos. ¿A nombre de quién figura la transferencia para poder identificarla?",
+    "¿A nombre de quién figura la transferencia para poder identificarla?",
+    "Para la gestión del pago, tenga en cuenta lo siguiente. ¿A nombre de quién figura la transferencia para poder identificarla?"
+   ]
+  },
+  {
+   "id": "sc-entrega",
+   "cat": 5,
+   "title": "Acceso listo",
+   "cmd": "entrega",
+   "keys": "",
+   "texts": [
+    "¡Hola! Su acceso a {plataforma} está listo. ¿Me confirma cuando logre entrar?",
+    "Su acceso a {plataforma} está listo. ¿Me confirma cuando logre entrar?",
+    "Sobre su pedido, le informamos lo siguiente. Su acceso a {plataforma} está listo. ¿Me confirma cuando logre entrar?"
+   ]
+  },
+  {
+   "id": "sc-panel",
+   "cat": 5,
+   "title": "Ver acceso",
+   "cmd": "panel",
+   "keys": "",
+   "texts": [
+    "¡Hola! Abra el enlace privado y toque «Ver acceso» en la tarjeta de su servicio.",
+    "Abra el enlace privado y toque «Ver acceso» en la tarjeta de su servicio.",
+    "Seleccione «Ver acceso» en la tarjeta del servicio dentro de su panel privado."
+   ]
+  },
+  {
+   "id": "sc-privado",
+   "cat": 5,
+   "title": "Cuidar el enlace",
+   "cmd": "privado",
+   "keys": "",
+   "texts": [
+    "¡Hola! Guarde el enlace en un lugar privado. Contiene sus datos de acceso.",
+    "Guarde el enlace en un lugar privado. Contiene sus datos de acceso.",
+    "Sobre su pedido, le informamos lo siguiente. Guarde el enlace en un lugar privado. Contiene sus datos de acceso."
+   ]
+  },
+  {
+   "id": "sc-ruta",
+   "cat": 5,
+   "title": "Elegir dispositivo",
+   "cmd": "ruta",
+   "keys": "",
+   "texts": [
+    "¡Hola! ¿Desea que le guíe para ingresar desde su televisor o su celular?",
+    "¿Desea que le guíe para ingresar desde su televisor o su celular?",
+    "Sobre su pedido, le informamos lo siguiente. ¿Desea que le guíe para ingresar desde su televisor o su celular?"
+   ]
+  },
+  {
+   "id": "sc-invitacion",
+   "cat": 5,
+   "title": "Invitación enviada",
+   "cmd": "invitacion",
+   "keys": "",
+   "texts": [
+    "¡Hola! Revise la bandeja de entrada y la carpeta de correo no deseado. ¿Aparece la invitación?",
+    "Revise la bandeja de entrada y la carpeta de correo no deseado. ¿Aparece la invitación?",
+    "Sobre su pedido, le informamos lo siguiente. Revise la bandeja de entrada y la carpeta de correo no deseado. ¿Aparece la invitación?"
+   ]
+  },
+  {
+   "id": "sc-instalar",
+   "cat": 5,
+   "title": "Instalación de aplicación",
+   "cmd": "instalar",
+   "keys": "",
+   "texts": [
+    "¡Hola! ¿En qué equipo va a instalar la aplicación para indicarle la opción compatible?",
+    "¿En qué equipo va a instalar la aplicación para indicarle la opción compatible?",
+    "Sobre su pedido, le informamos lo siguiente. ¿En qué equipo va a instalar la aplicación para indicarle la opción compatible?"
+   ]
+  },
+  {
+   "id": "sc-licencia",
+   "cat": 5,
+   "title": "Entrega de licencia",
+   "cmd": "licencia",
+   "keys": "",
+   "texts": [
+    "¡Hola! Revise la licencia en su panel privado. ¿Le aparece la opción de activación?",
+    "Revise la licencia en su panel privado. ¿Le aparece la opción de activación?",
+    "Sobre su pedido, le informamos lo siguiente. Revise la licencia en su panel privado. ¿Le aparece la opción de activación?"
+   ]
+  },
+  {
+   "id": "sc-diamantes",
+   "cat": 5,
+   "title": "Recarga aplicada",
+   "cmd": "diamantes",
+   "keys": "",
+   "texts": [
+    "¡Hola! La recarga figura como procesada. ¿Puede confirmar el saldo dentro del juego?",
+    "La recarga figura como procesada. ¿Puede confirmar el saldo dentro del juego?",
+    "Sobre su pedido, le informamos lo siguiente. La recarga figura como procesada. ¿Puede confirmar el saldo dentro del juego?"
+   ]
+  },
+  {
+   "id": "sc-parcial",
+   "cat": 5,
+   "title": "Entrega parcial",
+   "cmd": "parcial",
+   "keys": "",
+   "texts": [
+    "¡Hola! Ya está disponible {plataforma}. Le avisaré por separado cuando se complete el resto del pedido.",
+    "Ya está disponible {plataforma}. Le avisaré por separado cuando se complete el resto del pedido.",
+    "Sobre su pedido, le informamos lo siguiente. Ya está disponible {plataforma}. Le avisaré por separado cuando se complete el resto del pedido."
+   ]
+  },
+  {
+   "id": "sc-prueba",
+   "cat": 5,
+   "title": "Confirmar reproducción",
+   "cmd": "prueba",
+   "keys": "",
+   "texts": [
+    "¡Hola! ¿Puede reproducir una película o serie y confirmarme si escucha y ve bien?",
+    "¿Puede reproducir una película o serie y confirmarme si escucha y ve bien?",
+    "Sobre su pedido, le informamos lo siguiente. ¿Puede reproducir una película o serie y confirmarme si escucha y ve bien?"
+   ]
+  },
+  {
+   "id": "sc-codigo",
+   "cat": 6,
+   "title": "Netflix me pide código",
+   "cmd": "codigo",
+   "keys": "pide codigo cuatro digitos netflix",
+   "texts": [
+    "Con gusto le ayudo. ¿Está intentando ingresar desde el celular o desde el televisor? No comparta códigos ni contraseñas.",
+    "¿Está intentando ingresar desde el celular o desde el televisor? No comparta códigos ni contraseñas.",
+    "Indíqueme si utiliza celular o televisor. Mantenga sus códigos y contraseñas en privado."
+   ]
+  },
+  {
+   "id": "sc-ayuda",
+   "cat": 6,
+   "title": "Botón Obtener ayuda",
+   "cmd": "ayuda",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. Veo la opción «Obtener ayuda» en su captura. ¿Qué opciones aparecen al tocarla?",
+    "Veo la opción «Obtener ayuda» en su captura. ¿Qué opciones aparecen al tocarla?",
+    "Para continuar con el soporte, revisemos este punto. Veo la opción «Obtener ayuda» en su captura. ¿Qué opciones aparecen al tocarla?"
+   ]
+  },
+  {
+   "id": "sc-correo",
+   "cat": 6,
+   "title": "Correo incompleto o cuenta inexistente",
+   "cmd": "correo",
+   "keys": "no existe cuenta correo incorrecto",
+   "texts": [
+    "Con gusto le ayudo. Al escribir con el control es fácil omitir una letra. ¿Coincide la terminación del correo con la del panel?",
+    "Al escribir con el control es fácil omitir una letra. ¿Coincide la terminación del correo con la del panel?",
+    "Compruebe que el correo ingresado coincida con el del panel, incluidos los puntos y la terminación."
+   ]
+  },
+  {
+   "id": "sc-clave",
+   "cat": 6,
+   "title": "Contraseña rechazada",
+   "cmd": "clave",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. Revise si quedó algún espacio al copiar la clave. No me envíe su contraseña.",
+    "Revise si quedó algún espacio al copiar la clave. No me envíe su contraseña.",
+    "Para continuar con el soporte, revisemos este punto. Revise si quedó algún espacio al copiar la clave. No me envíe su contraseña."
+   ]
+  },
+  {
+   "id": "sc-foto",
+   "cat": 6,
+   "title": "Solicitar captura",
+   "cmd": "foto",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿Puede enviarme solo el mensaje de error, ocultando correos, claves, códigos y QR?",
+    "¿Puede enviarme solo el mensaje de error, ocultando correos, claves, códigos y QR?",
+    "Para continuar con el soporte, revisemos este punto. ¿Puede enviarme solo el mensaje de error, ocultando correos, claves, códigos y QR?"
+   ]
+  },
+  {
+   "id": "sc-pasos",
+   "cat": 6,
+   "title": "No entiende las instrucciones",
+   "cmd": "pasos",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. Vamos paso a paso. ¿Qué ve ahora en la pantalla?",
+    "Vamos paso a paso. ¿Qué ve ahora en la pantalla?",
+    "Para continuar con el soporte, revisemos este punto. Vamos paso a paso. ¿Qué ve ahora en la pantalla?"
+   ]
+  },
+  {
+   "id": "sc-alternativa",
+   "cat": 6,
+   "title": "Segundo intento fallido",
+   "cmd": "alternativa",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. Probemos otra forma de ingreso. ¿Qué opciones le muestra la aplicación?",
+    "Probemos otra forma de ingreso. ¿Qué opciones le muestra la aplicación?",
+    "Para continuar con el soporte, revisemos este punto. Probemos otra forma de ingreso. ¿Qué opciones le muestra la aplicación?"
+   ]
+  },
+  {
+   "id": "sc-tv",
+   "cat": 6,
+   "title": "Ingreso en televisor",
+   "cmd": "tv",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. Abra la aplicación en el televisor. ¿Qué opciones aparecen al iniciar sesión?",
+    "Abra la aplicación en el televisor. ¿Qué opciones aparecen al iniciar sesión?",
+    "Para continuar con el soporte, revisemos este punto. Abra la aplicación en el televisor. ¿Qué opciones aparecen al iniciar sesión?"
+   ]
+  },
+  {
+   "id": "sc-qr",
+   "cat": 6,
+   "title": "Vinculación con QR",
+   "cmd": "qr",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. Escanee el QR con su propio teléfono y siga el proceso oficial. No comparta la foto del código.",
+    "Escanee el QR con su propio teléfono y siga el proceso oficial. No comparta la foto del código.",
+    "Para continuar con el soporte, revisemos este punto. Escanee el QR con su propio teléfono y siga el proceso oficial. No comparta la foto del código."
+   ]
+  },
+  {
+   "id": "sc-hogar",
+   "cat": 6,
+   "title": "Verificación de hogar",
+   "cmd": "hogar",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿El aviso menciona el hogar o dice que se envió un código de inicio de sesión?",
+    "¿El aviso menciona el hogar o dice que se envió un código de inicio de sesión?",
+    "Para continuar con el soporte, revisemos este punto. ¿El aviso menciona el hogar o dice que se envió un código de inicio de sesión?"
+   ]
+  },
+  {
+   "id": "sc-pin",
+   "cat": 6,
+   "title": "PIN de perfil",
+   "cmd": "pin",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿El PIN se solicita al elegir el perfil o al abrir la aplicación? No lo envíe por aquí.",
+    "¿El PIN se solicita al elegir el perfil o al abrir la aplicación? No lo envíe por aquí.",
+    "Para continuar con el soporte, revisemos este punto. ¿El PIN se solicita al elegir el perfil o al abrir la aplicación? No lo envíe por aquí."
+   ]
+  },
+  {
+   "id": "sc-negra",
+   "cat": 6,
+   "title": "Pantalla negra",
+   "cmd": "negra",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿También se queda la pantalla negra al reproducir otro título?",
+    "¿También se queda la pantalla negra al reproducir otro título?",
+    "Para continuar con el soporte, revisemos este punto. ¿También se queda la pantalla negra al reproducir otro título?"
+   ]
+  },
+  {
+   "id": "sc-sonido",
+   "cat": 6,
+   "title": "Sin audio",
+   "cmd": "sonido",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿Hay sonido al abrir otra aplicación en ese mismo equipo?",
+    "¿Hay sonido al abrir otra aplicación en ese mismo equipo?",
+    "Para continuar con el soporte, revisemos este punto. ¿Hay sonido al abrir otra aplicación en ese mismo equipo?"
+   ]
+  },
+  {
+   "id": "sc-subtitulos",
+   "cat": 6,
+   "title": "Idioma y subtítulos",
+   "cmd": "subtitulos",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿Qué idioma desea seleccionar para el audio o los subtítulos?",
+    "¿Qué idioma desea seleccionar para el audio o los subtítulos?",
+    "Para continuar con el soporte, revisemos este punto. ¿Qué idioma desea seleccionar para el audio o los subtítulos?"
+   ]
+  },
+  {
+   "id": "sc-carga",
+   "cat": 6,
+   "title": "Reproducción se congela",
+   "cmd": "carga",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿Se pausa todo el contenido o solamente un canal?",
+    "¿Se pausa todo el contenido o solamente un canal?",
+    "Para continuar con el soporte, revisemos este punto. ¿Se pausa todo el contenido o solamente un canal?"
+   ]
+  },
+  {
+   "id": "sc-red",
+   "cat": 6,
+   "title": "Sin conexión",
+   "cmd": "red",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿Puede abrir otra aplicación que utilice internet en ese dispositivo?",
+    "¿Puede abrir otra aplicación que utilice internet en ese dispositivo?",
+    "Para continuar con el soporte, revisemos este punto. ¿Puede abrir otra aplicación que utilice internet en ese dispositivo?"
+   ]
+  },
+  {
+   "id": "sc-actualizar",
+   "cat": 6,
+   "title": "Aplicación desactualizada",
+   "cmd": "actualizar",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿La tienda oficial de su equipo muestra la opción «Actualizar»?",
+    "¿La tienda oficial de su equipo muestra la opción «Actualizar»?",
+    "Para continuar con el soporte, revisemos este punto. ¿La tienda oficial de su equipo muestra la opción «Actualizar»?"
+   ]
+  },
+  {
+   "id": "sc-espacio",
+   "cat": 6,
+   "title": "Almacenamiento insuficiente",
+   "cmd": "espacio",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. Revise el espacio disponible antes de instalar. ¿Cuánto espacio libre indica el equipo?",
+    "Revise el espacio disponible antes de instalar. ¿Cuánto espacio libre indica el equipo?",
+    "Para continuar con el soporte, revisemos este punto. Revise el espacio disponible antes de instalar. ¿Cuánto espacio libre indica el equipo?"
+   ]
+  },
+  {
+   "id": "sc-tienda",
+   "cat": 6,
+   "title": "Aplicación no aparece",
+   "cmd": "tienda",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿Qué modelo de equipo utiliza para revisar la disponibilidad de la aplicación?",
+    "¿Qué modelo de equipo utiliza para revisar la disponibilidad de la aplicación?",
+    "Para continuar con el soporte, revisemos este punto. ¿Qué modelo de equipo utiliza para revisar la disponibilidad de la aplicación?"
+   ]
+  },
+  {
+   "id": "sc-maxplayer",
+   "cat": 6,
+   "title": "Max Player",
+   "cmd": "maxplayer",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿El aviso corresponde al reproductor o al servicio de canales?",
+    "¿El aviso corresponde al reproductor o al servicio de canales?",
+    "Para continuar con el soporte, revisemos este punto. ¿El aviso corresponde al reproductor o al servicio de canales?"
+   ]
+  },
+  {
+   "id": "sc-canal",
+   "cat": 6,
+   "title": "Canal sin señal",
+   "cmd": "canal",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿Cuál es el nombre del canal que no carga?",
+    "¿Cuál es el nombre del canal que no carga?",
+    "Para continuar con el soporte, revisemos este punto. ¿Cuál es el nombre del canal que no carga?"
+   ]
+  },
+  {
+   "id": "sc-lista",
+   "cat": 6,
+   "title": "Lista de canales vacía",
+   "cmd": "lista",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿La aplicación muestra alguna categoría o aparece completamente vacía?",
+    "¿La aplicación muestra alguna categoría o aparece completamente vacía?",
+    "Para continuar con el soporte, revisemos este punto. ¿La aplicación muestra alguna categoría o aparece completamente vacía?"
+   ]
+  },
+  {
+   "id": "sc-expira",
+   "cat": 6,
+   "title": "Invitación vencida",
+   "cmd": "expira",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. Revisaré la vigencia de la invitación. ¿Qué fecha aparece en el aviso?",
+    "Revisaré la vigencia de la invitación. ¿Qué fecha aparece en el aviso?",
+    "Para continuar con el soporte, revisemos este punto. Revisaré la vigencia de la invitación. ¿Qué fecha aparece en el aviso?"
+   ]
+  },
+  {
+   "id": "sc-soporte",
+   "cat": 6,
+   "title": "Escalar a soporte",
+   "cmd": "soporte",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. Voy a pasar el caso a soporte con los pasos que ya probamos para evitar repetirlos.",
+    "Voy a pasar el caso a soporte con los pasos que ya probamos para evitar repetirlos.",
+    "Para continuar con el soporte, revisemos este punto. Voy a pasar el caso a soporte con los pasos que ya probamos para evitar repetirlos."
+   ]
+  },
+  {
+   "id": "sc-resuelto",
+   "cat": 6,
+   "title": "Confirmación de solución",
+   "cmd": "resuelto",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿El inconveniente ya quedó resuelto o persiste algún detalle?",
+    "¿El inconveniente ya quedó resuelto o persiste algún detalle?",
+    "Para continuar con el soporte, revisemos este punto. ¿El inconveniente ya quedó resuelto o persiste algún detalle?"
+   ]
+  },
+  {
+   "id": "sc-molesto",
+   "cat": 7,
+   "title": "Cliente molesto",
+   "cmd": "molesto",
+   "keys": "enojado furioso",
+   "texts": [
+    "Gracias por contármelo. Entiendo su molestia. ¿Qué ocurrió justo antes de que dejara de funcionar?",
+    "Entiendo su molestia. ¿Qué ocurrió justo antes de que dejara de funcionar?",
+    "Revisemos el problema. ¿Qué mensaje aparece en pantalla?"
+   ]
+  },
+  {
+   "id": "sc-complicado",
+   "cat": 7,
+   "title": "Qué complicado",
+   "cmd": "complicado",
+   "keys": "",
+   "texts": [
+    "Gracias por contármelo. Entiendo que tomar tantos pasos resulta incómodo. Voy a guiarle desde la pantalla donde se quedó.",
+    "Entiendo que tomar tantos pasos resulta incómodo. Voy a guiarle desde la pantalla donde se quedó.",
+    "Permítame guiarle. ¿Qué opciones tiene disponibles en la pantalla actual?"
+   ]
+  },
+  {
+   "id": "sc-disculpa",
+   "cat": 7,
+   "title": "Error nuestro",
+   "cmd": "disculpa",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Le ofrezco una disculpa por nuestro error. Voy a revisar cómo corregirlo.",
+    "Le ofrezco una disculpa por nuestro error. Voy a revisar cómo corregirlo.",
+    "Daremos seguimiento a su caso. Le ofrezco una disculpa por nuestro error. Voy a revisar cómo corregirlo."
+   ]
+  },
+  {
+   "id": "sc-reembolso",
+   "cat": 7,
+   "title": "Solicita devolución",
+   "cmd": "reembolso",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Voy a revisar su solicitud de devolución según las condiciones de la compra. ¿Qué servicio corresponde al reclamo?",
+    "Voy a revisar su solicitud de devolución según las condiciones de la compra. ¿Qué servicio corresponde al reclamo?",
+    "Daremos seguimiento a su caso. Voy a revisar su solicitud de devolución según las condiciones de la compra. ¿Qué servicio corresponde al reclamo?"
+   ]
+  },
+  {
+   "id": "sc-cancelar",
+   "cat": 7,
+   "title": "Quiere cancelar",
+   "cmd": "cancelar",
+   "keys": "",
+   "texts": [
+    "Gracias por contármelo. ¿Desea cancelar la próxima renovación o reportar un problema con el periodo actual?",
+    "¿Desea cancelar la próxima renovación o reportar un problema con el periodo actual?",
+    "Daremos seguimiento a su caso. ¿Desea cancelar la próxima renovación o reportar un problema con el periodo actual?"
+   ]
+  },
+  {
+   "id": "sc-respeto",
+   "cat": 7,
+   "title": "Insultos",
+   "cmd": "respeto",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Podemos continuar con la revisión si mantenemos una conversación respetuosa.",
+    "Podemos continuar con la revisión si mantenemos una conversación respetuosa.",
+    "Para continuar la atención, le solicitamos mantener una comunicación respetuosa."
+   ]
+  },
+  {
+   "id": "sc-supervisor",
+   "cat": 7,
+   "title": "Pide un supervisor",
+   "cmd": "supervisor",
+   "keys": "",
+   "texts": [
+    "Gracias por contármelo. Voy a preparar un resumen del caso para que lo revise la persona responsable.",
+    "Voy a preparar un resumen del caso para que lo revise la persona responsable.",
+    "Daremos seguimiento a su caso. Voy a preparar un resumen del caso para que lo revise la persona responsable."
+   ]
+  },
+  {
+   "id": "sc-incidencia",
+   "cat": 7,
+   "title": "Falla general confirmada",
+   "cmd": "incidencia",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Confirmamos una incidencia en {plataforma}. Le informaré cuando tengamos una actualización verificada.",
+    "Confirmamos una incidencia en {plataforma}. Le informaré cuando tengamos una actualización verificada.",
+    "Daremos seguimiento a su caso. Confirmamos una incidencia en {plataforma}. Le informaré cuando tengamos una actualización verificada."
+   ]
+  },
+  {
+   "id": "sc-repite",
+   "cat": 7,
+   "title": "Falla recurrente",
+   "cmd": "repite",
+   "keys": "",
+   "texts": [
+    "Gracias por contármelo. Lamento que vuelva a ocurrir. ¿El mensaje es el mismo de la vez anterior?",
+    "Lamento que vuelva a ocurrir. ¿El mensaje es el mismo de la vez anterior?",
+    "Daremos seguimiento a su caso. Lamento que vuelva a ocurrir. ¿El mensaje es el mismo de la vez anterior?"
+   ]
+  },
+  {
+   "id": "sc-perdido",
+   "cat": 7,
+   "title": "Tiempo de servicio perdido",
+   "cmd": "perdido",
+   "keys": "",
+   "texts": [
+    "Gracias por contármelo. ¿Desde qué fecha estuvo sin acceso para revisar el periodo afectado?",
+    "¿Desde qué fecha estuvo sin acceso para revisar el periodo afectado?",
+    "Daremos seguimiento a su caso. ¿Desde qué fecha estuvo sin acceso para revisar el periodo afectado?"
+   ]
+  },
+  {
+   "id": "sc-equivocado",
+   "cat": 7,
+   "title": "Recibió otro servicio",
+   "cmd": "equivocado",
+   "keys": "",
+   "texts": [
+    "Gracias por contármelo. Voy a contrastar la entrega con su pedido original. ¿Qué servicio aparece en su panel?",
+    "Voy a contrastar la entrega con su pedido original. ¿Qué servicio aparece en su panel?",
+    "Daremos seguimiento a su caso. Voy a contrastar la entrega con su pedido original. ¿Qué servicio aparece en su panel?"
+   ]
+  },
+  {
+   "id": "sc-contradiccion",
+   "cat": 7,
+   "title": "Dos versiones distintas",
+   "cmd": "contradiccion",
+   "keys": "",
+   "texts": [
+    "Gracias por contármelo. Lamento la confusión. Verificaré la condición correcta antes de indicarle cómo continuar.",
+    "Lamento la confusión. Verificaré la condición correcta antes de indicarle cómo continuar.",
+    "Daremos seguimiento a su caso. Lamento la confusión. Verificaré la condición correcta antes de indicarle cómo continuar."
+   ]
+  },
+  {
+   "id": "sc-abandonado",
+   "cat": 7,
+   "title": "Se siente ignorado",
+   "cmd": "abandonado",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Lamento que haya tenido que insistir. Voy a retomar su caso desde el último mensaje.",
+    "Lamento que haya tenido que insistir. Voy a retomar su caso desde el último mensaje.",
+    "Daremos seguimiento a su caso. Lamento que haya tenido que insistir. Voy a retomar su caso desde el último mensaje."
+   ]
+  },
+  {
+   "id": "sc-critica",
+   "cat": 7,
+   "title": "Mala experiencia",
+   "cmd": "critica",
+   "keys": "",
+   "texts": [
+    "Gracias por contármelo. Gracias por contarnos lo ocurrido. ¿Qué parte de la atención le resultó más difícil?",
+    "Gracias por contarnos lo ocurrido. ¿Qué parte de la atención le resultó más difícil?",
+    "Daremos seguimiento a su caso. Gracias por contarnos lo ocurrido. ¿Qué parte de la atención le resultó más difícil?"
+   ]
+  },
+  {
+   "id": "sc-acuerdo",
+   "cat": 7,
+   "title": "Solución propuesta",
+   "cmd": "acuerdo",
+   "keys": "",
+   "texts": [
+    "Gracias por contármelo. ¿La alternativa que le propuse resuelve lo que necesitaba?",
+    "¿La alternativa que le propuse resuelve lo que necesitaba?",
+    "Daremos seguimiento a su caso. ¿La alternativa que le propuse resuelve lo que necesitaba?"
+   ]
+  },
+  {
+   "id": "sc-spam",
+   "cat": 8,
+   "title": "Cliente insistente",
+   "cmd": "spam",
+   "keys": "muchos mensajes desesperado impaciente insistencia no me haga spam",
+   "texts": [
+    "Ya recibí sus mensajes 😊 Permítame revisar su caso.",
+    "Ya recibí sus mensajes. Permítame revisar su caso para darle una respuesta precisa.",
+    "Su solicitud está en revisión. Le pido esperar mi respuesta para que podamos dar seguimiento en este mismo chat."
+   ]
+  },
+  {
+   "id": "sc-espera",
+   "cat": 8,
+   "title": "Solicitar tiempo",
+   "cmd": "espera",
+   "keys": "",
+   "texts": [
+    "Gracias por su paciencia. Permítame un momento para revisar los datos de su solicitud.",
+    "Permítame un momento para revisar los datos de su solicitud.",
+    "Estoy verificando los detalles de su solicitud. Le informaré en cuanto finalice la revisión."
+   ]
+  },
+  {
+   "id": "sc-demora",
+   "cat": 8,
+   "title": "Demora sin novedades",
+   "cmd": "demora",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Su caso sigue en revisión. Le avisaré cuando tenga información confirmada.",
+    "Su caso sigue en revisión. Le avisaré cuando tenga información confirmada.",
+    "Continuamos con la revisión. Le informaremos en cuanto dispongamos de una actualización."
+   ]
+  },
+  {
+   "id": "sc-urgente",
+   "cat": 8,
+   "title": "Solicitud urgente",
+   "cmd": "urgente",
+   "keys": "",
+   "texts": [
+    "Gracias por su paciencia. Entiendo que lo necesita pronto. ¿Qué inconveniente le impide utilizarlo ahora?",
+    "Entiendo que lo necesita pronto. ¿Qué inconveniente le impide utilizarlo ahora?",
+    "Su consulta está registrada. Entiendo que lo necesita pronto. ¿Qué inconveniente le impide utilizarlo ahora?"
+   ]
+  },
+  {
+   "id": "sc-turno",
+   "cat": 8,
+   "title": "Posición en espera",
+   "cmd": "turno",
+   "keys": "",
+   "texts": [
+    "Gracias por su paciencia. Su consulta está registrada. Le responderemos por este mismo chat.",
+    "Su consulta está registrada. Le responderemos por este mismo chat.",
+    "Le responderemos por este canal cuando corresponda atender su solicitud."
+   ]
+  },
+  {
+   "id": "sc-plazo",
+   "cat": 8,
+   "title": "Pide hora exacta",
+   "cmd": "plazo",
+   "keys": "",
+   "texts": [
+    "Gracias por su paciencia. Todavía no tengo una hora confirmada. Prefiero avisarle cuando tenga un dato preciso.",
+    "Todavía no tengo una hora confirmada. Prefiero avisarle cuando tenga un dato preciso.",
+    "Su consulta está registrada. Todavía no tengo una hora confirmada. Prefiero avisarle cuando tenga un dato preciso."
+   ]
+  },
+  {
+   "id": "sc-llamada",
+   "cat": 8,
+   "title": "Llamadas repetidas",
+   "cmd": "llamada",
+   "keys": "",
+   "texts": [
+    "Gracias por su paciencia. Para conservar el detalle de su caso, continuemos la atención por este chat.",
+    "Para conservar el detalle de su caso, continuemos la atención por este chat.",
+    "Su consulta está registrada. Para conservar el detalle de su caso, continuemos la atención por este chat."
+   ]
+  },
+  {
+   "id": "sc-duplicado",
+   "cat": 8,
+   "title": "Varios chats abiertos",
+   "cmd": "duplicado",
+   "keys": "",
+   "texts": [
+    "Gracias por su paciencia. Para evitar respuestas duplicadas, centralicemos el seguimiento en esta conversación.",
+    "Para evitar respuestas duplicadas, centralicemos el seguimiento en esta conversación.",
+    "Su consulta está registrada. Para evitar respuestas duplicadas, centralicemos el seguimiento en esta conversación."
+   ]
+  },
+  {
+   "id": "sc-interroga",
+   "cat": 8,
+   "title": "Envía signos de pregunta",
+   "cmd": "interroga",
+   "keys": "",
+   "texts": [
+    "Gracias por su paciencia. Aquí estoy. ¿Desea continuar con la opción que acaba de elegir?",
+    "Aquí estoy. ¿Desea continuar con la opción que acaba de elegir?",
+    "¿Desea continuar con la alternativa seleccionada?"
+   ]
+  },
+  {
+   "id": "sc-limites",
+   "cat": 8,
+   "title": "Insistencia después del aviso",
+   "cmd": "limites",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Ya contamos con los datos necesarios. Le pido esperar la respuesta de la revisión.",
+    "Ya contamos con los datos necesarios. Le pido esperar la respuesta de la revisión.",
+    "Su consulta está registrada. Ya contamos con los datos necesarios. Le pido esperar la respuesta de la revisión."
+   ]
+  },
+  {
+   "id": "sc-reglas",
+   "cat": 9,
+   "title": "Dispositivos adicionales",
+   "cmd": "reglas",
+   "keys": "conectó otro televisor mas de un dispositivo",
+   "texts": [
+    "Con gusto le orientamos. Su plan permite {limite}. ¿Le ayudo a revisar los dispositivos conectados?",
+    "Su plan permite {limite}. ¿Le ayudo a revisar los dispositivos conectados?",
+    "Su plan permite {limite}. Le pedimos ajustar las conexiones al límite acordado."
+   ]
+  },
+  {
+   "id": "sc-simultaneo",
+   "cat": 9,
+   "title": "Reproducción simultánea",
+   "cmd": "simultaneo",
+   "keys": "",
+   "texts": [
+    "Con gusto le orientamos. Su plan permite reproducir en {limite} a la vez. ¿Hay otra reproducción activa?",
+    "Su plan permite reproducir en {limite} a la vez. ¿Hay otra reproducción activa?",
+    "Le recordamos las condiciones del servicio. Su plan permite reproducir en {limite} a la vez. ¿Hay otra reproducción activa?"
+   ]
+  },
+  {
+   "id": "sc-advertencia",
+   "cat": 9,
+   "title": "Incumplimiento reiterado",
+   "cmd": "advertencia",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Como le informamos anteriormente, el límite contratado es {limite}. Le pedimos retirar las conexiones adicionales.",
+    "Como le informamos anteriormente, el límite contratado es {limite}. Le pedimos retirar las conexiones adicionales.",
+    "Conforme al aviso anterior, solicitamos que ajuste las conexiones al límite contratado de {limite}."
+   ]
+  },
+  {
+   "id": "sc-ultimo",
+   "cat": 9,
+   "title": "Último aviso documentado",
+   "cmd": "ultimo",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Ya registramos el aviso anterior. Revisemos el ajuste pendiente para cumplir las condiciones acordadas.",
+    "Ya registramos el aviso anterior. Revisemos el ajuste pendiente para cumplir las condiciones acordadas.",
+    "Le recordamos las condiciones del servicio. Ya registramos el aviso anterior. Revisemos el ajuste pendiente para cumplir las condiciones acordadas."
+   ]
+  },
+  {
+   "id": "sc-garantia",
+   "cat": 9,
+   "title": "Consulta de garantía",
+   "cmd": "garantia",
+   "keys": "",
+   "texts": [
+    "Con gusto le orientamos. ¿Qué inconveniente desea reportar para revisar la cobertura de su plan?",
+    "¿Qué inconveniente desea reportar para revisar la cobertura de su plan?",
+    "Le recordamos las condiciones del servicio. ¿Qué inconveniente desea reportar para revisar la cobertura de su plan?"
+   ]
+  },
+  {
+   "id": "sc-perfiles",
+   "cat": 9,
+   "title": "Perfil ajeno",
+   "cmd": "perfiles",
+   "keys": "",
+   "texts": [
+    "Con gusto le orientamos. Utilice únicamente el perfil asignado en su panel para respetar la privacidad de los demás usuarios.",
+    "Utilice únicamente el perfil asignado en su panel para respetar la privacidad de los demás usuarios.",
+    "Le recordamos las condiciones del servicio. Utilice únicamente el perfil asignado en su panel para respetar la privacidad de los demás usuarios."
+   ]
+  },
+  {
+   "id": "sc-editar",
+   "cat": 9,
+   "title": "Cambio de configuración",
+   "cmd": "editar",
+   "keys": "",
+   "texts": [
+    "Con gusto le orientamos. Antes de modificar la configuración de la cuenta, indíqueme qué necesita ajustar.",
+    "Antes de modificar la configuración de la cuenta, indíqueme qué necesita ajustar.",
+    "Le recordamos las condiciones del servicio. Antes de modificar la configuración de la cuenta, indíqueme qué necesita ajustar."
+   ]
+  },
+  {
+   "id": "sc-compartir",
+   "cat": 9,
+   "title": "Compartir acceso",
+   "cmd": "compartir",
+   "keys": "",
+   "texts": [
+    "Con gusto le orientamos. Mantenga sus datos de acceso en privado. ¿Necesita una opción para otra persona?",
+    "Mantenga sus datos de acceso en privado. ¿Necesita una opción para otra persona?",
+    "Le recordamos las condiciones del servicio. Mantenga sus datos de acceso en privado. ¿Necesita una opción para otra persona?"
+   ]
+  },
+  {
+   "id": "sc-reemplazo",
+   "cat": 9,
+   "title": "Sustituir dispositivo",
+   "cmd": "reemplazo",
+   "keys": "",
+   "texts": [
+    "Con gusto le orientamos. ¿Desea reemplazar el equipo anterior o utilizar ambos al mismo tiempo?",
+    "¿Desea reemplazar el equipo anterior o utilizar ambos al mismo tiempo?",
+    "Le recordamos las condiciones del servicio. ¿Desea reemplazar el equipo anterior o utilizar ambos al mismo tiempo?"
+   ]
+  },
+  {
+   "id": "sc-viaje",
+   "cat": 9,
+   "title": "Uso durante viaje",
+   "cmd": "viaje",
+   "keys": "",
+   "texts": [
+    "Con gusto le orientamos. ¿En qué país utilizará el servicio para revisar las condiciones aplicables?",
+    "¿En qué país utilizará el servicio para revisar las condiciones aplicables?",
+    "Le recordamos las condiciones del servicio. ¿En qué país utilizará el servicio para revisar las condiciones aplicables?"
+   ]
+  },
+  {
+   "id": "sc-vpn",
+   "cat": 9,
+   "title": "Aviso de VPN",
+   "cmd": "vpn",
+   "keys": "",
+   "texts": [
+    "Con gusto le orientamos. Su ficha indica que el plan no admite VPN. ¿Tiene alguna conexión de ese tipo activa?",
+    "Su ficha indica que el plan no admite VPN. ¿Tiene alguna conexión de ese tipo activa?",
+    "Le recordamos las condiciones del servicio. Su ficha indica que el plan no admite VPN. ¿Tiene alguna conexión de ese tipo activa?"
+   ]
+  },
+  {
+   "id": "sc-amazon",
+   "cat": 9,
+   "title": "Alcance de Prime Video",
+   "cmd": "amazon",
+   "keys": "",
+   "texts": [
+    "Con gusto le orientamos. El acceso contratado corresponde únicamente a Prime Video. Utilice la aplicación de video para disfrutar del servicio.",
+    "El acceso contratado corresponde únicamente a Prime Video. Utilice la aplicación de video para disfrutar del servicio.",
+    "Le recordamos las condiciones del servicio. El acceso contratado corresponde únicamente a Prime Video. Utilice la aplicación de video para disfrutar del servicio."
+   ]
+  },
+  {
+   "id": "sc-seguridad",
+   "cat": 9,
+   "title": "Exposición de clave",
+   "cmd": "seguridad",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Por seguridad, no vuelva a enviar la clave por chat. Voy a solicitar una revisión del acceso.",
+    "Por seguridad, no vuelva a enviar la clave por chat. Voy a solicitar una revisión del acceso.",
+    "Le recordamos las condiciones del servicio. Por seguridad, no vuelva a enviar la clave por chat. Voy a solicitar una revisión del acceso."
+   ]
+  },
+  {
+   "id": "sc-titular",
+   "cat": 9,
+   "title": "Verificar titularidad",
+   "cmd": "titular",
+   "keys": "",
+   "texts": [
+    "Con gusto le orientamos. Para proteger sus datos, continuaremos la gestión por el canal registrado en la compra.",
+    "Para proteger sus datos, continuaremos la gestión por el canal registrado en la compra.",
+    "Le recordamos las condiciones del servicio. Para proteger sus datos, continuaremos la gestión por el canal registrado en la compra."
+   ]
+  },
+  {
+   "id": "sc-revision",
+   "cat": 9,
+   "title": "Disputa de condiciones",
+   "cmd": "revision",
+   "keys": "",
+   "texts": [
+    "Con gusto le orientamos. Voy a revisar la versión de las condiciones que recibió al contratar antes de tomar una decisión.",
+    "Voy a revisar la versión de las condiciones que recibió al contratar antes de tomar una decisión.",
+    "Le recordamos las condiciones del servicio. Voy a revisar la versión de las condiciones que recibió al contratar antes de tomar una decisión."
+   ]
+  },
+  {
+   "id": "sc-renovar",
+   "cat": 10,
+   "title": "Recordatorio previo",
+   "cmd": "renovar",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Su servicio de {plataforma} vence el {vencimiento}. ¿Desea renovarlo por {precio}?",
+    "Su servicio de {plataforma} vence el {vencimiento}. ¿Desea renovarlo por {precio}?",
+    "Le recordamos que {plataforma} vence el {vencimiento}. El valor de renovación es {precio}. ¿Desea continuar?"
+   ]
+  },
+  {
+   "id": "sc-hoy",
+   "cat": 10,
+   "title": "Vence hoy",
+   "cmd": "hoy",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Hoy vence {plataforma}. ¿Desea continuar con el mismo plan?",
+    "Hoy vence {plataforma}. ¿Desea continuar con el mismo plan?",
+    "Sobre su suscripción, le informamos lo siguiente. Hoy vence {plataforma}. ¿Desea continuar con el mismo plan?"
+   ]
+  },
+  {
+   "id": "sc-vencido",
+   "cat": 10,
+   "title": "Servicio vencido",
+   "cmd": "vencido",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Su servicio de {plataforma} figura como vencido. ¿Desea revisar las opciones de reactivación?",
+    "Su servicio de {plataforma} figura como vencido. ¿Desea revisar las opciones de reactivación?",
+    "Sobre su suscripción, le informamos lo siguiente. Su servicio de {plataforma} figura como vencido. ¿Desea revisar las opciones de reactivación?"
+   ]
+  },
+  {
+   "id": "sc-promesa",
+   "cat": 10,
+   "title": "Promesa de pago",
+   "cmd": "promesa",
+   "keys": "pago mas tarde",
+   "texts": [
+    "¡Hola! 😊 ¿Qué día le resulta conveniente que le recordemos el pago?",
+    "¿Qué día le resulta conveniente que le recordemos el pago?",
+    "Sobre su suscripción, le informamos lo siguiente. ¿Qué día le resulta conveniente que le recordemos el pago?"
+   ]
+  },
+  {
+   "id": "sc-acordado",
+   "cat": 10,
+   "title": "Fecha pactada",
+   "cmd": "acordado",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Le escribo en la fecha que acordamos. ¿Desea completar la renovación?",
+    "Le escribo en la fecha que acordamos. ¿Desea completar la renovación?",
+    "Sobre su suscripción, le informamos lo siguiente. Le escribo en la fecha que acordamos. ¿Desea completar la renovación?"
+   ]
+  },
+  {
+   "id": "sc-multiple",
+   "cat": 10,
+   "title": "Renovar varios servicios",
+   "cmd": "multiple",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Qué servicios desea incluir en este pago para revisar cada vencimiento?",
+    "¿Qué servicios desea incluir en este pago para revisar cada vencimiento?",
+    "Sobre su suscripción, le informamos lo siguiente. ¿Qué servicios desea incluir en este pago para revisar cada vencimiento?"
+   ]
+  },
+  {
+   "id": "sc-uno",
+   "cat": 10,
+   "title": "Renovar solo uno",
+   "cmd": "uno",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Me confirma cuál de sus servicios desea mantener activo?",
+    "¿Me confirma cuál de sus servicios desea mantener activo?",
+    "Sobre su suscripción, le informamos lo siguiente. ¿Me confirma cuál de sus servicios desea mantener activo?"
+   ]
+  },
+  {
+   "id": "sc-anticipado",
+   "cat": 10,
+   "title": "Pago adelantado",
+   "cmd": "anticipado",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Antes de registrar el pago, voy a verificar la fecha base de su renovación.",
+    "Antes de registrar el pago, voy a verificar la fecha base de su renovación.",
+    "Sobre su suscripción, le informamos lo siguiente. Antes de registrar el pago, voy a verificar la fecha base de su renovación."
+   ]
+  },
+  {
+   "id": "sc-atrasado",
+   "cat": 10,
+   "title": "Pago después del vencimiento",
+   "cmd": "atrasado",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Le confirmaré la fecha de renovación según el periodo contratado antes de aplicar el pago.",
+    "Le confirmaré la fecha de renovación según el periodo contratado antes de aplicar el pago.",
+    "Sobre su suscripción, le informamos lo siguiente. Le confirmaré la fecha de renovación según el periodo contratado antes de aplicar el pago."
+   ]
+  },
+  {
+   "id": "sc-periodo",
+   "cat": 10,
+   "title": "Cambiar duración",
+   "cmd": "periodo",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Por cuánto tiempo desea renovar {plataforma}?",
+    "¿Por cuánto tiempo desea renovar {plataforma}?",
+    "Sobre su suscripción, le informamos lo siguiente. ¿Por cuánto tiempo desea renovar {plataforma}?"
+   ]
+  },
+  {
+   "id": "sc-renovado",
+   "cat": 10,
+   "title": "Renovación confirmada",
+   "cmd": "renovado",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Su renovación de {plataforma} quedó registrada. El próximo vencimiento es el {vencimiento}.",
+    "Su renovación de {plataforma} quedó registrada. El próximo vencimiento es el {vencimiento}.",
+    "Sobre su suscripción, le informamos lo siguiente. Su renovación de {plataforma} quedó registrada. El próximo vencimiento es el {vencimiento}."
+   ]
+  },
+  {
+   "id": "sc-diferente",
+   "cat": 10,
+   "title": "Fecha incorrecta",
+   "cmd": "diferente",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Voy a comparar la fecha registrada con su último periodo pagado. ¿Qué fecha esperaba ver?",
+    "Voy a comparar la fecha registrada con su último periodo pagado. ¿Qué fecha esperaba ver?",
+    "Sobre su suscripción, le informamos lo siguiente. Voy a comparar la fecha registrada con su último periodo pagado. ¿Qué fecha esperaba ver?"
+   ]
+  },
+  {
+   "id": "sc-pagado",
+   "cat": 10,
+   "title": "Ya realizó el pago",
+   "cmd": "pagado",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Revisaré si el pago ya se aplicó antes de enviarle otro recordatorio.",
+    "Revisaré si el pago ya se aplicó antes de enviarle otro recordatorio.",
+    "Sobre su suscripción, le informamos lo siguiente. Revisaré si el pago ya se aplicó antes de enviarle otro recordatorio."
+   ]
+  },
+  {
+   "id": "sc-baja",
+   "cat": 10,
+   "title": "No desea renovar",
+   "cmd": "baja",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Entendido. Registraré que no desea renovar este servicio.",
+    "Entendido. Registraré que no desea renovar este servicio.",
+    "Sobre su suscripción, le informamos lo siguiente. Entendido. Registraré que no desea renovar este servicio."
+   ]
+  },
+  {
+   "id": "sc-silencio",
+   "cat": 10,
+   "title": "No desea recordatorios",
+   "cmd": "silencio",
+   "keys": "",
+   "texts": [
+    "Permítame ayudarle. Respetamos su decisión. Gestionaré la baja de los recordatorios solicitados.",
+    "Respetamos su decisión. Gestionaré la baja de los recordatorios solicitados.",
+    "Sobre su suscripción, le informamos lo siguiente. Respetamos su decisión. Gestionaré la baja de los recordatorios solicitados."
+   ]
+  },
+  {
+   "id": "sc-seguimiento",
+   "cat": 11,
+   "title": "Seguimiento posventa",
+   "cmd": "seguimiento",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Cómo le ha funcionado {plataforma} desde ayer?",
+    "¿Cómo le ha funcionado {plataforma} desde ayer?",
+    "Agradecemos su confianza en Sublicuentas. ¿Cómo le ha funcionado {plataforma} desde ayer?"
+   ]
+  },
+  {
+   "id": "sc-primera",
+   "cat": 11,
+   "title": "Primera compra",
+   "cmd": "primera",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Encontró fácilmente los datos de acceso en su panel?",
+    "¿Encontró fácilmente los datos de acceso en su panel?",
+    "Agradecemos su confianza en Sublicuentas. ¿Encontró fácilmente los datos de acceso en su panel?"
+   ]
+  },
+  {
+   "id": "sc-satisfecho",
+   "cat": 11,
+   "title": "Cliente satisfecho",
+   "cmd": "satisfecho",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Nos alegra que esté disfrutando el servicio. ¿Qué fue lo que más le gustó?",
+    "Nos alegra que esté disfrutando el servicio. ¿Qué fue lo que más le gustó?",
+    "Agradecemos su confianza en Sublicuentas. Nos alegra que esté disfrutando el servicio. ¿Qué fue lo que más le gustó?"
+   ]
+  },
+  {
+   "id": "sc-leal",
+   "cat": 11,
+   "title": "Cliente frecuente",
+   "cmd": "leal",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Gracias por seguir confiando en Sublicuentas, {nombre}. Es un gusto atenderle de nuevo.",
+    "Gracias por seguir confiando en Sublicuentas, {nombre}. Es un gusto atenderle de nuevo.",
+    "Agradecemos su confianza en Sublicuentas. Gracias por seguir confiando en Sublicuentas, {nombre}. Es un gusto atenderle de nuevo."
+   ]
+  },
+  {
+   "id": "sc-opinion",
+   "cat": 11,
+   "title": "Opinión sobre soporte",
+   "cmd": "opinion",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Qué podríamos mejorar para que su próxima consulta sea más sencilla?",
+    "¿Qué podríamos mejorar para que su próxima consulta sea más sencilla?",
+    "Agradecemos su confianza en Sublicuentas. ¿Qué podríamos mejorar para que su próxima consulta sea más sencilla?"
+   ]
+  },
+  {
+   "id": "sc-favorito",
+   "cat": 11,
+   "title": "Preferencia de contenido",
+   "cmd": "favorito",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Qué tipo de contenido disfruta más en casa?",
+    "¿Qué tipo de contenido disfruta más en casa?",
+    "Agradecemos su confianza en Sublicuentas. ¿Qué tipo de contenido disfruta más en casa?"
+   ]
+  },
+  {
+   "id": "sc-novedad",
+   "cat": 11,
+   "title": "Permiso para ofertas",
+   "cmd": "novedad",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿Desea recibir avisos cuando tengamos promociones de {plataforma}?",
+    "¿Desea recibir avisos cuando tengamos promociones de {plataforma}?",
+    "Agradecemos su confianza en Sublicuentas. ¿Desea recibir avisos cuando tengamos promociones de {plataforma}?"
+   ]
+  },
+  {
+   "id": "sc-recomendar",
+   "cat": 11,
+   "title": "Recomendación voluntaria",
+   "cmd": "recomendar",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Si alguien le pregunta por el servicio, puede compartirle nuestro contacto comercial.",
+    "Si alguien le pregunta por el servicio, puede compartirle nuestro contacto comercial.",
+    "Agradecemos su confianza en Sublicuentas. Si alguien le pregunta por el servicio, puede compartirle nuestro contacto comercial."
+   ]
+  },
+  {
+   "id": "sc-encuesta",
+   "cat": 11,
+   "title": "Evaluación breve",
+   "cmd": "encuesta",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 Del 1 al 5, ¿cómo calificaría la atención que recibió hoy?",
+    "Del 1 al 5, ¿cómo calificaría la atención que recibió hoy?",
+    "Agradecemos su confianza en Sublicuentas. Del 1 al 5, ¿cómo calificaría la atención que recibió hoy?"
+   ]
+  },
+  {
+   "id": "sc-postsoporte",
+   "cat": 11,
+   "title": "Después de una falla",
+   "cmd": "postsoporte",
+   "keys": "",
+   "texts": [
+    "¡Hola! 😊 ¿El servicio ha seguido funcionando bien desde que revisamos su caso?",
+    "¿El servicio ha seguido funcionando bien desde que revisamos su caso?",
+    "Agradecemos su confianza en Sublicuentas. ¿El servicio ha seguido funcionando bien desde que revisamos su caso?"
+   ]
+  },
+  {
+   "id": "sc-recuperar",
+   "cat": 12,
+   "title": "Cotización sin compra",
+   "cmd": "recuperar",
+   "keys": "",
+   "texts": [
+    "¡Hola! ¿Todavía le interesa {plataforma} o le quedó alguna duda sobre el plan?",
+    "¿Todavía le interesa {plataforma} o le quedó alguna duda sobre el plan?",
+    "Retomamos su consulta. ¿Todavía le interesa {plataforma} o le quedó alguna duda sobre el plan?"
+   ]
+  },
+  {
+   "id": "sc-inactivo",
+   "cat": 12,
+   "title": "Cliente inactivo",
+   "cmd": "inactivo",
+   "keys": "",
+   "texts": [
+    "¡Hola! ¿Desea conocer las opciones actuales para volver a utilizar {plataforma}?",
+    "¿Desea conocer las opciones actuales para volver a utilizar {plataforma}?",
+    "Retomamos su consulta. ¿Desea conocer las opciones actuales para volver a utilizar {plataforma}?"
+   ]
+  },
+  {
+   "id": "sc-quincena",
+   "cat": 12,
+   "title": "Contacto solicitado en quincena",
+   "cmd": "quincena",
+   "keys": "",
+   "texts": [
+    "¡Hola! Como acordamos, le escribo en esta quincena. ¿Retomamos su pedido?",
+    "Como acordamos, le escribo en esta quincena. ¿Retomamos su pedido?",
+    "Retomamos su consulta. Como acordamos, le escribo en esta quincena. ¿Retomamos su pedido?"
+   ]
+  },
+  {
+   "id": "sc-unica",
+   "cat": 12,
+   "title": "Compró una vez",
+   "cmd": "unica",
+   "keys": "",
+   "texts": [
+    "¡Hola! ¿Cómo fue su experiencia durante el periodo que utilizó nuestro servicio?",
+    "¿Cómo fue su experiencia durante el periodo que utilizó nuestro servicio?",
+    "Retomamos su consulta. ¿Cómo fue su experiencia durante el periodo que utilizó nuestro servicio?"
+   ]
+  },
+  {
+   "id": "sc-motivo",
+   "cat": 12,
+   "title": "No renovó",
+   "cmd": "motivo",
+   "keys": "",
+   "texts": [
+    "¡Hola! ¿Hubo algún motivo por el que decidió dejar de utilizar el servicio?",
+    "¿Hubo algún motivo por el que decidió dejar de utilizar el servicio?",
+    "Retomamos su consulta. ¿Hubo algún motivo por el que decidió dejar de utilizar el servicio?"
+   ]
+  },
+  {
+   "id": "sc-presupuesto",
+   "cat": 12,
+   "title": "Regreso con menor costo",
+   "cmd": "presupuesto",
+   "keys": "",
+   "texts": [
+    "¡Hola! ¿Le gustaría que revisemos una alternativa más económica?",
+    "¿Le gustaría que revisemos una alternativa más económica?",
+    "Retomamos su consulta. ¿Le gustaría que revisemos una alternativa más económica?"
+   ]
+  },
+  {
+   "id": "sc-retorno",
+   "cat": 12,
+   "title": "Regresa después de cancelar",
+   "cmd": "retorno",
+   "keys": "",
+   "texts": [
+    "¡Hola! Qué gusto recibirle de nuevo. ¿Desea el plan anterior o prefiere revisar otras opciones?",
+    "Qué gusto recibirle de nuevo. ¿Desea el plan anterior o prefiere revisar otras opciones?",
+    "Retomamos su consulta. Qué gusto recibirle de nuevo. ¿Desea el plan anterior o prefiere revisar otras opciones?"
+   ]
+  },
+  {
+   "id": "sc-agotado",
+   "cat": 12,
+   "title": "Vuelve la disponibilidad",
+   "cmd": "agotado",
+   "keys": "",
+   "texts": [
+    "¡Hola! Volvió a estar disponible {plataforma}. ¿Aún le interesa la opción que consultó?",
+    "Volvió a estar disponible {plataforma}. ¿Aún le interesa la opción que consultó?",
+    "Retomamos su consulta. Volvió a estar disponible {plataforma}. ¿Aún le interesa la opción que consultó?"
+   ]
+  },
+  {
+   "id": "sc-carrito",
+   "cat": 12,
+   "title": "Pedido incompleto",
+   "cmd": "carrito",
+   "keys": "",
+   "texts": [
+    "¡Hola! ¿Necesita ayuda para terminar de seleccionar su pedido?",
+    "¿Necesita ayuda para terminar de seleccionar su pedido?",
+    "Retomamos su consulta. ¿Necesita ayuda para terminar de seleccionar su pedido?"
+   ]
+  },
+  {
+   "id": "sc-cerrar",
+   "cat": 12,
+   "title": "Cierre sin respuesta",
+   "cmd": "cerrar",
+   "keys": "",
+   "texts": [
+    "¡Hola! Dejaré la consulta en pausa. Cuando guste retomarla, puede escribirnos por aquí.",
+    "Dejaré la consulta en pausa. Cuando guste retomarla, puede escribirnos por aquí.",
+    "Retomamos su consulta. Dejaré la consulta en pausa. Cuando guste retomarla, puede escribirnos por aquí."
+   ]
+  },
+  {
+   "id": "sc-descuento",
+   "cat": 13,
+   "title": "Solicita descuento",
+   "cmd": "descuento",
+   "keys": "rebaja",
+   "texts": [
+    "Gracias por consultarnos. ¿Qué presupuesto tiene en mente para revisar las opciones disponibles?",
+    "¿Qué presupuesto tiene en mente para revisar las opciones disponibles?",
+    "Revisemos su solicitud. ¿Qué presupuesto tiene en mente para revisar las opciones disponibles?"
+   ]
+  },
+  {
+   "id": "sc-caro",
+   "cat": 13,
+   "title": "Le parece caro",
+   "cmd": "caro",
+   "keys": "",
+   "texts": [
+    "Gracias por consultarnos. ¿Le gustaría comparar el precio con un plan de menor capacidad?",
+    "¿Le gustaría comparar el precio con un plan de menor capacidad?",
+    "Revisemos su solicitud. ¿Le gustaría comparar el precio con un plan de menor capacidad?"
+   ]
+  },
+  {
+   "id": "sc-competencia",
+   "cat": 13,
+   "title": "Encontró otro precio",
+   "cmd": "competencia",
+   "keys": "",
+   "texts": [
+    "Gracias por consultarnos. ¿La otra oferta incluye la misma duración y cantidad de pantallas?",
+    "¿La otra oferta incluye la misma duración y cantidad de pantallas?",
+    "Revisemos su solicitud. ¿La otra oferta incluye la misma duración y cantidad de pantallas?"
+   ]
+  },
+  {
+   "id": "sc-confianza",
+   "cat": 13,
+   "title": "Duda de la tienda",
+   "cmd": "confianza",
+   "keys": "",
+   "texts": [
+    "Gracias por consultarnos. Podemos revisar la entrega y el soporte antes de pagar. ¿Qué desea confirmar primero?",
+    "Podemos revisar la entrega y el soporte antes de pagar. ¿Qué desea confirmar primero?",
+    "Revisemos su solicitud. Podemos revisar la entrega y el soporte antes de pagar. ¿Qué desea confirmar primero?"
+   ]
+  },
+  {
+   "id": "sc-pensar",
+   "cat": 13,
+   "title": "Lo va a pensar",
+   "cmd": "pensar",
+   "keys": "",
+   "texts": [
+    "Gracias por consultarnos. Tómese el tiempo que necesite. ¿Quiere que le deje un resumen de la cotización?",
+    "Tómese el tiempo que necesite. ¿Quiere que le deje un resumen de la cotización?",
+    "Revisemos su solicitud. Tómese el tiempo que necesite. ¿Quiere que le deje un resumen de la cotización?"
+   ]
+  },
+  {
+   "id": "sc-gratis",
+   "cat": 13,
+   "title": "Pide prueba gratuita",
+   "cmd": "gratis",
+   "keys": "",
+   "texts": [
+    "Gracias por consultarnos. Revisaré si hay una prueba disponible para ese plan. ¿En qué equipo lo utilizaría?",
+    "Revisaré si hay una prueba disponible para ese plan. ¿En qué equipo lo utilizaría?",
+    "Revisemos su solicitud. Revisaré si hay una prueba disponible para ese plan. ¿En qué equipo lo utilizaría?"
+   ]
+  },
+  {
+   "id": "sc-tarjeta",
+   "cat": 13,
+   "title": "No tiene tarjeta",
+   "cmd": "tarjeta",
+   "keys": "",
+   "texts": [
+    "Gracias por consultarnos. ¿Qué método de pago le resulta más cómodo para revisar alternativas?",
+    "¿Qué método de pago le resulta más cómodo para revisar alternativas?",
+    "Revisemos su solicitud. ¿Qué método de pago le resulta más cómodo para revisar alternativas?"
+   ]
+  },
+  {
+   "id": "sc-internet",
+   "cat": 13,
+   "title": "Conexión limitada",
+   "cmd": "internet",
+   "keys": "",
+   "texts": [
+    "Gracias por consultarnos. ¿Suele tener interrupciones al reproducir videos en ese equipo?",
+    "¿Suele tener interrupciones al reproducir videos en ese equipo?",
+    "Revisemos su solicitud. ¿Suele tener interrupciones al reproducir videos en ese equipo?"
+   ]
+  },
+  {
+   "id": "sc-instalacion",
+   "cat": 13,
+   "title": "Teme no saber instalar",
+   "cmd": "instalacion",
+   "keys": "",
+   "texts": [
+    "Gracias por consultarnos. Podemos orientarle paso a paso. ¿Qué equipo utilizará?",
+    "Podemos orientarle paso a paso. ¿Qué equipo utilizará?",
+    "Revisemos su solicitud. Podemos orientarle paso a paso. ¿Qué equipo utilizará?"
+   ]
+  },
+  {
+   "id": "sc-permanencia",
+   "cat": 13,
+   "title": "Duda sobre compromiso",
+   "cmd": "permanencia",
+   "keys": "",
+   "texts": [
+    "Gracias por consultarnos. ¿Desea conocer las condiciones de renovación antes de elegir la duración?",
+    "¿Desea conocer las condiciones de renovación antes de elegir la duración?",
+    "Revisemos su solicitud. ¿Desea conocer las condiciones de renovación antes de elegir la duración?"
+   ]
+  },
+  {
+   "id": "sc-ampliar",
+   "cat": 14,
+   "title": "Más pantallas",
+   "cmd": "ampliar",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿Desea comparar el costo de un plan con más pantallas?",
+    "¿Desea comparar el costo de un plan con más pantallas?",
+    "Le presento otra opción. ¿Desea comparar el costo de un plan con más pantallas?"
+   ]
+  },
+  {
+   "id": "sc-complemento",
+   "cat": 14,
+   "title": "Segunda plataforma",
+   "cmd": "complemento",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿Le gustaría revisar si hay un combo que incluya sus dos plataformas favoritas?",
+    "¿Le gustaría revisar si hay un combo que incluya sus dos plataformas favoritas?",
+    "Le presento otra opción. ¿Le gustaría revisar si hay un combo que incluya sus dos plataformas favoritas?"
+   ]
+  },
+  {
+   "id": "sc-deportes",
+   "cat": 14,
+   "title": "Canales deportivos",
+   "cmd": "deportes",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿Qué competencia le interesa para verificar si está disponible?",
+    "¿Qué competencia le interesa para verificar si está disponible?",
+    "Le presento otra opción. ¿Qué competencia le interesa para verificar si está disponible?"
+   ]
+  },
+  {
+   "id": "sc-familia",
+   "cat": 14,
+   "title": "Plan familiar",
+   "cmd": "familia",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿Cuántas personas utilizarían el servicio para comparar las opciones familiares?",
+    "¿Cuántas personas utilizarían el servicio para comparar las opciones familiares?",
+    "Le presento otra opción. ¿Cuántas personas utilizarían el servicio para comparar las opciones familiares?"
+   ]
+  },
+  {
+   "id": "sc-extension",
+   "cat": 14,
+   "title": "Periodo más largo",
+   "cmd": "extension",
+   "keys": "",
+   "texts": [
+    "Con gusto le ayudo. ¿Le gustaría comparar el costo mensual con el de un periodo más largo?",
+    "¿Le gustaría comparar el costo mensual con el de un periodo más largo?",
+    "Le presento otra opción. ¿Le gustaría comparar el costo mensual con el de un periodo más largo?"
+   ]
+  },
+  {
+   "id": "sc-gracias",
+   "cat": 15,
+   "title": "Gracias por la compra",
+   "cmd": "gracias",
+   "keys": "",
+   "texts": [
+    "¡Gracias por su compra! 😊 Que disfrute mucho de su servicio.",
+    "Gracias por confiar en Sublicuentas. ¡Que disfrute de su servicio!",
+    "Agradecemos su preferencia. Quedamos a su disposición para futuras consultas."
+   ]
+  },
+  {
+   "id": "sc-molestia",
+   "cat": 15,
+   "title": "Disculpe las molestias",
+   "cmd": "molestia",
+   "keys": "",
+   "texts": [
+    "¡Para nada es una molestia! 😊 Nos alegra que todo haya quedado funcionando.",
+    "Para nada es una molestia. Estamos para ayudarle y nos alegra que haya podido ingresar.",
+    "Ha sido un gusto atenderle. Puede contactarnos cuando requiera asistencia."
+   ]
+  },
+  {
+   "id": "sc-final",
+   "cat": 15,
+   "title": "Soporte resuelto",
+   "cmd": "final",
+   "keys": "",
+   "texts": [
+    "Gracias por confirmar que todo funciona. Que disfrute el resto del día. 😊",
+    "Gracias por confirmar que todo funciona. Que disfrute el resto del día.",
+    "Gracias por comunicarse con nosotros. Gracias por confirmar que todo funciona. Que disfrute el resto del día."
+   ]
+  },
+  {
+   "id": "sc-cotizado",
+   "cat": 15,
+   "title": "Cierre de cotización",
+   "cmd": "cotizado",
+   "keys": "",
+   "texts": [
+    "Gracias por consultarnos. Cuando desee continuar, retomaremos esta cotización y revisaremos su vigencia. 😊",
+    "Gracias por consultarnos. Cuando desee continuar, retomaremos esta cotización y revisaremos su vigencia.",
+    "Gracias por comunicarse con nosotros. Gracias por consultarnos. Cuando desee continuar, retomaremos esta cotización y revisaremos su vigencia."
+   ]
+  },
+  {
+   "id": "sc-sinventa",
+   "cat": 15,
+   "title": "Cierre sin compra",
+   "cmd": "sinventa",
+   "keys": "",
+   "texts": [
+    "Gracias por su tiempo. Quedamos a su disposición para futuras consultas. 😊",
+    "Gracias por su tiempo. Quedamos a su disposición para futuras consultas.",
+    "Gracias por comunicarse con nosotros. Gracias por su tiempo. Quedamos a su disposición para futuras consultas."
+   ]
+  },
+  {
+   "id": "sc-nochefinal",
+   "cat": 15,
+   "title": "Despedida nocturna",
+   "cmd": "nochefinal",
+   "keys": "",
+   "texts": [
+    "Gracias por escribirnos. ¡Que tenga una excelente noche! 😊",
+    "Gracias por escribirnos. ¡Que tenga una excelente noche!",
+    "Gracias por comunicarse con nosotros. Gracias por escribirnos. ¡Que tenga una excelente noche!"
+   ]
+  },
+  {
+   "id": "sc-finsemana",
+   "cat": 15,
+   "title": "Fin de semana",
+   "cmd": "finsemana",
+   "keys": "",
+   "texts": [
+    "¡Que disfrute de su servicio y tenga un excelente fin de semana! 😊",
+    "¡Que disfrute de su servicio y tenga un excelente fin de semana!",
+    "Gracias por comunicarse con nosotros. ¡Que disfrute de su servicio y tenga un excelente fin de semana!"
+   ]
+  },
+  {
+   "id": "sc-renovacionfinal",
+   "cat": 15,
+   "title": "Agradecer renovación",
+   "cmd": "renovacionfinal",
+   "keys": "",
+   "texts": [
+    "Gracias por renovar con nosotros, {nombre}. Disfrute de este nuevo periodo. 😊",
+    "Gracias por renovar con nosotros, {nombre}. Disfrute de este nuevo periodo.",
+    "Gracias por comunicarse con nosotros. Gracias por renovar con nosotros, {nombre}. Disfrute de este nuevo periodo."
+   ]
+  },
+  {
+   "id": "sc-comentario",
+   "cat": 15,
+   "title": "Agradecer sugerencia",
+   "cmd": "comentario",
+   "keys": "",
+   "texts": [
+    "Gracias por compartir su sugerencia. La tendremos en cuenta al revisar la atención. 😊",
+    "Gracias por compartir su sugerencia. La tendremos en cuenta al revisar la atención.",
+    "Gracias por comunicarse con nosotros. Gracias por compartir su sugerencia. La tendremos en cuenta al revisar la atención."
+   ]
+  },
+  {
+   "id": "sc-despedida",
+   "cat": 15,
+   "title": "Última comprobación",
+   "cmd": "despedida",
+   "keys": "",
+   "texts": [
+    "Antes de despedirnos, ¿queda algún detalle en el que pueda ayudarle? 😊",
+    "Antes de despedirnos, ¿queda algún detalle en el que pueda ayudarle?",
+    "Gracias por comunicarse con nosotros. Antes de despedirnos, ¿queda algún detalle en el que pueda ayudarle?"
+   ]
+  }
+ ],
+ "favoritos": []
+}
