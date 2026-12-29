@@ -7125,6 +7125,13 @@ _No se puede usar en dos dispositivos al mismo tiempo._
       return `<button type="button" class="ficha-service-tab${active?" active":""}" data-ficha-servicio="${pos}" aria-pressed="${active?"true":"false"}"><span class="ficha-service-icon">${fichaPlatformEmoji(s.plataformaRaw||plat)}</span><span class="ficha-service-copy"><b>${pos+1}. ${fichaEsc(plat)}</b><small>${fichaEsc(fichaServicioFecha(s))} · 🧾 ${fichaEsc(s.vendedor||"Sin vendedor")} · ${fichaEsc(para)} · ${fichaEsc(acceso)}</small></span><span class="ficha-service-state">${active?"Viendo":"Abrir"}</span></button>`;
     }).join("");
     list.querySelectorAll("[data-ficha-servicio]").forEach(btn=>btn.addEventListener("click",()=>fichaSeleccionarServicio(Number(btn.dataset.fichaServicio))));
+    // R288 · Responder con SubliAsistente: lleva nombre, servicio, vencimiento y vendedor del servicio elegido (el precio se verifica allá)
+    let saBtn=box.querySelector("[data-sa-responder]");
+    if(!saBtn){saBtn=document.createElement("button");saBtn.type="button";saBtn.className="ficha-btn";saBtn.dataset.saResponder="1";saBtn.textContent="💬 Responder con SubliAsistente";saBtn.style.marginTop="8px";box.appendChild(saBtn);
+      saBtn.addEventListener("click",()=>{const sv=fichaServiciosActuales[fichaServicioPosActual]||{};const g=fichaGrupoActual||{};
+        if(!window.SublichatSubliAsistente){mostrarToast("SubliAsistente no cargó. Recargue la página.");return;}
+        const x=fichaQ("fichaClose");if(x)x.click();
+        window.SublichatSubliAsistente.abrirConCliente({nombre:String(g.nombre||"").trim(),plataforma:sv.plataforma||fichaPlatformLabel(sv.plataformaRaw)||"",vencimiento:fichaServicioFecha(sv)==="Sin fecha"?"":fichaServicioFecha(sv),vendedor:sv.vendedor||"",clienteId:fichaClienteIdActual||"",servicioIdx:fichaServicioIndexActual});});}
     fichaActualizarModoNuevoServicio();
   }
 
@@ -7693,7 +7700,8 @@ _No se puede usar en dos dispositivos al mismo tiempo._
     permisos:['🛡️','Usuarios y permisos'], // R162 · solo Sublicuentas
     'sala-juntas':['🎥','Sala de Juntas'], // R179 · módulo de Permisos (fundadoras por defecto)
     comercial:['📣','Gestión comercial'], // R209 · Sublicuentas, Relojes y Geisell por defecto
-    finanzas:['💹','Finanzas'] // R196 · módulo «finanzas-panel» (solo Sublicuentas por defecto)
+    finanzas:['💹','Finanzas'], // R196 · módulo «finanzas-panel» (solo Sublicuentas por defecto)
+    subliasistente:['💬','SubliAsistente'] // R288 · respuestas rápidas + asesor IA para todo el equipo (el servidor valida rol)
   };
   const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
   const currentUser=()=>{
@@ -7727,7 +7735,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
   // R162 · Módulos por usuario que define Sublicuentas (api/permisos.js). Si el servidor ya respondió para este
   // usuario, manda esa lista; si no (sin conexión o primera carga), quedan las reglas de siempre.
   const PERM_KEY='sublichat_permisos_v1';
-  const NAV_ORDEN=['inicio','clientes','agenda','comercial','control-cuentas','portal-cliente','catalogo-relojes','sala-juntas','finanzas','sorteos','tickets','revendedores','importar','inventario','egresos','cierre','actividad','auditoria','crm-master','estadisticas','permisos','objetivos','chat','pelis','partidos','perfil'];
+  const NAV_ORDEN=['inicio','clientes','agenda','comercial','control-cuentas','portal-cliente','catalogo-relojes','sala-juntas','finanzas','sorteos','tickets','revendedores','importar','inventario','egresos','cierre','actividad','auditoria','crm-master','estadisticas','permisos','objetivos','chat','pelis','partidos','perfil','subliasistente'];
   let permisosSrv=null, permisosPidiendo=false, permisosAt=0;
   function claveActual(){const u=norm(currentUser());return u==='geissel'?'geisell':u;}
   function permisosVigentes(){
@@ -7762,6 +7770,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
   function can(screen){
     if(screen==='catalogo-relojes')return false; // R199d · Catálogo (proyecto Relojes) retirado de Sublichat en ambos temas; su página externa y datos quedan intactos
     if(screen==='permisos')return isSublicuentasAccount();
+    if(screen==='subliasistente')return !!norm(currentUser()); // R288 · todo el equipo con sesión; la API niega socios y clientes
     const pv=permisosVigentes();
     if(screen==='finanzas')return pv?pv.pantallas.includes('finanzas'):isSublicuentasAccount(); // R196 · el servidor lo vuelve a validar
     if(screen==='sala-juntas')return pv?pv.pantallas.includes('sala-juntas'):esFundadoraSala(); // R179 · módulo seleccionable en Permisos (el servidor lo vuelve a validar)
@@ -8106,6 +8115,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
     ensureScreen('estadisticas','Métricas y rendimiento','Resumen por plataforma, vendedor y cartera.','');
     ensureScreen('sala-juntas','Sala de Juntas','SubliStudio 3D · Reuniones, convocatorias y acuerdos del equipo','');
     ensureScreen('finanzas','Finanzas','Ganancias, proveedores, compras y reportes · no modifica Control Maestro','');
+    ensureScreen('subliasistente','SubliAsistente','Respuestas rápidas, asesor IA y Academia · usted revisa y envía','');
     ensureScreen('comercial','Gestión comercial','Vencidos, por fidelizar y potenciales · seguimiento, mensajes y reportes','');
     ensureScreen('permisos','Usuarios y permisos','Sublicuentas define qué módulos tiene cada usuario. Sublicuentas siempre tiene todos.','');
     ensureScreen('objetivos','Objetivos y metas','Módulo nuevo: metas de ventas diarias, semanales y mensuales con progreso en vivo. Las metas se guardan en este navegador y las puede editar Relojes, Sublicuentas o Magdiel.','');
@@ -8119,7 +8129,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
     document.body.classList.toggle('role-auditor',role==='auditor');
     // El menú usa el mismo permiso que abre el módulo para incluir a Geisell en Control Maestro.
     const pv=permisosVigentes();
-    const screens=pv?NAV_ORDEN.filter(can):[...(ROLE_NAV[role]||ROLE_NAV.admin),'comercial','sala-juntas','finanzas','permisos'].filter(can); // R162 · R167 · R196 · R209
+    const screens=pv?NAV_ORDEN.filter(can):[...(ROLE_NAV[role]||ROLE_NAV.admin),'comercial','sala-juntas','finanzas','permisos','subliasistente'].filter(can); // R162 · R167 · R196 · R209
     setTimeout(()=>cargarPermisos(false),0);
     try{window.dispatchEvent(new CustomEvent('sublichat:nav',{detail:{screens:screens.slice(),role}}));}catch(_){}
     nav.innerHTML=screens.map((s,i)=>{const meta=NAV_META[s]||['•',s];const label=(s==='portal-cliente'&&role==='finanzas')?'Promociones':((s==='tickets'&&['admin','geisell_admin'].includes(role))?'Tickets y Avisos':((s==='importar'&&role==='admin')?'Mesas de Trabajo':((s==='importar'&&role==='auditor')?'Auditoría':(meta[1]||s))));return `<button class="nav-btn ${i===0?'active':''}" data-screen="${s}"><span class="nico">${meta[0]||'•'}</span><span>${label}</span></button>`;}).join('');
@@ -8129,6 +8139,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
     if(objBtn && !objBtn.dataset.wired){ objBtn.dataset.wired='1'; objBtn.addEventListener('click',()=>rbacGo('objetivos')); }
     /* relojes ya no queda atrapado en la mesa: entra en Inicio y navega libre a todas sus secciones */
   }
+  window.sublichatIrA=function(sc){rbacGo(sc);}; // R288 · lo usa SubliAsistente desde la ficha
   function rbacGo(screen){
     if(!can(screen)){ mostrarToast('Este usuario no tiene permiso para abrir ese módulo.'); return; }
     document.querySelectorAll('.nav-btn').forEach(x=>x.classList.toggle('active',x.dataset.screen===screen));
@@ -8145,6 +8156,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
     if(screen==='permisos'&&window.SublichatPermisos)window.SublichatPermisos.open();
     if(screen==='sala-juntas'&&window.SublichatSala)window.SublichatSala.open();
     if(screen==='finanzas'&&window.SublichatFinanzas)window.SublichatFinanzas.open(); // R196
+    if(screen==='subliasistente'&&window.SublichatSubliAsistente)window.SublichatSubliAsistente.open(); // R288
     try{window.dispatchEvent(new CustomEvent('sublichat:screen',{detail:{screen}}));}catch(_){}
   }
 
@@ -8959,7 +8971,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
   window.subliRBAC={apply:applyRBAC,go:rbacGo,role:currentRole,can};
   // R162 · Para el diseño nuevo (ui-v2.js) y la pantalla de permisos (permisos-admin.js).
   window.SublichatRBAC={ir:rbacGo,can,rol:currentRole,rolEtiqueta:()=>ROLE_LABEL[currentRole()]||'Usuario',usuario:currentUser,esSupervisor:isSublicuentasAccount,
-    pantallas:()=>{const pv=permisosVigentes();return pv?NAV_ORDEN.filter(can):[...(ROLE_NAV[currentRole()]||ROLE_NAV.admin),'sala-juntas','finanzas','permisos'].filter(can);},
+    pantallas:()=>{const pv=permisosVigentes();return pv?NAV_ORDEN.filter(can):[...(ROLE_NAV[currentRole()]||ROLE_NAV.admin),'sala-juntas','finanzas','permisos','subliasistente'].filter(can);},
     meta:(s)=>NAV_META[s]||['•',s],recargarPermisos:()=>cargarPermisos(true),
     // R166 · Foto del usuario autenticado: MISMA fuente que Perfil (perfil guardado de ese usuario; sin foto → Sublirobot).
     avatar:()=>{try{return svgAvatar(profileBase());}catch(_){return '';}},nombrePerfil:()=>{try{return profileBase().nombre||'';}catch(_){return '';}}};

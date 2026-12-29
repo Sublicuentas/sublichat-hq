@@ -21,19 +21,19 @@
     { s: 'inicio' }, { s: 'clientes' }, { s: 'agenda' }, { s: 'comercial' }, { s: 'control-cuentas' }, { s: 'portal-cliente' }, { s: 'sala-juntas' }, { s: 'finanzas' }, // R199c · Catálogo (proyecto Relojes) fuera del menú por decisión del dueño; su pantalla y datos siguen intactos
     { g: 'Operación', items: ['importar', 'inventario', 'egresos', 'cierre'] },
     { g: 'Supervisión', items: ['actividad', 'auditoria', 'crm-master', 'estadisticas', 'permisos'] },
-    { g: 'Más', items: ['sorteos', 'tickets', 'revendedores', 'chat', 'objetivos', 'pelis', 'partidos'] }
+    { g: 'Más', items: ['subliasistente', 'sorteos', 'tickets', 'revendedores', 'chat', 'objetivos', 'pelis', 'partidos'] }
   ];
   var NOMBRE = {
     inicio: 'Inicio', clientes: 'Clientes', agenda: 'Renovaciones', comercial: 'Gestión comercial', 'control-cuentas': 'Control Maestro', 'portal-cliente': 'Portal Cliente',
     'catalogo-relojes': 'Catálogo', 'sala-juntas': 'Sala de Juntas', finanzas: 'Finanzas', sorteos: 'Sorteos', tickets: 'Tickets / Avisos', revendedores: 'Panel de Socios', perfil: 'Mi perfil',
     importar: 'Mesas de trabajo', inventario: 'Bodega', egresos: 'Egresos', cierre: 'Cierre', actividad: 'Actividad', auditoria: 'Auditoría',
-    'crm-master': 'CRM Master', estadisticas: 'Métricas', permisos: 'Usuarios y permisos', objetivos: 'Objetivos', chat: 'Subli', pelis: 'Pelis', partidos: 'Partidos'
+    'crm-master': 'CRM Master', estadisticas: 'Métricas', permisos: 'Usuarios y permisos', objetivos: 'Objetivos', chat: 'Subli', pelis: 'Pelis', partidos: 'Partidos', subliasistente: 'SubliAsistente'
   };
   var DESC = {
     importar: 'Documentos y flujo diario', inventario: 'Cuentas y cupos', egresos: 'Gastos del periodo', cierre: 'Cierre de caja',
     actividad: 'Bitácora del sistema', auditoria: 'Cuadre y revisiones', 'crm-master': 'Base maestra de clientes', estadisticas: 'Indicadores por periodo',
     permisos: 'Módulos por usuario', sorteos: 'Campañas y premios', tickets: 'Soporte interno y avisos', revendedores: 'Socios y entregas',
-    comercial: 'Vencidos, fidelizar y potenciales', chat: 'Asistente', objetivos: 'Metas diarias, semanales y mensuales', pelis: 'Estrenos', partidos: 'Agenda deportiva'
+    comercial: 'Vencidos, fidelizar y potenciales', chat: 'Asistente', objetivos: 'Metas diarias, semanales y mensuales', pelis: 'Estrenos', partidos: 'Agenda deportiva', subliasistente: 'Respuestas rápidas y asesor IA'
   };
   var P = { // íconos de línea 24x24 (estilo Lucide, licencia ISC), mismo trazo en todo el menú
     inicio: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -59,6 +59,7 @@
     chat: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
     pelis: '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
     partidos: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    subliasistente: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
     'sala-juntas': '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
     finanzas: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>', // R196
     comercial: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>', // R209 · megáfono
