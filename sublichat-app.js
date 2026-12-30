@@ -5811,7 +5811,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
 
   // VERSION 28 · La ficha tradicional de WhatsApp/respaldo se arma con los
   // campos de entrega de cada plataforma. Apple TV conserva correo y clave
-  // internamente, pero tanto esta entrega como la URL del cliente llevan solo PIN.
+  // internamente, pero esta entrega lleva solo PIN (la URL, lo que se elija en «Datos visibles»).
   function fichaCamposRespaldoCompletos(){
     const plat=fichaGetVal("fichaPlat");
     if(fichaEsSerial(plat)) return {correo:false,clave:true,pin:false,modo:"serial"};
@@ -5899,10 +5899,8 @@ _No se puede usar en dos dispositivos al mismo tiempo._
   function fichaCamposUrlEfectivos(perfil=null){
     const auto=fichaCamposUrlAutomaticos(perfil);
     const plat=fichaGetVal("fichaPlat");
-    const esApple=fichaBaseRegla(plat)==="appletv";
-    const disponible=esApple
-      ? {correo:false,clave:false,pin:true}
-      : {correo:fichaNeedsCorreo(plat),clave:fichaNeedsClave(plat),pin:fichaNeedsPin(plat)};
+    // R290 · lo que se elige aquí manda en todas las plataformas (también Apple TV y Disney en TV).
+    const disponible={correo:fichaNeedsCorreo(plat),clave:fichaNeedsClave(plat),pin:fichaPermitePin(plat)};
     const v=perfil&&perfil.visibilidadUrl!=null
       ? fichaNormalizarVisibilidadUrl(perfil.visibilidadUrl)
       : fichaVisibilidadUrlActual();
@@ -5913,9 +5911,9 @@ _No se puede usar en dos dispositivos al mismo tiempo._
     else if(v.modo==="solo_correo")elegidos={correo:true,clave:false,pin:false};
     else if(v.modo==="solo_pin")elegidos={correo:false,clave:false,pin:true};
     else if(v.modo==="personalizado")elegidos={
-      correo:v.campos&&v.campos.correo===true,
-      clave:v.campos&&v.campos.clave===true,
-      pin:v.campos&&v.campos.pin===true
+      correo:(v.campos||v).correo===true,
+      clave:(v.campos||v).clave===true,
+      pin:(v.campos||v).pin===true
     };
     const salida={
       ...auto,
@@ -5924,29 +5922,16 @@ _No se puede usar en dos dispositivos al mismo tiempo._
       pin:disponible.pin&&elegidos.pin,
       visibilidadModo:v.modo
     };
-    // Disney en TV no Roku nunca debe exponer correo ni contraseña en la URL,
-    // aun cuando un modo manual del servicio/perfil haya quedado más abierto.
-    const dispositivo=perfil&&typeof perfil==="object"?String(perfil.dispositivo||"").trim():fichaGetVal("fichaDispositivo");
-    const esRoku=perfil&&typeof perfil==="object"?(dispositivo==="tv"&&perfil.esRoku===true):(fichaGetVal("fichaEsRoku")==="si");
-    if(["disneyp","disneys"].includes(fichaNorm(plat))&&dispositivo==="tv"&&!esRoku){
-      salida.correo=false;
-      salida.clave=false;
-      salida.pin=disponible.pin;
-      salida.modo="perfil";
-    }
     return salida;
   }
   function fichaActualizarVisibilidadUrl(actualizarAviso=true){
     const select=fichaQ("fichaVisibilidadUrl");
     const plat=fichaGetVal("fichaPlat");
-    const esApple=fichaBaseRegla(plat)==="appletv";
-    const permiteCorreo=!esApple&&fichaNeedsCorreo(plat),permiteClave=!esApple&&fichaNeedsClave(plat),permitePin=fichaNeedsPin(plat);
+    const permiteCorreo=fichaNeedsCorreo(plat),permiteClave=fichaNeedsClave(plat),permitePin=fichaPermitePin(plat); // R290
     if(select){
-      const opcionTodos=select.querySelector('option[value="todos"]');
       const opcionCorreo=select.querySelector('option[value="solo_correo"]');
       const opcionPin=select.querySelector('option[value="solo_pin"]');
       const opcionCorreoClave=select.querySelector('option[value="correo_clave"]');
-      if(opcionTodos)opcionTodos.disabled=esApple;
       if(opcionCorreo)opcionCorreo.disabled=!permiteCorreo;
       if(opcionPin)opcionPin.disabled=!permitePin;
       if(opcionCorreoClave)opcionCorreoClave.disabled=!(permiteCorreo&&permiteClave);
@@ -6144,7 +6129,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
   }
   function fichaVisibilidadPerfilExtraHtml(p,index,plat){
     const v=fichaNormalizarVisibilidadUrl(p&&p.visibilidadUrl||{modo:"plataforma"});
-    const permiteCorreo=fichaNeedsCorreo(plat),permiteClave=fichaNeedsClave(plat),permitePin=fichaNeedsPin(plat);
+    const permiteCorreo=fichaNeedsCorreo(plat),permiteClave=fichaNeedsClave(plat),permitePin=fichaPermitePin(plat);
     const opt=(value,label,disabled=false)=>`<option value="${value}"${v.modo===value?" selected":""}${disabled?" disabled":""}>${label}</option>`;
     return `<div class="ficha-profile-visibility" data-ficha-profile-visibility-box="${index}">
       <div class="ficha-profile-visibility-title"><b>👁️ Datos visibles en la URL · Perfil ${index+2}</b><small>Solo afecta este perfil del 2x1.</small></div>
@@ -6641,7 +6626,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
     else if(campos.modo==="codigo"&&["disneyp","disneys"].includes(fichaNorm(plat))) msg="📲 El cliente verá correo, perfil y PIN. En Disney+, cuando aparezca ‘Escribir contraseña’, debe tocar ‘¿Problemas para iniciar sesión? Enviar un código de acceso único’ y pedir el código a su vendedor.";
     else if(campos.modo==="codigo") msg="📲 El cliente verá correo, perfil y PIN cuando la plataforma lo requiera; debe presionar Siguiente y luego \"Iniciar sesión con código\".";
     else if(campos.modo==="perfil") msg="📺 El cliente no verá correo ni clave — solo su perfil y PIN, porque el TV ya tiene la cuenta vinculada.";
-    else if(fichaBaseRegla(plat)==="appletv") msg="🍎 Apple TV conserva correo, clave y PIN en el CRM; en la URL del cliente se muestra únicamente el PIN.";
+    else if(fichaBaseRegla(plat)==="appletv") msg="🍎 Apple TV conserva correo, clave y PIN en el CRM; en la URL del cliente se muestra solo el PIN. Para mostrar más, elija otra opción en «Datos visibles».";
     else if(fichaNorm(plat)==="vipnetflix") msg="✅ Netflix Premium VIP mostrará siempre correo y clave, sin preguntar dispositivo. El PIN de perfil es opcional: solo aparece si se registró.";
     else if(fichaNorm(plat)==="primevideo"&&dispositivo==="cel") msg="✅ Prime Video mostrará correo y clave. Si la app solicita un código de acceso, el cliente deberá pedirlo a su vendedor.";
     else msg="✅ El cliente verá correo"+(campos.clave?" y clave":"")+(campos.pin?" y PIN":"")+" normalmente.";
