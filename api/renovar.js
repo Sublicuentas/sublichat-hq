@@ -756,6 +756,11 @@ function normalizarPerfilesServicio(servicio = {}, anterior = {}, nombreTitular 
   const sinClave = servicioNoUsaClave(plataforma, { ...anterior, ...servicio });
   const sinPin = servicioDescartaPin(plataforma); // R196u · VIP: PIN opcional
   const usaDispositivo = servicioUsaSelectorDispositivo(plataforma);
+  // R290 · Compra de varios perfiles editada desde la APK (un solo selector para todo el servicio): si ahí se CAMBIÓ lo que
+  // ve el cliente, el cambio vale para todos los perfiles. Si no se tocó, cada perfil conserva lo suyo. La web manda la
+  // visibilidad de cada perfil, y esa siempre gana.
+  const visServicioCambio = servicio.visibilidadUrl != null
+    && JSON.stringify(normalizarVisibilidadUrl(servicio.visibilidadUrl, anterior.visibilidadUrl)) !== JSON.stringify(normalizarVisibilidadUrl(anterior.visibilidadUrl));
 
   return base.map((raw = {}, index) => {
     const previo = prev.find((p) => p.perfilId && p.perfilId === String(raw.perfilId || raw.id || "")) || prev[index] || {};
@@ -796,7 +801,7 @@ function normalizarPerfilesServicio(servicio = {}, anterior = {}, nombreTitular 
     // Ahora el perfil principal toma: la suya propia → la del servicio que viene en esta solicitud → la anterior.
     const visPerfil = raw.visibilidadUrl != null
       ? raw.visibilidadUrl
-      : (index === 0 && servicio.visibilidadUrl != null ? servicio.visibilidadUrl : undefined);
+      : (servicio.visibilidadUrl != null && (index === 0 || visServicioCambio || !prev[index]) ? servicio.visibilidadUrl : undefined);
     out.visibilidadUrl = normalizarVisibilidadUrl(
       visPerfil,
       previo.visibilidadUrl || (index === 0 ? (anterior.visibilidadUrl ?? { modo:"plataforma" }) : { modo:"plataforma" })
@@ -1161,6 +1166,8 @@ function normalizarVisibilidadUrl(raw, anterior = null) {
   if (modo !== "personalizado") return { modo };
   const camposRaw = fuente.campos && typeof fuente.campos === "object" && !Array.isArray(fuente.campos)
     ? fuente.campos : fuente;
+  // R290 · La APK no tiene la casilla «URL»: si no la manda, se conserva la que ya se había elegido en la web.
+  const urlPrevia = raw != null && anterior?.modo === "personalizado" ? anterior?.campos?.url : undefined;
   return {
     modo,
     campos: {
@@ -1168,7 +1175,8 @@ function normalizarVisibilidadUrl(raw, anterior = null) {
       clave: camposRaw.clave === true,
       pin: camposRaw.pin === true,
       // R83 · TV digital: la URL del servidor es opcional en la ficha URL (solo se guarda si se eligió).
-      ...(typeof camposRaw.url === "boolean" ? { url: camposRaw.url } : {})
+      ...(typeof camposRaw.url === "boolean" ? { url: camposRaw.url } : {}),
+      ...(typeof camposRaw.url !== "boolean" && typeof urlPrevia === "boolean" ? { url: urlPrevia } : {})
     }
   };
 }
@@ -1181,7 +1189,7 @@ function buildServicio(servicio = {}, fichaTexto = "", anterior = {}, nombreTitu
   //   Netflix Premium, HBO Max, Disney Premium/Standard, Crunchyroll, Prime Video y Universal+ llevan correo + clave + PIN.
   //   Netflix VIP, Paramount+, ViX+, Spotify, YouTube, Deezer, Office 365, Stella TV, Oleada e IPTV llevan clave, pero no PIN.
   //   Canva, Gemini, ChatGPT y Duolingo son solo correo.
-  //   Apple TV guarda correo, clave y PIN; la ficha pública entrega únicamente el PIN.
+  //   Apple TV guarda correo, clave y PIN; el enlace entrega solo el PIN, salvo que se elija otra cosa (R290).
   const tieneClaveNueva =
     servicio.clave != null || servicio.password != null || servicio.contrasena != null || servicio.pinClave != null;
   const sinPinPerfil = servicio.sinPinPerfil === true || servicio.removePinPerfil === true || servicio.pinPerfil === null || servicioDescartaPin(servicio.plataforma); // R196u

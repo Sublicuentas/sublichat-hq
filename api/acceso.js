@@ -320,8 +320,8 @@ function resolverModo(servicio = {}) {
   const platUsaClave = !servicioNoUsaClave(plataforma, servicio);
   let mostrarCorreo = servicioRequiereCorreo(plataforma), mostrarClave = platUsaClave, mostrarPin = platUsaPin, modo = "cred";
 
-  // Apple TV conserva correo, clave y PIN en el CRM, pero la ficha pública
-  // entrega exclusivamente el PIN individual al cliente.
+  // Apple TV · automático («Según plataforma»): el enlace entrega solo el PIN.
+  // Si se elige otra cosa en «Datos visibles», manda esa elección (R290).
   if (canonPlat(plataforma) === "appletv") {
     return { modo: "pin", mostrarCorreo: false, mostrarClave: false, mostrarPin: true };
   }
@@ -375,19 +375,8 @@ function aplicarVisibilidadUrl(servicio = {}, camposAutomaticos = {}) {
   const fuente = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : { modo: raw };
   const modo = VISIBILIDAD_URL_MODOS.has(String(fuente?.modo || "")) ? String(fuente.modo) : "plataforma";
 
-  // Esta restricción no se puede ampliar con "Todos" ni con un modo
-  // personalizado: para Apple TV la URL del cliente siempre es solo PIN.
-  if (canonPlat(servicio.plataforma) === "appletv") {
-    return {
-      ...camposAutomaticos,
-      modo: "pin",
-      mostrarCorreo: false,
-      mostrarClave: false,
-      mostrarPin: true,
-      visibilidadModo: modo
-    };
-  }
-
+  // R290 · La elección manual manda en TODAS las plataformas (también Apple TV y Disney en TV).
+  // Las reglas automáticas de resolverModo() solo aplican con «Según plataforma».
   if (modo === "plataforma") return { ...camposAutomaticos, visibilidadModo: modo };
 
   let elegidos = { correo: false, clave: false, pin: false };
@@ -408,18 +397,12 @@ function aplicarVisibilidadUrl(servicio = {}, camposAutomaticos = {}) {
     visibilidadModo: modo
   };
 
-  // Regla de seguridad de Disney: TV + No es Roku significa cuenta ya
-  // vinculada. La URL nunca debe enseñar correo ni contraseña, incluso si una
-  // compra 2x1 usa una visibilidad manual distinta en otro perfil.
-  const plataformaCanon = canonPlat(servicio.plataforma);
-  const disneyTvNoRoku = (plataformaCanon === "disneyp" || plataformaCanon === "disneys")
-    && String(servicio.dispositivo || "") === "tv"
-    && servicio.esRoku !== true;
-  if (disneyTvNoRoku) {
-    salida.mostrarCorreo = false;
-    salida.mostrarClave = false;
-    salida.mostrarPin = !servicioNoUsaPinPerfil(servicio.plataforma);
-    salida.modo = "perfil";
+  // R290 · La nota del enlace acompaña a lo que de verdad se muestra (p. ej. si se ve la clave, ya no dice
+  // «la cuenta ya está vinculada, solo ingrese su PIN»).
+  if (salida.modo !== "serial") {
+    if (salida.mostrarClave) salida.modo = "cred";
+    else if (salida.mostrarCorreo) salida.modo = ["codigo", "invite"].includes(salida.modo) ? salida.modo : "cred";
+    else salida.modo = salida.modo === "perfil" && salida.mostrarPin ? "perfil" : "pin";
   }
   return salida;
 }
