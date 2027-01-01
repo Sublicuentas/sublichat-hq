@@ -80,7 +80,7 @@ test("cuenta completa del corte anterior sin cerrar: sale solo en ese corte, no 
 test("pantallas: HQ y portal muestran una sola cifra con desglose", () => {
   const h = leer("alianzas-web.js"); assert.match(h, /function resumenCorte\(r\) \{ var d = r\.desglose/); assert.match(h, /Clientes en cuentas de Sublicuentas/);
   const w = leer("alianza-web.js"); assert.match(w, /const desgloseCorte = /); assert.match(w, /desgloseCorte\(r, actualCorte/);
-  assert.match(leer("index.html"), /alianzas-web\.js\?v=2026122[0-9]-r2[78][0-9]/); assert.match(leer("alianza.html"), /alianza-web\.js\?v=r2[78][0-9]/);
+  assert.match(leer("index.html"), /alianzas-web\.js\?v=2026122[0-9]-r2[78][0-9]/); assert.match(leer("alianza.html"), /alianza-web\.js\?v=r2[789][0-9]/);
 });
 
 test("R276 · aviso de cierre: una sola cifra «Diana paga» con su desglose (sin Cobrado/Costo)", async () => {

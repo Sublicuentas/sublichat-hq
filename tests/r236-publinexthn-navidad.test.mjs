@@ -5,12 +5,12 @@ import fs from 'node:fs';
 const R = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 test('alianza.html carga el modo navideño después del portal', () => {
   const h = R('alianza.html');
-  assert.match(h, /<link rel="stylesheet" href="\/alianza-navidad\.css\?v=r236">/);
-  assert.ok(h.indexOf('/alianza-web.js?v=') < h.indexOf('/alianza-navidad.js?v=r236'));
+  assert.match(h, /<link rel="stylesheet" href="\/alianza-navidad\.css\?v=r2[3-9]\d">/);
+  assert.ok(h.indexOf('/alianza-web.js?v=') < h.indexOf('/alianza-navidad.js?v=r2'));
 });
 test('solo en temporada, decorativo y sin difuminados', () => {
   const js = R('alianza-navidad.js'), css = R('alianza-navidad.css');
-  assert.match(js, /if \(!forzar && !\(m === 12 \|\| \(m === 1 && d <= 6\)\)\) return;/);
+  assert.match(js, /if \(!forzar && !\(m === 12\)\) return;/); // R291: solo diciembre
   assert.match(css, /\.nvz-nevada\{position:fixed;inset:0;z-index:40;pointer-events:none\}/);
   assert.match(css, /\.nvz-trineo\{position:fixed;[^}]*pointer-events:none;animation:nvzTrineoX 6s linear both\}/);
   assert.doesNotMatch(css, /gradient\(/);

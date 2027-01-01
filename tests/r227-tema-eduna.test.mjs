@@ -14,13 +14,13 @@ test('Eduna solo aplica con <html class="tema-eduna">: Ejecutivo clásico y Lego
 });
 test('index.html: clase antes de pintar, hoja y script al final; tema guardado por usuario con Eduna como predeterminado', () => {
   assert.match(html, /<head>\n<script>\/\* R227[\s\S]*?classList\.add\('tema-eduna'\)/);
-  assert.match(html, /ui-eduna\.css\?v=2026(?:1130|12\d\d)-r23[0-9]"><!--[^>]*-->\n<script defer src="\.\/ui-eduna\.js\?v=2026(?:1130|12\d\d)-r23[0-9]"><\/script>\n<\/body>/);
+  assert.match(html, /ui-eduna\.css\?v=2026(?:1130|12\d\d)-r23[0-9]"><!--[^>]*-->\n(?:<link[^\n]*(?:Inter:wght|entrada-3d)[^\n]*\n|<script defer src="\.\/entrada-3d[^\n]*\n)*<script defer src="\.\/ui-eduna\.js\?v=2026(?:1130|12\d\d)-r23[0-9]"><\/script>\n<\/body>/);
   assert.match(app, /data-tema-ui="eduna"/); assert.match(app, /classList\.toggle\('tema-eduna',t==='eduna'\)/);
   assert.match(perfil, /body\.temaUi === 'eduna'/, 'el servidor guarda la elección');
 });
 test('Publinexthn (web y APK): portada Eduna con su personaje; sin nombres internos', () => {
   const a = R('alianza-web.js'), c = R('alianza-web.css'), h = R('alianza.html');
-  assert.match(a, /heroHtml\('Bienvenida a Publinexthn'/); assert.match(c, /\.az-hero\{/); assert.match(h, /class="az-login-hero"/);
+  assert.match(a, /heroHtml\('Bienvenida a Publinexthn'/); assert.match(c, /\.az-hero\{/); assert.match(h, /id="azLogin" class="e3 e3-pub"/); // R291 · la portada vieja pasó a la entrada 3D
   assert.doesNotMatch(c, /linear-gradient/);
   for (const t of [css, js, a, c, h]) assert.doesNotMatch(t, /naara|libni/i);
 });
