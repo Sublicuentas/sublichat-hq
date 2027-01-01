@@ -1,0 +1,60 @@
+/* R291 · Entrada 3D 2027 — estilos comunes (Sublichat, Panel de Socios, Publinexthn, APK).
+   La escena es una sola imagen 3D; encima va el formulario. Sin degradados: la luz viene de la imagen.
+   Los selectores llevan :not(#…) para mandar sobre los temas viejos del login. */
+.e3:not(#e3a):not(#e3b):not(#e3c):not(#e3d):not(#e3e):not(#e3f){position:fixed!important;inset:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#2A0A0D!important;background-image:none!important;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif!important;color:#0A0A1A!important;-webkit-font-smoothing:antialiased}
+#login.e3.show:not(#e3a):not(#e3b):not(#e3c):not(#e3d):not(#e3e):not(#e3f){display:block!important}
+.e3 *,.e3 *::before,.e3 *::after{box-sizing:border-box}
+.e3 .e3-pc,.e3 .e3-cel{position:absolute;inset:0;display:none}
+.e3[data-e3-modo="pc"] .e3-pc,.e3[data-e3-modo="cel"] .e3-cel{display:block}
+.e3:not([data-e3-modo]) .e3-pc{display:block}
+.e3 .e3-fondo{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none!important;object-fit:cover;user-select:none;pointer-events:none}
+.e3 .e3-capa{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
+.e3 .e3-pantalla{position:absolute;display:flex;flex-direction:column;gap:9px;padding:24px 46px 20px;animation:e3Enciende 1.4s ease-out .2s both}
+.e3 .e3-cab{display:flex;flex-direction:column;gap:6px}
+.e3 .e3-cab-fila{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.e3 .e3-logo{width:132px;height:auto;display:block}
+.e3 .e3-tag{font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--e3-rojo,#E2231A);text-transform:uppercase}
+.e3 .e3-titulo{margin:2px 0 0!important;font-family:Inter,system-ui,sans-serif!important;font-size:25px!important;line-height:1.08!important;font-weight:900!important;letter-spacing:-.03em;color:#0A0A1A!important;text-align:left}
+.e3 .e3-campos{display:flex;flex-direction:column;gap:8px}
+.e3 .e3-label{display:block;font-size:12px;font-weight:700;color:#0A0A1A;margin:0 0 4px}
+.e3 .e3-input{position:relative}
+.e3 .e3-input input{width:100%!important;height:42px!important;margin:0!important;border:1px solid #D5DBE5!important;border-radius:12px!important;padding:0 44px 0 14px!important;background:#FFFFFF!important;color:#0A0A1A!important;font:400 14px/1 Inter,system-ui,sans-serif!important;box-shadow:none!important;outline:none}
+.e3 .e3-input input:focus{border-color:var(--e3-rojo,#E2231A)!important;box-shadow:0 0 0 3px rgba(226,35,26,.14)!important}
+.e3 .e3-input input::placeholder{color:#8A93A3}
+.e3 .e3-ojo{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:10px;background:transparent;color:#6B7384;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.e3 .e3-ojo svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2}
+.e3 .e3-boton{width:100%;height:46px;margin-top:4px;border:0!important;border-radius:14px!important;background:var(--e3-rojo,#E2231A)!important;color:#FFFFFF!important;font:800 15px/1 Inter,system-ui,sans-serif!important;letter-spacing:0!important;box-shadow:0 4px 0 var(--e3-base,#A4251D),inset 0 1px 0 rgba(255,255,255,.25)!important;cursor:pointer;transition:transform .12s ease,box-shadow .12s ease;text-transform:none!important}
+.e3 .e3-boton:active{transform:translateY(2px);box-shadow:0 2px 0 var(--e3-base,#A4251D)!important}
+.e3 .e3-boton:disabled{opacity:.7;cursor:wait}
+.e3 .e3-error{min-height:16px;font-size:12px;font-weight:600;color:var(--e3-rojo,#E2231A);text-align:center;margin:0}
+.e3 .e3-error:empty{min-height:0}
+.e3 .e3-verif{display:flex;justify-content:center;margin:2px 0}
+.e3 .e3-verif[hidden]{display:none!important}
+.e3 .e3-prop{position:absolute;display:block;height:auto;filter:drop-shadow(0 14px 10px rgba(30,4,6,.55));user-select:none;pointer-events:none}
+.e3 .e3-grupo{position:absolute;transform:translate(var(--e3x,0),var(--e3y,0));transition:transform .25s ease-out}
+.e3 .e3-resp{animation:e3Respira 5s ease-in-out infinite}
+.e3 .e3-mece{transform-origin:50% 100%;animation:e3Mece 6s ease-in-out infinite}
+.e3 .e3-pie{position:absolute;left:0;right:0;bottom:12px;margin:0;text-align:center;font-size:11px;letter-spacing:.18em;font-weight:700;color:#F3D9C4;text-transform:uppercase;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.e3 .e3-marquesina{position:absolute;display:flex;align-items:center;justify-content:center;margin:0;font-weight:900;letter-spacing:.22em;color:#FFE9C2;text-shadow:0 0 10px rgba(255,200,120,.45);animation:e3Foco 2.4s ease-in-out infinite;pointer-events:none;white-space:nowrap}
+/* Celular */
+.e3 .e3-marca{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 12px;text-align:center;animation:e3Enciende 1.4s ease-out .2s both}
+.e3 .e3-marca .e3-cab{align-items:center}
+.e3 .e3-marca .e3-cab-fila{flex-direction:column;gap:8px}
+.e3 .e3-marca .e3-logo{width:min(150px,80%)}
+.e3 .e3-marca .e3-tag{font-size:9px}
+.e3 .e3-marca .e3-titulo{font-size:clamp(18px,5.6vw,23px)!important;text-align:center}
+.e3 .e3-tarjeta{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));width:min(calc(100% - 32px),420px);transform:translateX(-50%);animation:e3Sube .7s ease-out .9s both}
+.e3 .e3-tarjeta-form{background:#FFFFFF;border-radius:22px;box-shadow:0 8px 0 var(--e3-canto,#E3C9BC),0 24px 40px rgba(30,4,6,.45);padding:16px 16px 14px}
+.e3 .e3-tarjeta .e3-input input{height:46px!important;font-size:16px!important}
+.e3 .e3-tarjeta .e3-boton{height:52px;font-size:16px!important}
+.e3 .e3-sobre{position:absolute;bottom:calc(100% - 6px);display:flex;align-items:flex-end;gap:0;pointer-events:none}
+.e3 .e3-sobre img{display:block;height:auto;filter:drop-shadow(0 8px 6px rgba(30,4,6,.45))}
+[data-e3-justo] .e3-sobre{display:none!important}
+[data-e3-justo] .e3-marca{justify-content:flex-start!important;padding-top:10px!important}
+@media (max-height:640px){.e3 .e3-tarjeta .e3-input input{height:42px!important}.e3 .e3-tarjeta .e3-boton{height:46px}.e3 .e3-sobre{transform:scale(.8);transform-origin:bottom}}
+@keyframes e3Enciende{0%{opacity:0}8%{opacity:.7}11%{opacity:.15}18%{opacity:.9}21%{opacity:.4}30%{opacity:1}}
+@keyframes e3Sube{from{opacity:0;transform:translate(-50%,40px)}}
+@keyframes e3Respira{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes e3Mece{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes e3Foco{0%,100%{opacity:1}50%{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.e3 .e3-pantalla,.e3 .e3-marca,.e3 .e3-tarjeta,.e3 .e3-resp,.e3 .e3-mece,.e3 .e3-marquesina{animation:none!important}.e3 .e3-grupo{transform:none!important}}

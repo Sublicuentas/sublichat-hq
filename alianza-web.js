@@ -127,6 +127,9 @@
   function aplicarMarca() {
     document.querySelectorAll('.az-side-logo, .az-login-logo, [data-marca="logo"]').forEach((i) => { if (i.getAttribute('src') !== LOGO()) i.src = LOGO(); });
     document.querySelectorAll('.az-hero-pj, .az-login-pj, [data-marca="personaje"]').forEach((i) => { if (i.getAttribute('src') !== PJF()) i.src = PJF(); });
+    // R291 · Entrada 3D: usa los recortes propios (webp) salvo que el negocio haya subido su logo o personaje.
+    if (MARCA.logo) document.querySelectorAll('.az-login-logo3d').forEach((i) => { if (i.getAttribute('src') !== LOGO()) i.src = LOGO(); });
+    if (MARCA.personaje) document.querySelectorAll('.az-login-pj3d').forEach((i) => { if (i.getAttribute('src') !== PJF()) i.src = PJF(); });
     const fav = document.querySelector('link[rel="icon"]'); if (fav) fav.href = PJF();
   }
   async function refrescarMarca() { try { const m = await api('ver_marca'); MARCA = { logo: m.logo || '', personaje: m.personaje || '' }; localStorage.setItem('publinexthn_marca', JSON.stringify(MARCA)); } catch (_) {} aplicarMarca(); }
@@ -1204,7 +1207,7 @@
   $('azEntrar').addEventListener('click', entrar);
   $('azPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar(); });
   // R235 · Ver la clave antes de entrar (en el celular el teclado o el autocompletado a veces cambian lo escrito)
-  if ($('azVerClave')) $('azVerClave').addEventListener('click', () => { const v = $('azPass').type === 'password'; $('azPass').type = v ? 'text' : 'password'; $('azVerClave').setAttribute('aria-pressed', String(v)); $('azVerClave').textContent = v ? '🙈' : '👁'; });
+  if ($('azVerClave')) $('azVerClave').addEventListener('click', () => { const v = $('azPass').type === 'password'; $('azPass').type = v ? 'text' : 'password'; $('azVerClave').setAttribute('aria-pressed', String(v)); if (!$('azVerClave').querySelector('svg')) $('azVerClave').textContent = v ? '🙈' : '👁'; $('azVerClave').setAttribute('aria-label', v ? 'Ocultar clave' : 'Ver clave'); });
   $('azUser').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('azPass').focus(); });
   $('azSalir').addEventListener('click', () => salir(false));
   if ($('azSalirMovil')) $('azSalirMovil').addEventListener('click', () => salir(false)); // en el celular no hay barra lateral

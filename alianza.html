@@ -11,34 +11,48 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/alianza-web.css?v=r242">
 <link rel="stylesheet" href="/alianza-valki.css?v=r263"><!-- R243 · estilo Valkivid: día/noche, menú lateral, transiciones -->
-<link rel="stylesheet" href="/alianza-navidad.css?v=r236"><!-- R236 · modo navideño (1 dic – 6 ene) -->
+<link rel="stylesheet" href="/alianza-navidad.css?v=r291"><!-- R236 · modo navideño (R291: solo diciembre) -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/entrada-3d.css?v=20270101-r291"><!-- R291 · Entrada 3D 2027 -->
+<style>#azLogin.e3{--e3-rojo:#D7141A;--e3-base:#8E0E12;--e3-canto:#2A1416}#azLogin.e3[hidden]:not(#e3a):not(#e3b):not(#e3c):not(#e3d):not(#e3e):not(#e3f){display:none!important}</style>
 </head>
 <body>
 <!-- R215 · ETAPA D Publinexthn — portal propio de la alianza. Solo habla con /api/login y /api/alianza. -->
-<main id="azLogin" class="az-login" hidden>
-  <section class="az-login-hero" aria-hidden="true">
-    <span class="az-etq">Bienvenida a Publinexthn</span>
-    <h1>Tu pantalla,<br>tu <b>mundo</b></h1>
-    <p>Tus clientes, ventas, renovaciones y ganancias en un solo lugar.</p>
-    <div class="az-dec az-puntos" style="left:44%;top:48px"></div>
-    <div class="az-dec az-aro" style="right:40%;bottom:30%"></div>
-    <svg class="az-dec az-cruces" style="left:8%;bottom:14%" viewBox="0 0 70 80"><g stroke="#F7941D" stroke-width="4" stroke-linecap="round"><path d="M14 8v14M7 15h14"/><path d="M46 2v14M39 9h14"/><path d="M34 30v14M27 37h14"/><path d="M58 34v14M51 41h14"/><path d="M10 46v14M3 53h14"/><path d="M40 62v14M33 69h14"/></g></svg>
-    <svg class="az-dec az-garabato" style="right:10%;top:12%" viewBox="0 0 44 34"><path d="M3 10c4-8 10-8 9 1s6 12 10 3 10-9 10 1 6 11 9 4" fill="none" stroke="#0E1116" stroke-width="2.6" stroke-linecap="round"/></svg>
-    <div class="az-dec az-circulo" style="left:52%;bottom:22%"></div>
-    <div class="az-hero-circ"></div>
-    <img src="/assets/alianza/publinexthn-personaje.jpg" alt="" class="az-hero-pj">
-    <svg class="az-hero-ola" viewBox="0 0 1440 110" preserveAspectRatio="none"><path d="M0 64 C 260 6 520 8 760 54 S 1200 120 1440 34 V110 H0Z"/></svg>
-  </section>
-  <div class="az-login-card">
-    <img src="/assets/alianza/publinexthn-personaje.jpg" alt="" class="az-login-pj">
-    <img src="/assets/alianza/publinexthn-logo.jpg" alt="Publinexthn · Tu pantalla, tu mundo" class="az-login-logo">
-    <h2>Entrar a mi negocio</h2>
-    <p class="az-login-sub">Escriba su usuario y su clave</p>
-    <label class="az-field"><span>Usuario</span><input id="azUser" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
-    <label class="az-field"><span>Clave</span><span class="az-pass"><input id="azPass" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" id="azVerClave" class="az-ver" aria-label="Ver clave" aria-pressed="false">👁</button></span></label>
-    <div id="azTs" hidden class="az-ts"></div>
-    <p id="azErr" class="az-err" role="alert"></p>
-    <button id="azEntrar" class="az-btn az-btn-main" type="button">Entrar</button>
+<main id="azLogin" class="e3 e3-pub" aria-label="Entrada a Publinexthn" hidden><!-- R291 · Entrada 2027: sala con TV 3D (PC y celular). Los ids no cambian. -->
+  <div class="e3-pc" data-iw="1920" data-ih="1084" data-zoom="1.35" data-cx="0.492" data-cy="0.471" data-pantalla="0.331 0.227 0.653 0.538">
+    <img class="e3-fondo" src="/assets/entrada-2027/publinexthn-escritorio.webp?v=20270101-r291" alt="" aria-hidden="true" decoding="async" fetchpriority="high">
+    <div class="e3-capa" data-sx="362" data-sy="122" data-sw="556">
+      <div class="e3-pantalla" style="left:362px;top:122px;width:556px;height:310px;padding:18px 46px 16px"></div>
+      <div class="e3-grupo" style="left:204px;top:318px;width:168px;height:220px">
+        <img class="e3-prop e3-mece az-login-pj3d" src="/assets/entrada-2027/publinexthn-personaje.webp?v=20270101-r291" alt="" aria-hidden="true" style="left:0;bottom:0;width:168px">
+      </div>
+    </div>
+    <p class="e3-pie" style="color:#F5D6D6">Publinexthn · Tu pantalla, tu mundo</p>
+  </div>
+  <div class="e3-cel" data-iw="900" data-ih="1594" data-pantalla="0.225 0.203 0.778 0.56">
+    <img class="e3-fondo" src="/assets/entrada-2027/publinexthn-celular.webp?v=20270101-r291" alt="" aria-hidden="true" decoding="async">
+    <div class="e3-marca"></div>
+    <div class="e3-tarjeta">
+      <div class="e3-sobre" style="right:8px"><img class="az-login-pj3d" src="/assets/entrada-2027/publinexthn-personaje.webp?v=20270101-r291" alt="" aria-hidden="true" style="width:104px"></div>
+      <div class="e3-tarjeta-form"></div>
+    </div>
+  </div>
+  <div class="e3-cab">
+    <div class="e3-cab-fila">
+      <img class="e3-logo az-login-logo3d" src="/assets/entrada-2027/publinexthn-logo.webp?v=20270101-r291" alt="Publinexthn · Tu pantalla, tu mundo" style="width:150px">
+      <span class="e3-tag">Mi panel</span>
+    </div>
+    <h2 class="e3-titulo">Bienvenida a tu panel.</h2>
+  </div>
+  <div class="e3-campos">
+    <div><label class="e3-label" for="azUser">Usuario</label>
+      <div class="e3-input"><input id="azUser" placeholder="Su usuario" autocomplete="username" autocapitalize="off" spellcheck="false"></div></div>
+    <div><label class="e3-label" for="azPass">Clave</label>
+      <div class="e3-input"><input id="azPass" type="password" placeholder="Su clave" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button type="button" id="azVerClave" class="e3-ojo" aria-label="Ver clave" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg></button></div></div>
+    <div id="azTs" hidden class="e3-verif"></div>
+    <p id="azErr" class="e3-error" role="alert"></p>
+    <button id="azEntrar" class="e3-boton" type="button">Entrar a mi panel</button>
   </div>
 </main>
 
@@ -60,8 +74,9 @@
 
 <div id="azModal" class="az-modal" hidden><div class="az-modal-card" role="dialog" aria-modal="true"><div id="azModalBody"></div></div></div>
 <div id="azToast" class="az-toast" hidden></div>
-<script src="/alianza-web.js?v=r280" defer></script>
+<script src="/alianza-web.js?v=r291" defer></script>
 <script src="/alianza-valki.js?v=r263" defer></script>
-<script src="/alianza-navidad.js?v=r236" defer></script>
+<script src="/alianza-navidad.js?v=r291" defer></script>
+<script src="/entrada-3d.js?v=20270101-r291" defer></script>
 </body>
 </html>

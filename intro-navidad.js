@@ -1,9 +1,9 @@
-/* R235 · Intro navideño de Sublichat (solo celular, del 1 de diciembre al 6 de enero).
+/* R235 · Intro navideño de Sublichat (solo celular, del 1 al 31 de diciembre; R291: ya no sale en enero).
    Se monta dentro de #intro y dura lo mismo que el intro normal (sublichat-app.js lo oculta a los 3,8 s).
    Fuera de temporada, en escritorio o si el intro se salta, no hace nada. */
 (function () {
   'use strict';
-  function enTemporada(d) { var m = d.getMonth() + 1, dia = d.getDate(); return m === 12 || (m === 1 && dia <= 6); }
+  function enTemporada(d) { var m = d.getMonth() + 1, dia = d.getDate(); return m === 12; /* R291: solo diciembre (el 1 de enero ya no sale) */ }
   function saltaIntro() {
     try {
       if (window.matchMedia('(min-width:760px)').matches) return true;

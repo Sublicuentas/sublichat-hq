@@ -1,11 +1,11 @@
-/* R236 · Modo navideño del portal de Publinexthn (web y celular, del 1 de diciembre al 6 de enero).
+/* R236 · Modo navideño del portal de Publinexthn (web y celular, del 1 al 31 de diciembre; R291: ya no sale en enero).
    Luces, gorro a la muchacha de Publinexthn, saludo de temporada, copos, nieve sobre tarjetas, nevada suave
    y el trineo de Santa con sus renos que cruza volando una sola vez. Fuera de temporada no hace nada. */
 (function () {
   'use strict';
   var hoy = new Date(), m = hoy.getMonth() + 1, d = hoy.getDate();
   var forzar = /[?&]navidad=1\b/.test(location.search);
-  if (!forzar && !(m === 12 || (m === 1 && d <= 6))) return;
+  if (!forzar && !(m === 12)) return;
   var D = document;
   D.documentElement.classList.add('az-navidad');
   var quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -4213,7 +4213,7 @@ const setImg=(id,src)=>{ const el=document.getElementById(id); if(el) el.src=src
 setImg("avatarImg",SUBLI_AVATAR_FIX);
 setImg("introPoster",POSTER);
 setImg("introBot","/assets/sublirobot-actualizado-transparente.png?v=20260830-3");
-setImg("loginRobot","/assets/sublirobot-actualizado-transparente.png?v=20260830-3");
+/* R291 · la entrada 2027 usa el logo en #loginRobot: ya no se cambia por el robot */
 setImg("heroImg",MASCOT);
 setImg("mascotBg",MASCOT);
 const log=document.getElementById("chatLog"), input=document.getElementById("userInput"), btn=document.getElementById("sendBtn");
@@ -4494,7 +4494,7 @@ async function tryLogin(){
   await subliTsCargar();
   if(SUBLI_TS.activo&&!SUBLI_TS.token){lErr.textContent="Confirme la verificación de seguridad.";return;}
   lBtn.disabled=true;
-  lBtn.textContent="VALIDANDO…";
+  lBtn.textContent="Validando…";
   try{
     const res=await fetch("/api/login",{
       method:"POST",
@@ -4518,7 +4518,7 @@ async function tryLogin(){
     lPass.value="";
   }finally{
     lBtn.disabled=false;
-    lBtn.textContent="ACCEDER";
+    lBtn.textContent="Entrar a la función";
     subliTsReiniciar(); // el token de Turnstile es de un solo uso
   }
 }
