@@ -19,7 +19,7 @@ test('login: la clave fijada en Sublichat se revisa antes que ALIANZA_USERS_JSON
 test('intro navideño: solo en temporada, celular, mismo intro; CSS y JS cargados', () => {
   const html = leer('index.html'), js = leer('intro-navidad.js'), css = leer('intro-navidad.css');
   assert.match(html, /<link rel="stylesheet" href="\/intro-navidad\.css\?v=r235">/);
-  assert.match(html, /<div class="intro-loadbar"><span><\/span><\/div>\n<\/div>\n<script src="\/intro-navidad\.js\?v=r235"><\/script>/);
+  assert.match(html, /<button type="button" class="e3i-saltar" id="introSaltar">Saltar<\/button>\n<\/div>\n<script src="\/intro-navidad\.js\?v=r235"><\/script>/);
   assert.match(js, /return m === 12;/); // R291: solo diciembre
   assert.match(js, /min-width:760px/);
   assert.match(js, /sublichat_intro_seen/);
