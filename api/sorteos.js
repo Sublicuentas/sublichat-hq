@@ -941,6 +941,19 @@ function maskedWinner(winner = {}) {
 
 // R221 · Sorteos de Publinexthn en la ficha de SUS clientes: solo los publicados de esa alianza; boletos con la misma regla
 // del motor (api/_alianza-motor.js · boletosSorteo). El premio lo entrega la alianza: no hay «elegir premio».
+// R292 · En las URL de clientes solo salen los sorteos del año en curso (los de años anteriores ya no se muestran).
+// El año sale de la fecha de cierre (o de la del sorteo / inicio); si no hay fecha legible, se deja.
+export function anioSorteo(d = {}) {
+  for (const v of [d.fechaFin, d.fechaSorteo, d.fechaInicio]) {
+    const t = String(v || "").trim(); let m = t.match(/^(\d{4})-\d{2}/); if (m) return Number(m[1]);
+    m = t.match(/^\d{1,2}\/\d{1,2}\/(\d{4})/); if (m) return Number(m[1]);
+  }
+  return 0;
+}
+// SORTEOS_ANIO_URL: solo para pruebas con fechas que cruzan de año.
+export function sorteoVigenteEnUrl(d = {}, anioActual = Number(process.env.SORTEOS_ANIO_URL || hondurasYear())) { const a = anioSorteo(d); return !a || a >= anioActual; }
+function hondurasYear() { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Tegucigalpa", year: "numeric" }).format(new Date()); }
+
 async function publicLoadAlianza(db, enlace) {
   const allianceId = sorteoClean(enlace.allianceId, 60), clientId = sorteoSafeId(enlace.clienteId);
   const cs = await db.collection("alianza_clientes").doc(clientId).get();
@@ -948,7 +961,7 @@ async function publicLoadAlianza(db, enlace) {
   const [sor, cob] = await Promise.all([db.collection("alianza_sorteos").where("allianceId", "==", allianceId).get(), db.collection("alianza_cobros").where("allianceId", "==", allianceId).get()]);
   const cobros = cob.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId);
   const hoy = hondurasDateKey();
-  const sorteos = sor.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId && ["activo", "sorteado"].includes(x.estado) && x.fechaInicio <= hoy)
+  const sorteos = sor.docs.map((d) => ({ id: d.id, ...(d.data() || {}) })).filter((x) => x.allianceId === allianceId && ["activo", "sorteado"].includes(x.estado) && x.fechaInicio <= hoy && sorteoVigenteEnUrl(x))
     .map((x) => {
       const propios = alianzaMotor.boletosSorteo(x, cobros).filter((t) => t.clienteId === clientId);
       const gano = !!x.ganador && x.ganador.clienteId === clientId;
@@ -989,7 +1002,7 @@ async function publicLoad(db, token) {
   const draws = drawSnap.docs.map(doc => ({ id: doc.id, ...(doc.data() || {}) }))
     .filter(draw => {
       const category = sorteoNorm(draw.categoria);
-      return vendors.some(vendor => scopeMatches(draw, vendor)) && draw.estado !== "borrador" &&
+      return vendors.some(vendor => scopeMatches(draw, vendor)) && draw.estado !== "borrador" && sorteoVigenteEnUrl(draw) &&
         (!draw.fechaInicio || new Date(draw.fechaInicio).getTime() <= now) &&
         (!["club_vip", "oro"].includes(category) || vipEligible);
     });

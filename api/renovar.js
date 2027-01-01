@@ -2399,12 +2399,19 @@ function camposModificados(body = {}) {
 //         pago?, ajusteAdministrativo?, motivoAjuste?, confirmarAtraso?, soloVista?, origen, operationId }
 // R196n · Precio registrado del servicio para ESTA renovación: el de su ficha × periodos, solo si la duración coincide con
 // los meses que ese precio cubre (si no coincide o no hay precio, null → el operador lo escribe; no se inventa).
+// R292 · Regla de Sublicuentas: lo que se renueva es el precio que se puso en la ficha (plantilla), salvo descuento.
+//   · misma duración que la ficha → su precio · varios periodos completos (3 meses sobre un precio de 1 mes) → precio × 3
+//   · la ficha dice más meses de los que se renuevan (p. ej. quedó «2 meses» porque se creó antes) → el precio tal cual
+//   · duraciones en días que no son un mes, o sin precio → null (el operador lo escribe; no se inventa)
 function precioRegistradoCent(s = {}, l = {}) {
   const p = aCentavos(s.precio); if (!(p > 0)) return null;
   const meses = Number(s.mesesContratados || 1) || 1, d = l.duracion || {};
   const durMeses = d.unidad === "dias" ? (Number(d.cantidad) >= 28 && Number(d.cantidad) <= 31 ? 1 : null) : Number(d.cantidad);
-  if (durMeses !== meses) return null;
-  return p * (Number(l.periodos) || 1);
+  if (!(durMeses > 0)) return null;
+  const k = Number(l.periodos) || 1;
+  if (durMeses === meses || durMeses < meses) return p * k;
+  if (durMeses % meses === 0) return p * (durMeses / meses) * k;
+  return Math.round((p / meses) * durMeses) * k;
 }
 // R196n · Reparto proporcional exacto en centavos (la suma da EXACTO lo cobrado; el redondeo va al más caro).
 export function prorratearCentavos(esperados = [], cobrado = 0) {
