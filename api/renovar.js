@@ -14,6 +14,7 @@ import { sumarPeriodo, sigueVencida, aCentavos, deCentavos } from "./_renovacion
 import entrega from "./_entrega-plataforma.js";
 import hboPlanes from "./_hbo-planes.js"; // R196v · HBO Standard 3 / Platinum 5 en la venta
 import perfilesInv from "./_perfiles-inventario.js"; // R199e · un perfil = una fila en Bodega (misma regla que el bot)
+import vendedoresReg from "./_vendedores.js"; // R295 · número del vendedor escrito en la ficha → registro único (Web, APK y Bot)
 import spotifyFam from "./_spotify-familias.js"; // R188 · ficha Spotify → familia del correo invitado // R188 · avisos, modalidad de acceso y dispositivo por servicio
 import { clasificarServicio, normalizarServicioVenta } from "./_catalogo-categorias.js"; // R112 // R107: pago en la misma transacción
 
@@ -1841,10 +1842,23 @@ async function handlerCore(req, res) {
         try { spotifyFamilia = await spotifyFam.asignarServicio(db, { correo: servicioGuardado.correo, clienteId: docRef.id, compraId: String(servicioGuardado.compraId || ""), usuario: String(authUser?.usuario || "") }); } catch (_) { spotifyFamilia = null; }
       }
 
+      // R295 · Si el vendedor no tenía número en el registro, el que se escribió en la ficha queda como SU número
+      // (sale solo en Web, APK y Bot al elegirlo). Un número distinto al registrado se respeta solo en esta ficha.
+      let vendedoresPublico = null;
+      try {
+        vendedoresPublico = await registrarTelefonoVendedorFicha(db, {
+          vendedor: servicioGuardado?.vendedor || vendedor,
+          telefono: servicioGuardado?.vendedorTelefono || vendedorTelefono,
+          usuario: String(authUser.usuario || authUser.uid || ""),
+          puedeCrear: esUsuarioLibro(authUser)
+        });
+      } catch (_) {}
+
       return res.status(200).json({
         ok: true,
         accion: acc,
         guardadoEnFirebase: true,
+        ...(vendedoresPublico ? { vendedores: vendedoresPublico } : {}),
         ...(spotifyFamilia ? { spotifyFamilia } : {}),
         ...(fichaResultado.pagoOperacion ? { pagoOperacion: fichaResultado.pagoOperacion } : {}),
         schemaVersion: Number(servicioGuardado?.schemaVersion) || 2,
@@ -2555,6 +2569,22 @@ async function renovarLote(db, authUser, body, res) {
 async function verifyForWrapper(req) {
   try { const auth = String(req.headers.authorization || ""); const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : ""; if (!token) return null; return await admin.auth().verifyIdToken(token); } catch (_) { return null; }
 }
+// R295 · Número del vendedor desde la ficha (APK o Web). Reglas:
+//  - Vendedor registrado SIN número → se le guarda el de la ficha (cualquier usuario del CRM).
+//  - Vendedor que no existe en el registro → se crea solo si quien guarda es Sublicuentas/Relojes.
+//  - Vendedor con número → no se toca (un número distinto es "soporte" de esa ficha y se respeta allí).
+// Devuelve la lista pública del registro cuando hubo cambio (para que Web y APK la apliquen al instante).
+export async function registrarTelefonoVendedorFicha(db, { vendedor = "", telefono = "", usuario = "", puedeCrear = false } = {}, reg = vendedoresReg) {
+  const nombre = String(vendedor || "").replace(/\s+/g, " ").trim();
+  const tel = reg.telValido(telefono);
+  if (!nombre || !tel) return null;
+  const actual = reg.buscar(await reg.leerRegistro(db, { fresco: true }), nombre);
+  if (actual && reg.telValido(actual.telefono)) return null;
+  if (!actual && !puedeCrear) return null;
+  await reg.guardarVendedor(db, { nombre: actual ? actual.nombre : nombre, telefono: tel, usuario, ...(actual && actual.tipo ? { tipo: actual.tipo } : {}) });
+  return reg.registroPublico(await reg.leerRegistro(db, { fresco: true }));
+}
+
 export default async function handler(req, res) {
   const body = (req.body && typeof req.body === "object") ? req.body : {};
   const acc = String(body.accion || "renovar");
