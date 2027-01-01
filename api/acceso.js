@@ -9,6 +9,7 @@
 //   FIREBASE_PROJECT_ID / FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY
 
 import admin from "firebase-admin";
+import crypto from "node:crypto"; // R294 · código estable por servicio (los datos de acceso se piden por código)
 import tvDigital from "./_tv-digital.js";
 import entrega from "./_entrega-plataforma.js"; // R188 · avisos centrales, modalidad y dispositivo por servicio
 import vendedoresReg from "./_vendedores.js"; // Oct-2026 · número del vendedor siempre el vigente
@@ -581,6 +582,7 @@ function servicioPublico(cliente = {}, servicio = {}, { beneficiarioKey = "", be
 
   const tvDigital = tvDigitalInfo(servicio);
   return {
+    id: codigoServicio(servicio), // R294 · código del servicio: con él (y el enlace) se piden sus datos de acceso
     plataforma,
     plataformaLabel: platLabel(plataforma),
     modo: principal.modo || resolverModo(servicio).modo,
@@ -621,6 +623,46 @@ function servicioPublico(cliente = {}, servicio = {}, { beneficiarioKey = "", be
   };
 }
 
+// ── R294 · Portal 2027: la ficha carga SIN datos de acceso; cada servicio y perfil se abre por su código ──
+// Así una ficha con muchas cuentas no trae todas las claves de golpe (y no se satura): el cliente toca «Ver acceso»
+// y el servidor revalida el enlace, el titular y la venta antes de entregar SOLO los datos de ese servicio y perfil.
+export function codigoServicio(servicio = {}) {
+  const base = String(servicio.compraId || "") || `${servicio.plataforma || ""}|${servicio.fechaRenovacion || ""}|${servicio.correo || ""}`;
+  return crypto.createHash("sha256").update(base).digest("base64url").slice(0, 12);
+}
+const PRIVADOS = ["correo", "clave", "pin", "urlServidor", "iptvLista", "maxPlayerUsuario", "maxPlayerClave"];
+export function sinCredenciales(s = {}) {
+  const perfiles = (Array.isArray(s.perfiles) ? s.perfiles : []).map((p, indice) => ({
+    indice, nombre: p.nombre || "", perfil: p.perfil || "", usaPin: p.usaPin === true, modo: p.modo || "", visibilidadModo: p.visibilidadModo || "",
+    dispositivo: p.dispositivo || "", esRoku: p.esRoku === true,
+    tieneCorreo: !!p.correo, tieneClave: !!p.clave, tienePin: !!p.pin
+  }));
+  const out = { ...s, perfiles };
+  for (const k of PRIVADOS) delete out[k];
+  out.tieneServidor = !!s.urlServidor; out.tieneLista = !!s.iptvLista; out.tieneMaxPlayer = !!(s.maxPlayerUsuario || s.maxPlayerClave);
+  out.tieneDatos = !s.vencido && (perfiles.some((p) => p.tieneCorreo || p.tieneClave || p.tienePin) || !!s.correo || !!s.clave || out.tieneServidor || out.tieneLista || out.tieneMaxPlayer);
+  return out;
+}
+export function credencialesDe(s = {}, indice = 0) {
+  const lista = Array.isArray(s.perfiles) && s.perfiles.length ? s.perfiles : [{ nombre: s.titular, perfil: s.perfil, correo: s.correo, clave: s.clave, pin: s.pin }];
+  const i = Math.max(0, Math.min(lista.length - 1, Number(indice) || 0)), p = lista[i] || {};
+  if (s.vencido) return { servicio: s.id, perfil: i, vencido: true };
+  return { servicio: s.id, perfil: i, nombre: p.nombre || "", perfilNombre: p.perfil || p.nombre || "", correo: p.correo || "", clave: p.clave || "", pin: p.pin || "",
+    urlServidor: s.urlServidor || "", iptvLista: s.iptvLista || "", maxPlayerUsuario: s.maxPlayerUsuario || "", maxPlayerClave: s.maxPlayerClave || "" };
+}
+// Lista → sin datos de acceso. Con ?servicio=código (&perfil=n) → solo ese servicio y perfil, si está dentro del alcance del enlace.
+export function salidaPortal(cuerpo = {}, query = {}) {
+  const servicios = Array.isArray(cuerpo.servicios) ? cuerpo.servicios : (cuerpo.plataforma ? [cuerpo] : []);
+  const pedido = String(query.servicio || "").trim();
+  if (pedido) {
+    const s = servicios.find((x) => x.id === pedido);
+    if (!s) return [404, { ok: false, error: "Este acceso no pertenece a este enlace." }];
+    return [200, { ok: true, acceso: credencialesDe(s, query.perfil) }];
+  }
+  if (Array.isArray(cuerpo.servicios)) return [null, { ...cuerpo, servicios: servicios.map(sinCredenciales) }];
+  return [null, cuerpo.plataforma ? sinCredenciales(cuerpo) : cuerpo];
+}
+
 function ordenarServiciosPublicos(a, b) {
   if (!!a.vencido !== !!b.vencido) return a.vencido ? 1 : -1;
   const fa = fechaClave(fechaPartes(a.fechaRenovacion)) || Number.MAX_SAFE_INTEGER;
@@ -640,6 +682,11 @@ export default async function handler(req, res) {
     return res.status(429).json({ ok: false, error: "Demasiadas consultas. Intente nuevamente en un minuto." });
   }
 
+  { // R294 · toda respuesta con fichas pasa por salidaPortal (sin claves en la lista; datos por código)
+    const json0 = res.json.bind(res), status0 = res.status.bind(res); let cod = 200;
+    res.status = (c) => { cod = c; status0(c); return res; };
+    res.json = (b) => { if (!b || (!b.servicios && !b.plataforma)) return json0(b); const [st, out] = salidaPortal(b, req.query || {}); if (st && st !== cod) status0(st); return json0(out); };
+  }
   const token = String(req.query.token || "").trim();
   // Admite enlaces históricos y los nuevos tokens criptográficos base64url.
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(token)) {
