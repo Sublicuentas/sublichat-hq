@@ -30,9 +30,12 @@ test('vista previa devuelve el precio REGISTRADO de cada servicio (no el de list
   const db = fakeFirestore(semilla()); const r = res();
   await __r186.renovarLote(db, user, { accion: 'renovar_lote', soloVista: true, clienteId: 'beto', lineas: [L('b-nfx', 'Netflix VIP', 0), L('b-dsn', 'Disney+ Premium', 0)] }, r);
   assert.deepEqual(r.body.lineas.map((x) => x.precioRegistrado), [140, 90]);
-  const r3 = res(); // 3 meses sobre un precio de 1 mes: no se inventa → null (el operador lo escribe)
+  const r3 = res(); // R292 · 3 meses sobre un precio de 1 mes: 3 periodos completos del precio de la ficha
   await __r186.renovarLote(db, user, { accion: 'renovar_lote', soloVista: true, clienteId: 'beto', lineas: [{ ...L('b-nfx', 'Netflix VIP', 0), duracion: { unidad: 'meses', cantidad: 3 } }] }, r3);
-  assert.equal(r3.body.lineas[0].precioRegistrado, null);
+  assert.equal(r3.body.lineas[0].precioRegistrado, 420);
+  const r4 = res(); // 15 días no es un mes: no se inventa → null
+  await __r186.renovarLote(db, user, { accion: 'renovar_lote', soloVista: true, clienteId: 'beto', lineas: [{ ...L('b-nfx', 'Netflix VIP', 0), duracion: { unidad: 'dias', cantidad: 15 } }] }, r4);
+  assert.equal(r4.body.lineas[0].precioRegistrado, null);
 });
 
 test('R-01 · Netflix VIP L150 + Disney L100 cobrados con L250: 1 venta + 1 cobro; desglose interno 150/100', async () => {

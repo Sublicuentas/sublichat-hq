@@ -65,6 +65,7 @@ const portal = require("../api/portal-cliente.js");
 const { default: sorteos } = await import("../api/sorteos.js");
 const hoy = M.hoyHN();
 const dia = (n) => { const d = new Date(hoy + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+process.env.SORTEOS_ANIO_URL = dia(-10).slice(0, 4); // R292 · los sorteos de años anteriores no salen en la URL; estas fechas de prueba pueden cruzar de año
 async function get(handler, query) { let status = 200, out; const res = { setHeader() {}, status(s) { status = s; return this; }, json(x) { out = x; return this; }, end() { return this; } }; await handler({ method: "GET", headers: {}, query, socket: {} }, res); return { status, ...out }; }
 const COND = "Participan clientes de Publinexthn con cobros confirmados en las fechas. Un boleto por cobro. Se avisa al ganador por WhatsApp.";
 
