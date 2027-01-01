@@ -327,6 +327,18 @@ async function cambiosResource(req, res) {
   return res.status(200).json({ ok:true, serverNow:ahora, items, quitar: unidos });
 }
 
+// R293 · APK EN VIVO como la web: la APK escucha en Firestore SOLO «qué fichas cambiaron» (al segundo) y luego pide esas
+// fichas a 'cambios' con ids (mismo armado del servidor). Para escuchar necesita entrar a Firebase con el SDK, que solo
+// acepta un token personalizado: se emite para el MISMO usuario y rol de la sesión ya verificada (no da más permisos).
+async function tokenVivo(req, res) {
+  const user = await requireFirebaseUser(req, res);
+  if (!user) return;
+  if (!user.uid || String(user.role || '').toLowerCase().startsWith('alianza')) return res.status(403).json({ ok:false, error:'Sin acceso en vivo.' });
+  const claims = {}; if (user.usuario) claims.usuario = String(user.usuario); if (user.role) claims.role = String(user.role);
+  const token = await admin.auth().createCustomToken(String(user.uid), claims);
+  return res.status(200).json({ ok:true, token });
+}
+
 // R196v · Hogar de Netflix Premium leído EN VIVO desde la cuenta madre (no desde la copia guardada en el teléfono).
 // Solo consulta: quien puede ver Inventario en la app lo ve. Asignar/quitar sigue en Web y Telegram con su permiso.
 async function hogarAccion(req, res) {
@@ -479,6 +491,7 @@ module.exports = async function mobileCore(req, res) {
   }
   if (action === 'list') return listResource(req, res);
   if (action === 'cambios') return cambiosResource(req, res); // R268 · solo lo que cambió (APK en vivo)
+  if (action === 'token_vivo') return tokenVivo(req, res); // R293 · escucha en vivo (Firestore) desde la APK
   if (action === 'config') return getConfig(req, res);
   if (action === 'vendedores') return vendedoresAccion(req, res);
   if (action === 'push') return pushAccion(req, res);
