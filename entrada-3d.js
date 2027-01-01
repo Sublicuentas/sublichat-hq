@@ -8,8 +8,10 @@
      así que los ids del login (usuario, clave, botón) siguen siendo únicos. */
 (function () {
   'use strict';
-  function num(el, k, d) { var v = parseFloat(el.getAttribute(k)); return isNaN(v) ? d : v; }
-  function frac(el, k) { return String(el.getAttribute(k) || '0 0 1 1').split(/[\s,]+/).map(Number); }
+  // R291c · Variantes por tema (p. ej. día / noche): data-dia-pantalla gana sobre data-pantalla si la entrada tiene data-e3-tema="dia".
+  function tomar(el, k) { var r = el.closest && el.closest('.e3'), t = r && r.getAttribute('data-e3-tema'); var v = t ? el.getAttribute(k.replace(/^data-/, 'data-' + t + '-')) : null; return v != null ? v : el.getAttribute(k); }
+  function num(el, k, d) { var v = parseFloat(tomar(el, k)); return isNaN(v) ? d : v; }
+  function frac(el, k) { return String(tomar(el, k) || '0 0 1 1').split(/[\s,]+/).map(Number); }
 
   function colocarFondo(img, W, H, iw, ih, zoom, cx, cy) {
     var s = Math.max(W / iw, H / ih) * zoom, w = iw * s, h = ih * s;
@@ -48,6 +50,7 @@
       img.style.width = w + 'px'; img.style.height = h + 'px'; img.style.left = ox + 'px'; img.style.top = oy + 'px';
       // Detrás, la misma escena a pantalla completa y oscurecida, para que no queden bordes vacíos al achicar.
       if (!atras) { atras = img.cloneNode(false); atras.className = 'e3-fondo e3-fondo-atras'; atras.removeAttribute('fetchpriority'); img.parentNode.insertBefore(atras, img); }
+      if (atras.getAttribute('src') !== img.getAttribute('src')) atras.setAttribute('src', img.getAttribute('src'));
       var ac = colocarFondo(atras, W, H, iw, ih, 1, (f[0] + f[2]) / 2, 0.5); void ac;
       atras.style.display = s < sCover - 1e-6 ? '' : 'none';
       return { g: { ox: ox, oy: oy, w: w, h: h }, justo: justo };
@@ -64,6 +67,7 @@
       }
       var caja = movil ? cel : pc; if (!caja) return;
       var img = caja.querySelector('.e3-fondo:not(.e3-fondo-atras)'); if (!img) return;
+      var src = tomar(caja, 'data-src'); if (src && img.getAttribute('src') !== src) img.setAttribute('src', src);
       var f = frac(caja, 'data-pantalla'); // x1 y1 x2 y2 (fracciones de la imagen)
       var g, justo = false;
       if (movil) { var rc = fondoCel(img, W, H, f); g = rc.g; justo = rc.justo; }
@@ -88,7 +92,7 @@
     window.addEventListener('resize', pedir, { passive: true });
     window.addEventListener('orientationchange', pedir, { passive: true });
     if (window.ResizeObserver) { var ro = new ResizeObserver(pedir); ro.observe(root); if (tjCel) ro.observe(tjCel); } // la tarjeta crece si aparece la verificación
-    if (window.MutationObserver) new MutationObserver(pedir).observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
+    if (window.MutationObserver) new MutationObserver(pedir).observe(root, { attributes: true, attributeFilter: ['class', 'style', 'data-e3-tema'] });
     // Profundidad con el mouse (solo PC y si la persona no pidió menos movimiento)
     var quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!quieto) root.addEventListener('mousemove', function (e) {

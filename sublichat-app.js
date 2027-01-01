@@ -4406,13 +4406,15 @@ async function bootAuthOrLogin(){
     const { getAuth, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
     const app = getApps().length ? getApp() : initializeApp(CONFIG.firebase);
     const auth = getAuth(app);
-    onAuthStateChanged(auth,(user)=>{
+    onAuthStateChanged(auth,(user)=>{ authListo=true; introListo.then(()=>{ // R291c · espera a que termine la intro
       if(user && subliSesionVencida()){ subliCerrarPorInactividad(); return; } // R201 · 12 h sin uso
       if(user){ subliMarcarUso(); enterApp(); }
       else{ showLogin(); subliTsCargar(); }
-    },()=>showLogin());
-  }catch(e){ showLogin(); }
+    }); },()=>{ authListo=true; introListo.then(showLogin); });
+  }catch(e){ authListo=true; introListo.then(showLogin); }
 }
+// R291c · la sesión se revisa mientras corre la intro; si tarda, al terminar la intro se ve la sala (nunca pantalla en blanco).
+let authListo=false, introListo=Promise.resolve();
 
 // Secuencia cinematográfica: intro → sesión guardada o login
 // Si viene de Academia, vuelve directo a Inicio sin pedir usuario otra vez.
@@ -4432,15 +4434,23 @@ if(skipIntro){
   intro.setAttribute("aria-hidden","true");
   bootAuthOrLogin();
 }else{
-  setTimeout(()=>{
+  let abrirSala; introListo=new Promise(r=>{ abrirSala=r; });
+  // R291c · intro de cine: 3 · 2 · 1 y la marca (≈2,9 s); un toque la salta. Al terminar se enciende la sala.
+  let introFin=false;
+  const cerrarIntro=()=>{
+    if(introFin) return; introFin=true;
     intro.classList.add("hide");
     try{ sessionStorage.setItem("sublichat_intro_seen","1"); }catch(e){}
     setTimeout(()=>{
       intro.style.display="none";
       intro.setAttribute("aria-hidden","true");
-      bootAuthOrLogin();
-    },800);
-  },3800);
+      abrirSala();
+      setTimeout(()=>{ if(!authListo) showLogin(); },700);
+    },350);
+  };
+  intro.addEventListener("click",cerrarIntro);
+  setTimeout(cerrarIntro,2900);
+  bootAuthOrLogin();
 }
 
 // login handlers · backend seguro
@@ -6765,6 +6775,7 @@ _No se puede usar en dos dispositivos al mismo tiempo._
     try{
       const r=await fetch(CONFIG.renovarEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       const j=await r.json().catch(()=>({}));
+      if(j.ok&&j.vendedores&&typeof window.sublichatAplicarVendedores==="function"){try{window.sublichatAplicarVendedores(j.vendedores);}catch(_){}} // R295
       if(j.ok){
         const perfilesEsperados=(payload.servicio.perfiles||[]).length;
         const perfilesConfirmados=Number(j.totalPerfiles);
@@ -7615,14 +7626,22 @@ _No se puede usar en dos dispositivos al mismo tiempo._
   // de Catálogo Socios / bot). Si se agrega o cambia un vendedor, aparece aquí sin
   // tocar código. Si el servidor no responde, se queda la lista fija de arriba.
   let vendedoresRemotosAt=0;
+  // R295 · 30 s con la ficha abierta (el número que otro usuario registre desde la APK sale aquí casi al instante); 5 min en lo demás.
+  function fichaAbiertaVendedores(){const m=document.getElementById("fichaModal")||document.getElementById("fichaVendedor");return !!(m&&m.offsetParent!==null);}
   async function sincronizarVendedoresRemotos(force=false){
-    if(!force&&Date.now()-vendedoresRemotosAt<5*60*1000)return;
+    if(!force&&Date.now()-vendedoresRemotosAt<(fichaAbiertaVendedores()?30*1000:5*60*1000))return;
     try{
       if(!await sublichatCurrentAuthUser())return;
       vendedoresRemotosAt=Date.now();
       const r=await fetch("/api/mobile-core",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"config"})});
       const j=await r.json().catch(()=>null);
       const cfg=j&&j.config;if(!cfg)return;
+      aplicarRegistroVendedores(cfg);
+    }catch(_){vendedoresRemotosAt=0;}
+  }
+  function aplicarRegistroVendedores(cfg){
+    if(!cfg||typeof cfg!=="object")return;
+    {
       const lista=Array.isArray(cfg.sellers)?cfg.sellers.map(v=>String(v||"").replace(/\s+/g," ").trim()).filter(Boolean):[];
       const tels=cfg.sellerPhones&&typeof cfg.sellerPhones==="object"?cfg.sellerPhones:{};
       // Oct-2026 · el registro manda: se REEMPLAZAN listas y números (antes solo se sumaban y un eliminado seguía saliendo).
@@ -7649,9 +7668,14 @@ _No se puede usar en dos dispositivos al mismo tiempo._
       }
       const dl=document.getElementById("servVendedoresList");
       if(dl&&Array.isArray(VENDEDORES_SERVICIO))dl.innerHTML=VENDEDORES_SERVICIO.map(v=>`<option value="${String(v).replace(/"/g,"&quot;")}"></option>`).join("");
-    }catch(_){vendedoresRemotosAt=0;}
+      // R295 · si la ficha abierta tiene el número vacío y su vendedor ya tiene número registrado, se llena solo.
+      const telEl=document.getElementById("fichaVendedorTelefono");
+      if(telEl&&!String(telEl.value||"").trim()&&sel&&sel.value&&sel.value!=="__nuevo__"){const t=telVendedorVigente(sel.value,"");if(t)telEl.value=t;}
+    }
   }
   window.sublichatSincronizarVendedores=sincronizarVendedoresRemotos;
+  window.sublichatAplicarVendedores=aplicarRegistroVendedores;
+  setInterval(()=>{if(!document.hidden&&fichaAbiertaVendedores())sincronizarVendedoresRemotos();},30*1000);
   setTimeout(()=>sincronizarVendedoresRemotos(true),4000);
   setTimeout(()=>sincronizarVendedoresRemotos(true),15000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)sincronizarVendedoresRemotos();});

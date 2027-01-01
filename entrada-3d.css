@@ -59,3 +59,36 @@
 @keyframes e3Mece{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
 @keyframes e3Foco{0%,100%{opacity:1}50%{opacity:.6}}
 @media (prefers-reduced-motion:reduce){.e3 .e3-pantalla,.e3 .e3-marca,.e3 .e3-tarjeta,.e3 .e3-resp,.e3 .e3-mece,.e3 .e3-marquesina{animation:none!important}.e3 .e3-grupo{transform:none!important}}
+
+/* ===== R291c · Intro de cine 2027: cuenta regresiva de proyector (3 · 2 · 1), destello y marca.
+   Dura menos de 3 s, se salta con un toque y termina donde empieza la entrada. Sin degradados. ===== */
+.e3i:not(#e3a):not(#e3b):not(#e3c):not(#e3d){position:fixed;inset:0;z-index:10000;background:#120708!important;background-image:none!important;overflow:hidden;display:block;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:#F6E7CC;cursor:pointer;filter:none!important;opacity:1;transition:opacity .35s ease}
+.e3i.hide:not(#e3a):not(#e3b):not(#e3c):not(#e3d),.e3i.out:not(#e3a):not(#e3b):not(#e3c):not(#e3d){opacity:0!important;pointer-events:none}
+.e3i *{box-sizing:border-box}
+.e3i .e3i-banda{position:absolute;left:0;right:0;height:11vh;background:#000;z-index:4;animation:e3iBanda .5s cubic-bezier(.2,.8,.2,1) both}
+.e3i .e3i-banda.arriba{top:0}.e3i .e3i-banda.abajo{bottom:0;animation-name:e3iBandaB}
+.e3i .e3i-luz{position:absolute;left:50%;top:-10%;width:60vmin;height:130%;transform:translateX(-50%);background:#F6E7CC;opacity:0;clip-path:polygon(44% 0,56% 0,100% 100%,0 100%);animation:e3iCono 2.9s ease-in-out both}
+.e3i .e3i-marco{position:absolute;left:50%;top:50%;width:min(74vmin,420px);aspect-ratio:1;transform:translate(-50%,-50%);animation:e3iMarco 2.9s ease both}
+.e3i .e3i-marco::before,.e3i .e3i-marco::after{content:"";position:absolute;background:#6E5234}
+.e3i .e3i-marco::before{left:50%;top:-8%;bottom:-8%;width:2px;transform:translateX(-50%)}
+.e3i .e3i-marco::after{top:50%;left:-8%;right:-8%;height:2px;transform:translateY(-50%)}
+.e3i .e3i-aro{position:absolute;inset:0;border-radius:50%;border:3px solid #F6E7CC}
+.e3i .e3i-aro.dos{inset:9%;border-width:2px;border-color:#B8935F}
+.e3i .e3i-mano{position:absolute;left:50%;top:0;width:4px;height:50%;margin-left:-2px;background:#E2231A;transform-origin:50% 100%;animation:e3iMano .6s linear 3 .3s both;border-radius:2px}
+.e3i .e3i-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:min(40vmin,230px);line-height:1;color:#F6E7CC;opacity:0;letter-spacing:-.04em}
+.e3i .e3i-num.n3{animation:e3iNum .6s .3s both}.e3i .e3i-num.n2{animation:e3iNum .6s .9s both}.e3i .e3i-num.n1{animation:e3iNum .6s 1.5s both}
+.e3i .e3i-marca{position:absolute;left:50%;top:50%;width:min(86vw,560px);transform:translate(-50%,-50%);text-align:center;opacity:0;animation:e3iMarca 1s cubic-bezier(.2,.9,.25,1) 2.05s both;z-index:3}
+.e3i .e3i-marca img{width:100%;height:auto;display:block}
+.e3i .e3i-marca p{margin:16px 0 0;font-size:clamp(11px,2.6vw,14px);font-weight:800;letter-spacing:.32em;text-transform:uppercase;color:#F6E7CC}
+.e3i .e3i-marca p b{color:#FF3B30;font-weight:800}
+.e3i .e3i-destello{position:absolute;inset:0;background:#FFF6E6;opacity:0;animation:e3iFlash .55s ease-out 2s both;z-index:2}
+.e3i .e3i-saltar{position:absolute;right:16px;bottom:calc(11vh + 14px);z-index:5;font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#B8935F;background:none;border:0;padding:10px;cursor:pointer}
+@keyframes e3iBanda{from{transform:translateY(-100%)}to{transform:none}}
+@keyframes e3iBandaB{from{transform:translateY(100%)}to{transform:none}}
+@keyframes e3iCono{0%{opacity:0}15%{opacity:.07}65%{opacity:.09}72%{opacity:0}100%{opacity:0}}
+@keyframes e3iMarco{0%{opacity:0;transform:translate(-50%,-50%) scale(.9)}10%{opacity:1;transform:translate(-50%,-50%) scale(1)}66%{opacity:1;transform:translate(-50%,-50%) scale(1)}72%{opacity:0;transform:translate(-50%,-50%) scale(1.25)}100%{opacity:0}}
+@keyframes e3iMano{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes e3iNum{0%{opacity:0;transform:scale(1.25)}18%{opacity:1;transform:scale(1)}82%{opacity:1}100%{opacity:0;transform:scale(.92)}}
+@keyframes e3iFlash{0%{opacity:0}25%{opacity:.9}100%{opacity:0}}
+@keyframes e3iMarca{0%{opacity:0;transform:translate(-50%,-50%) scale(.7);letter-spacing:.5em}60%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@media (prefers-reduced-motion:reduce){.e3i *{animation-duration:.01ms!important;animation-delay:0s!important}.e3i .e3i-marco,.e3i .e3i-num{display:none}.e3i .e3i-marca{opacity:1}}

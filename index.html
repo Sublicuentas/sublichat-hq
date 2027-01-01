@@ -1348,23 +1348,18 @@ html.sublichat-no-intro #intro{display:none!important;opacity:0!important;pointe
 <script src="/ui-v2.js?v=20261228-r288"></script>
 <script src="/ui-v2-inicio.js?v=20261120-r199b"></script>
 <link rel="stylesheet" href="/intro-navidad.css?v=r235"><!-- R235 · intro navideño (celular, 1 dic – 6 ene) -->
+<link rel="stylesheet" href="./entrada-3d.css?v=20270101-r291c"><!-- R291c · intro de cine y entrada (se carga antes de pintar) -->
 <script src="/nombres-publicos.js?v=20261111-r196l"></script>
 </head>
 <body>
-<!-- INTRO SUBLIROBOT -->
-<div id="intro">
-  <div class="intro-stage">
-    <img class="intro-poster" id="introPoster" alt="Sublicuentas">
-    <div class="intro-orb"></div>
-    <div class="intro-ring"></div>
-    <img class="intro-bot" id="introBot" src="/assets/sublirobot-actualizado-transparente.png?v=20260830-3" decoding="async" fetchpriority="high" alt="Sublirobot actualizado">
-    <div class="intro-brand"><h1>Sublicuentas</h1><p>Centro de operaciones</p></div>
-    <div class="intro-chip">Conectamos tu entretenimiento</div>
-    <div class="scan"></div>
-    <div class="vignette"></div>
-    <div class="flash" id="introFlash"></div>
-  </div>
-  <div class="intro-loadbar"><span></span></div>
+<!-- INTRO · R291c · cuenta regresiva de cine (3 · 2 · 1) que abre la sala. Se salta con un toque. -->
+<div id="intro" class="e3i" aria-label="Sublicine · Estreno 2027">
+  <div class="e3i-banda arriba"></div><div class="e3i-banda abajo"></div>
+  <div class="e3i-luz"></div>
+  <div class="e3i-marco" aria-hidden="true"><div class="e3i-aro"></div><div class="e3i-aro dos"></div><div class="e3i-mano"></div><b class="e3i-num n3">3</b><b class="e3i-num n2">2</b><b class="e3i-num n1">1</b></div>
+  <div class="e3i-destello"></div>
+  <div class="e3i-marca"><img src="/assets/sublicuentas-logo-oscuro-ui.webp" alt="Sublicuentas" decoding="async" fetchpriority="high"><p>Sublicine · <b>Estreno 2027</b></p></div>
+  <button type="button" class="e3i-saltar" id="introSaltar">Saltar</button>
 </div>
 <script src="/intro-navidad.js?v=r235"></script>
 
@@ -5828,8 +5823,8 @@ body.theme-light #screen-inicio #quoteCard .home-greeting{font-family:'Nunito',s
 
 <link rel="stylesheet" href="./ui-eduna.css?v=20261201-r235"><!-- R227 · Tema Eduna (predeterminado; va al final para mandar sobre los demás) -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@800;900&display=swap">
-<link rel="stylesheet" href="./entrada-3d.css?v=20270101-r291b"><!-- R291 · Entrada 2027 (sala de cine); va después de los temas -->
-<script defer src="./entrada-3d.js?v=20270101-r291b"></script>
+<link rel="stylesheet" href="./entrada-3d.css?v=20270101-r291c"><!-- R291 · Entrada 2027 (sala de cine); va después de los temas -->
+<script defer src="./entrada-3d.js?v=20270101-r291c"></script>
 <script defer src="./ui-eduna.js?v=20261201-r235"></script>
 </body>
 </html>
