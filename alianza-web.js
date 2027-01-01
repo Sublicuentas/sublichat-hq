@@ -713,8 +713,13 @@
     '🎉 ¡Todo listo, *{nombre}*!\n\n👉 *{servicio}*:\n{link}'
   ];
   const FIRMA_FICHA = '*Publinexthn · Tu pantalla, tu mundo*';
-  function mensajeFicha(variante, nombre, servicio, link) {
-    const t = MENSAJES_FICHA[Math.max(0, Math.min(MENSAJES_FICHA.length - 1, Number(variante) || 0))];
+  // R297 · Varias plataformas: «Su acceso a sus plataformas premium…» con la lista (mismas 6 variantes que Sublicuentas).
+  const MENSAJES_FICHA_VARIAS = ["🚀 Hola, *{nombre}*. Su acceso a sus *plataformas premium* ya está listo.\n\n📺 {lista}\n\n👉 Vea todos sus accesos aquí:\n{link}", "🎬 ¡Listo, *{nombre}*! Ya puede disfrutar sus *plataformas premium*.\n\n📺 {lista}\n\n🔑 Sus datos de acceso:\n{link}", "✅ Accesos confirmados, *{nombre}*.\n\n📲 Sus *plataformas premium*:\n{lista}\n\n👉 Todo en un solo enlace:\n{link}", "🍿 *{nombre}*, sus *plataformas premium* ya están activas.\n\n📺 {lista}\n\n👉 Toque su enlace personal:\n{link}", "🌟 Bienvenido(a), *{nombre}*.\n\n🔐 Su acceso a sus *plataformas premium*:\n📺 {lista}\n\n{link}", "🎉 ¡Todo listo, *{nombre}*!\n\n👉 Sus *plataformas premium* en un solo enlace:\n📺 {lista}\n\n{link}"];
+  function mensajeFicha(variante, nombre, servicio, link, plataformas = []) {
+    const i = Math.max(0, Math.min(MENSAJES_FICHA.length - 1, Number(variante) || 0));
+    const lista = [...new Set((plataformas || []).map((p) => String(p || '').trim()).filter(Boolean))];
+    if (lista.length > 1) return (MENSAJES_FICHA_VARIAS[i] + '\n\n_⚠️ Garantía válida al cumplir las reglas._\n' + FIRMA_FICHA).replace(/\{nombre\}/g, nombre || 'Cliente').replace(/\{lista\}/g, lista.map((n) => '*' + n + '*').join(' · ')).replace(/\{link\}/g, link || '');
+    const t = MENSAJES_FICHA[i];
     return (t + '\n\n_⚠️ Garantía válida al cumplir las reglas._\n' + FIRMA_FICHA).replace(/\{nombre\}/g, nombre || 'Cliente').replace(/\{servicio\}/g, servicio || 'su servicio').replace(/\{link\}/g, link || '');
   }
   const urlFicha = (token) => `${BASE || location.origin}/c/${token}`;
@@ -741,7 +746,7 @@
       if (f && f.token) {
         const tel = String(x.telefono || '').replace(/\D/g, '');
         const servicio = [...new Set(f.servicios.map((sv) => sv.plataforma))].join(' + ') || 'su servicio';
-        let variante = 0; const texto = () => mensajeFicha(variante, x.nombre, servicio, urlFicha(f.token));
+        let variante = 0; const texto = () => mensajeFicha(variante, x.nombre, servicio, urlFicha(f.token), f.servicios.map((sv) => sv.plataforma));
         const verMsg = () => { m.querySelector('#fMsg').textContent = texto(); m.querySelectorAll('[data-var]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.var) === variante))); };
         m.querySelectorAll('[data-var]').forEach((b) => b.addEventListener('click', () => { variante = Number(b.dataset.var); verMsg(); })); verMsg();
         m.querySelector('#fWa').addEventListener('click', () => abrirUrl(`https://wa.me/${tel}?text=${encodeURIComponent(texto())}`));

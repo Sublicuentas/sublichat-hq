@@ -182,9 +182,13 @@
       return {pasos:l};
     }
     if(k==='vipnetflix'&&v==='phone') return {pasos:['Copie e ingrese el correo asignado.','Presione «Siguiente».','Presione «Obtener ayuda».','Copie y coloque la clave.','Presione «Iniciar sesión».']};
-    if(modo==='codigo'&&(k==='disneyp'||k==='disneys')&&v!=='tv') return {pasos:['Copie e ingrese el correo asignado en Disney+.','Cuando aparezca «Escribir contraseña», toque «¿Problemas para iniciar sesión? Enviar un código de acceso único».','Solicite el código a su vendedor y escríbalo en Disney+.']};
-    if(modo==='codigo'&&v!=='tv') return {pasos:['Copie e ingrese el correo asignado.','Presione «Siguiente».','Presione «Iniciar sesión con código».','Solicite el código a su vendedor cuando aparezca.']};
-    if(modo==='perfil'&&v==='tv') return {pasos:['La cuenta ya está vinculada a su TV.',`Abra ${app} y elija el perfil indicado${pin}.`]};
+    // R297 · El cliente NO entra con contraseña, salvo excepciones (VIP Netflix, Prime Video o cuando la ficha le muestra la clave).
+    // Sin clave visible, en celular y PC se entra con código, igual que el portal anterior.
+    const conClave=k==='vipnetflix'||k==='primevideo'||perfilesDe(s).some(x=>x.tieneClave===true)||modo==='clave';
+    const porCodigo=modo==='codigo'||(!conClave&&v!=='tv');
+    if(porCodigo&&(k==='disneyp'||k==='disneys')&&v!=='tv') return {pasos:['Copie e ingrese el correo asignado en Disney+.','Cuando aparezca «Escribir contraseña», toque «¿Problemas para iniciar sesión? Enviar un código de acceso único».','Solicite el código a su vendedor y escríbalo en Disney+.']};
+    if(porCodigo&&v!=='tv') return {pasos:['Copie e ingrese el correo asignado.','Presione «Siguiente».','Presione «Iniciar sesión con código».',`Solicite el código a su vendedor cuando aparezca y entre solo al perfil asignado${pin}.`]};
+    if((modo==='perfil'||!conClave)&&v==='tv') return {pasos:['La cuenta ya está vinculada a su TV.',`Abra ${app} y elija el perfil indicado${pin}.`]};
     if(v==='tv') return {pasos:[`Abra ${app} en su TV y elija «Iniciar sesión».`,'Si aparece un código, elija ingresar con el control remoto, si está disponible.',`Escriba el correo y la contraseña. Entre solo al perfil asignado${pin}.`]};
     if(v==='phone') return {pasos:[`Abra la aplicación de ${app} en su celular.`,'Toque «Iniciar sesión» y pegue el correo y la contraseña de su acceso.',`Entre únicamente al perfil asignado${pin}.`].concat(k==='primevideo'?['Si Prime Video solicita un código de acceso, pídalo a su vendedor.']:[])};
     return {pasos:[`Abra ${app} en su navegador.`,'Elija «Iniciar sesión» e introduzca los datos de su acceso.','Entre en su perfil. Evite guardar la clave en un equipo compartido.']};

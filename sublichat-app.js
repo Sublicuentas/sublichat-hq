@@ -4935,9 +4935,23 @@ function gCaminoBombas(){
       despedida: "*Sublicuentas · Conectamos tu entretenimiento*"
     }
   ];
-  function fichaConstruirMensajeCliente({nombre,servicioLabel,link,variante=0}){
+  // R297 · Varias plataformas en la misma URL: «Su acceso a sus plataformas premium…» con la lista (mismas 6 variantes, igual que la APK).
+  const FICHA_MENSAJES_VARIAS=["🚀 Hola, *{nombre}*. Su acceso a sus *plataformas premium* ya está listo.\n\n📺 {lista}\n\n👉 Vea todos sus accesos aquí:\n{link}", "🎬 ¡Listo, *{nombre}*! Ya puede disfrutar sus *plataformas premium*.\n\n📺 {lista}\n\n🔑 Sus datos de acceso:\n{link}", "✅ Accesos confirmados, *{nombre}*.\n\n📲 Sus *plataformas premium*:\n{lista}\n\n👉 Todo en un solo enlace:\n{link}", "🍿 *{nombre}*, sus *plataformas premium* ya están activas.\n\n📺 {lista}\n\n👉 Toque su enlace personal:\n{link}", "🌟 Bienvenido(a), *{nombre}*.\n\n🔐 Su acceso a sus *plataformas premium*:\n📺 {lista}\n\n{link}", "🎉 ¡Todo listo, *{nombre}*!\n\n👉 Sus *plataformas premium* en un solo enlace:\n📺 {lista}\n\n{link}"];
+  function fichaPlataformasDeLaUrl(){
+    const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+    const tercero=fichaGetVal("fichaBeneficiarioTipo")==="tercero", benef=norm(fichaGetVal("fichaBeneficiarioNombre"));
+    const otros=(Array.isArray(fichaServiciosActuales)?fichaServiciosActuales:[]).filter(s=>{if(!s||s.eliminado===true||s.baja===true)return false;const st=String(s.beneficiarioTipo||"").toLowerCase()==="tercero";return tercero?st&&norm(s.beneficiarioNombre||s.beneficiario)===benef:!st;});
+    const vistos=new Set(),out=[];
+    for(const p of [fichaGetVal("fichaPlat"),...otros.map(s=>s.plataforma)]){const n=String(fichaPlatformLabel(p)||"").trim();const k=norm(n);if(!n||vistos.has(k))continue;vistos.add(k);out.push(n);}
+    return out;
+  }
+  function fichaConstruirMensajeCliente({nombre,servicioLabel,link,variante=0,plataformas=[]}){
     const indice=Math.max(0,Math.min(FICHA_MENSAJES_CLIENTE.length-1,Number(variante)||0));
     const t=FICHA_MENSAJES_CLIENTE[indice];
+    if(Array.isArray(plataformas)&&plataformas.length>1){
+      return (FICHA_MENSAJES_VARIAS[indice]+"\n\n_⚠️ Garantía válida al cumplir las reglas._\n"+t.despedida)
+        .replace(/\{nombre\}/g,nombre||"Cliente").replace(/\{lista\}/g,plataformas.map(n=>"*"+n+"*").join(" · ")).replace(/\{link\}/g,link||"");
+    }
     const texto=t.cuerpo+"\n\n_⚠️ Garantía válida al cumplir las reglas._\n"+t.despedida; // R228: garantía corta dentro de la plantilla (antes R120)
     return texto
       .replace(/\{nombre\}/g, nombre||"Cliente")
@@ -4969,7 +4983,7 @@ function gCaminoBombas(){
     fichaVarianteMensajeActual=Math.max(0,Math.min(FICHA_MENSAJES_CLIENTE.length-1,Number(indice)||0));
     const nombre=fichaNombreBeneficiario()||"Cliente";
     const servicioLabel=fichaPlatformLabel(fichaGetVal("fichaPlat"));
-    const msg=fichaConstruirMensajeCliente({nombre,servicioLabel,link:fichaLinkActual,variante:fichaVarianteMensajeActual});
+    const msg=fichaConstruirMensajeCliente({nombre,servicioLabel,link:fichaLinkActual,variante:fichaVarianteMensajeActual,plataformas:fichaPlataformasDeLaUrl()});
     fichaMensajeClienteActual=msg;
     const view=fichaQ("fichaMensajeClienteView");
     // Las seis variantes usan la misma vista visual actualizada. El texto
