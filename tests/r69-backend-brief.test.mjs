@@ -21,5 +21,5 @@ test('R69 mobile-core: configuración remota sin secretos y con build mínimo', 
 });
 test('R69 URL pública IPTV: fecha y hora de renovación', () => {
   assert.match(read('api/acceso.js'), /iptvHora: esFamiliaIptv\(plataforma\)/);
-  assert.match(read('acceso.html'), /d\.iptvHora\?` · \$\{d\.iptvHora\}`/);
+  assert.match(read('portal-2027.js'), /s\.iptvHora\?` <small>\$\{esc\(s\.iptvHora\)\}<\/small>`/); // R294
 });

@@ -19,7 +19,7 @@ test('«Sublicuentas 1» y «Sublicuentas 2» ven Métodos de pago y Sorteos en 
   for (const v of ['Sublicuentas 1', 'Sublicuentas 2', 'sublicuentas2', 'Sublicuentas']) assert.equal(sorteoVendorGroup(v), 'sublicuentas', v);
   assert.equal(sorteoVendorGroup('Geisell'), 'geisell'); assert.equal(sorteoVendorGroup('Sublicuentas Pro'), 'sublicuentas pro', 'solo número, no cualquier nombre');
 });
-test('ficha: botones Copiar más pequeños', () => { assert.match(R('acceso.html'), /\.copy-btn\{ min-width:0 !important; height:30px !important;/); });
+test('ficha: botones Copiar más pequeños', () => { assert.match(R('portal-2027.css'), /\.field button\{min-height:44px;min-width:44px;border-radius:12px/); }); // R294 · portal 2027 (44 px táctiles)
 test('Diana socia: la hoja de pago abre en «Pago pendiente» a su cargo en renovación y compra', () => {
   const app = R('sublichat-app.js');
   assert.match(app, /const PAGO_OP_SOCIAS_PENDIENTE=new Set\(\["diana"\]\);/);

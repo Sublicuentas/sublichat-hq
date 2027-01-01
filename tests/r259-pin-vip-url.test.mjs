@@ -7,6 +7,6 @@ test('VIP con PIN: el enlace lo muestra; sin PIN no sale la fila', () => {
   assert.match(s, /const pinVip = vipP\.includes\("netflix"\) && vipP\.includes\("vip"\) && !!String\(p\.pinPerfil \|\| ""\)\.trim\(\)/);
   assert.match(s, /pin: !vencido && verPin \? p\.pinPerfil : ""/);
   assert.match(s, /usaPin: verPin,/);
-  const h = fs.readFileSync(new URL('../acceso.html', import.meta.url), 'utf8');
-  assert.match(h, /if\(usaPin\)campos\+=infoRow\("PIN"/);
+  const h = fs.readFileSync(new URL('../portal-2027.js', import.meta.url), 'utf8'); // R294 · portal 2027
+  assert.match(h, /if\(p\.usaPin===true\|\|p\.tienePin\) f\.push\(field\('pin','PIN',true\)\)/);
 });

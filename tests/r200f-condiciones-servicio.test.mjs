@@ -26,9 +26,8 @@ test('2 · URL: Netflix VIP con su texto; cuenta completa SIN condiciones de per
 });
 
 test('3 · URL: clave en una sola línea y el PIN abajo (ya no van lado a lado)', () => {
-  const h = fs.readFileSync(new URL('../acceso.html', import.meta.url), 'utf8');
-  assert.doesNotMatch(h, /field-pair">\$\{fieldRow\("Clave"/);
-  assert.match(h, /if\(p\.clave\)campos\+=fieldRow\("Clave",p\.clave,`\$\{prefix\}-clave`\);\n\s+if\(usaPin\)campos\+=infoRow\("PIN"/);
+  const h = fs.readFileSync(new URL('../portal-2027.js', import.meta.url), 'utf8'); // R294 · portal 2027: cada dato en su fila
+  assert.match(h, /f\.push\(field\('clave','Contraseña',true\)\);\n\s+if\(p\.usaPin===true\|\|p\.tienePin\) f\.push\(field\('pin','PIN',true\)\);/);
 });
 
 function plantillas(src, objeto) {

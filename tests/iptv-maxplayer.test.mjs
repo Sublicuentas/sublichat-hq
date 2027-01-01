@@ -14,7 +14,7 @@ test('R58 IPTV: el enlace muestra por defecto solo dispositivos y fecha; con Max
   assert.match(a, /if \(modo === "plataforma"\) return true;/);
   assert.match(a, /correo: !vencido && !soloPlan && campos\.mostrarCorreo/);
   assert.match(a, /maxPlayerUsuario: !vencido && esFamiliaIptv\(plataforma\) && servicio\.maxPlayer === true/);
-  const h = read('acceso.html');
+  const h = read('portal-2027.js'); // R294 · portal 2027
   assert.match(h, /Cuenta válida en \$\{dispositivos\} dispositivo/);
   assert.match(h, /📱 Max Player/);
 });

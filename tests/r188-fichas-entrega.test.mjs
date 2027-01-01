@@ -44,8 +44,8 @@ test('D03: Prime Video lleva «solo aplicación Prime Video» en la URL (destaca
   assert.deepEqual(cr.terminos, ['!Cuenta solo para 1 dispositivo, no se permite acceder en otro.', 'No se modifica perfil.', 'Conexión válida en Honduras.', 'Garantía vigente al cumplir indicaciones.']);
   const web = fs.readFileSync(new URL('../sublichat-app.js', import.meta.url), 'utf8');
   assert.ok(web.includes(E.AVISOS.primevideo[0].texto) && web.includes(E.AVISOS.hbomax[0].texto), 'la ficha Web usa el texto central exacto');
-  const html = fs.readFileSync(new URL('../acceso.html', import.meta.url), 'utf8');
-  assert.match(html, /Dispositivo registrado/); assert.match(html, /Array\.isArray\(d\.avisos\)/);
+  const html = fs.readFileSync(new URL('../portal-2027.js', import.meta.url), 'utf8'); // R294 · portal 2027
+  assert.match(html, /s\.dispositivoRegistrado/); assert.match(html, /Array\.isArray\(s\.avisos\)/);
 });
 
 test('D04: Gemini / Duolingo con correo del cliente → no se pide, no se guarda y no se muestra contraseña', () => {
