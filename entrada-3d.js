@@ -26,6 +26,32 @@
     var capa = pc && pc.querySelector('.e3-capa'), pantPc = pc && pc.querySelector('.e3-pantalla');
     var marca = cel && cel.querySelector('.e3-marca'), tarjeta = cel && cel.querySelector('.e3-tarjeta-form');
     var modo = '';
+    var tjCel = cel && cel.querySelector('.e3-tarjeta'), sobreCel = cel && cel.querySelector('.e3-sobre');
+    var atras = null;
+    // R291b · Celular: la escena se achica lo necesario para que la pantalla/ventanilla (y lo que va arriba,
+    // data-cima) quede completa ARRIBA de la tarjeta del formulario. Nada queda tapado.
+    function fondoCel(img, W, H, f) {
+      var iw = num(cel, 'data-iw', 900), ih = num(cel, 'data-ih', 1600);
+      var cima = num(cel, 'data-cima', Math.max(0, f[1] - 0.05));
+      var tope = tjCel ? tjCel.offsetTop : H;
+      var sob = sobreCel ? sobreCel.offsetHeight * 0.9 : 0, sup = 8, justo = false;
+      var sCover = Math.max(W / iw, H / ih), sMin = sCover * 0.5;
+      var ajuste = function (sb) { return (tope - sb - 10 - sup) / ((f[3] - cima) * ih); };
+      var s = sCover, w = iw * s, h = ih * s, libre = tope - sob - 10;
+      var oy = Math.min(0, Math.max(H - h, Math.min(H / 2 - h / 2, libre - f[3] * h)));
+      if (oy + f[3] * h > libre + 1) { // con la escena a pantalla completa no cabe: se achica y se alinea arriba
+        s = Math.min(sCover, ajuste(sob));
+        if (s < sMin * 1.15) { justo = true; sob = 0; s = Math.max(sMin, Math.min(sCover, ajuste(0))); }
+        w = iw * s; h = ih * s; oy = sup - cima * h;
+      }
+      var ox = W / 2 - (f[0] + f[2]) / 2 * w; if (w >= W) ox = Math.min(0, Math.max(W - w, ox));
+      img.style.width = w + 'px'; img.style.height = h + 'px'; img.style.left = ox + 'px'; img.style.top = oy + 'px';
+      // Detrás, la misma escena a pantalla completa y oscurecida, para que no queden bordes vacíos al achicar.
+      if (!atras) { atras = img.cloneNode(false); atras.className = 'e3-fondo e3-fondo-atras'; atras.removeAttribute('fetchpriority'); img.parentNode.insertBefore(atras, img); }
+      var ac = colocarFondo(atras, W, H, iw, ih, 1, (f[0] + f[2]) / 2, 0.5); void ac;
+      atras.style.display = s < sCover - 1e-6 ? '' : 'none';
+      return { g: { ox: ox, oy: oy, w: w, h: h }, justo: justo };
+    }
     function layout() {
       var W = root.clientWidth || window.innerWidth, H = root.clientHeight || window.innerHeight;
       if (!W || !H) return;
@@ -37,9 +63,11 @@
         else { if (pantPc && cab) pantPc.appendChild(cab); if (pantPc && campos) pantPc.appendChild(campos); }
       }
       var caja = movil ? cel : pc; if (!caja) return;
-      var img = caja.querySelector('.e3-fondo'); if (!img) return;
-      var g = colocarFondo(img, W, H, num(caja, 'data-iw', 1920), num(caja, 'data-ih', 1080), num(caja, 'data-zoom', 1), num(caja, 'data-cx', 0.5), num(caja, 'data-cy', 0.5));
+      var img = caja.querySelector('.e3-fondo:not(.e3-fondo-atras)'); if (!img) return;
       var f = frac(caja, 'data-pantalla'); // x1 y1 x2 y2 (fracciones de la imagen)
+      var g, justo = false;
+      if (movil) { var rc = fondoCel(img, W, H, f); g = rc.g; justo = rc.justo; }
+      else g = colocarFondo(img, W, H, num(caja, 'data-iw', 1920), num(caja, 'data-ih', 1080), num(caja, 'data-zoom', 1), num(caja, 'data-cx', 0.5), num(caja, 'data-cy', 0.5));
       var r = { x: g.ox + f[0] * g.w, y: g.oy + f[1] * g.h, w: (f[2] - f[0]) * g.w, h: (f[3] - f[1]) * g.h };
       if (!movil && capa) {
         var k = r.w / num(capa, 'data-sw', 494);
@@ -47,14 +75,8 @@
       }
       if (movil && marca) {
         marca.style.left = r.x + 'px'; marca.style.top = r.y + 'px'; marca.style.width = r.w + 'px'; marca.style.height = r.h + 'px';
-        // Pantallas bajitas: si la tarjeta (con sus objetos) invade la pantalla, el título sube y los objetos se esconden.
-        var tj = cel.querySelector('.e3-tarjeta'), sobre = cel.querySelector('.e3-sobre');
-        if (tj) {
-          var arriba = tj.getBoundingClientRect().top - root.getBoundingClientRect().top - (sobre ? sobre.offsetHeight * 0.85 : 0);
-          var justo = arriba < r.y + r.h - 4;
-          root.toggleAttribute('data-e3-justo', justo);
-          if (justo) marca.style.height = Math.max(120, tj.getBoundingClientRect().top - root.getBoundingClientRect().top - r.y - 10) + 'px';
-        }
+        marca.style.setProperty('--e3-mk', Math.max(0.5, Math.min(1.08, r.w / 250)).toFixed(3)); // el título crece o se achica con la pantalla
+        root.toggleAttribute('data-e3-justo', justo);
       }
       caja.querySelectorAll('[data-e3-ancla]').forEach(function (el) {
         var a = frac(el, 'data-e3-ancla');
@@ -65,7 +87,7 @@
     var pend = 0; function pedir() { if (pend) return; pend = requestAnimationFrame(function () { pend = 0; layout(); }); }
     window.addEventListener('resize', pedir, { passive: true });
     window.addEventListener('orientationchange', pedir, { passive: true });
-    if (window.ResizeObserver) new ResizeObserver(pedir).observe(root);
+    if (window.ResizeObserver) { var ro = new ResizeObserver(pedir); ro.observe(root); if (tjCel) ro.observe(tjCel); } // la tarjeta crece si aparece la verificación
     if (window.MutationObserver) new MutationObserver(pedir).observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
     // Profundidad con el mouse (solo PC y si la persona no pidió menos movimiento)
     var quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

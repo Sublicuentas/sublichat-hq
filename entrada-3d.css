@@ -8,6 +8,7 @@
 .e3[data-e3-modo="pc"] .e3-pc,.e3[data-e3-modo="cel"] .e3-cel{display:block}
 .e3:not([data-e3-modo]) .e3-pc{display:block}
 .e3 .e3-fondo{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none!important;object-fit:cover;user-select:none;pointer-events:none}
+.e3 .e3-fondo-atras{filter:brightness(.38) saturate(.85)}
 .e3 .e3-capa{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
 .e3 .e3-pantalla{position:absolute;display:flex;flex-direction:column;gap:9px;padding:24px 46px 20px;animation:e3Enciende 1.4s ease-out .2s both}
 .e3 .e3-cab{display:flex;flex-direction:column;gap:6px}
@@ -40,9 +41,10 @@
 .e3 .e3-marca{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 12px;text-align:center;animation:e3Enciende 1.4s ease-out .2s both}
 .e3 .e3-marca .e3-cab{align-items:center}
 .e3 .e3-marca .e3-cab-fila{flex-direction:column;gap:8px}
-.e3 .e3-marca .e3-logo{width:min(150px,80%)}
+.e3 .e3-marca .e3-logo{width:min(calc(150px * var(--e3-mk,1)),86%)!important}
 .e3 .e3-marca .e3-tag{font-size:9px}
-.e3 .e3-marca .e3-titulo{font-size:clamp(18px,5.6vw,23px)!important;text-align:center}
+.e3 .e3-marca .e3-titulo{font-size:calc(22px * var(--e3-mk,1))!important;line-height:1.12!important;text-align:center}
+.e3 .e3-marca .e3-tag{font-size:calc(9px * max(var(--e3-mk,1),.9))}
 .e3 .e3-tarjeta{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));width:min(calc(100% - 32px),420px);transform:translateX(-50%);animation:e3Sube .7s ease-out .9s both}
 .e3 .e3-tarjeta-form{background:#FFFFFF;border-radius:22px;box-shadow:0 8px 0 var(--e3-canto,#E3C9BC),0 24px 40px rgba(30,4,6,.45);padding:16px 16px 14px}
 .e3 .e3-tarjeta .e3-input input{height:46px!important;font-size:16px!important}
@@ -50,7 +52,6 @@
 .e3 .e3-sobre{position:absolute;bottom:calc(100% - 6px);display:flex;align-items:flex-end;gap:0;pointer-events:none}
 .e3 .e3-sobre img{display:block;height:auto;filter:drop-shadow(0 8px 6px rgba(30,4,6,.45))}
 [data-e3-justo] .e3-sobre{display:none!important}
-[data-e3-justo] .e3-marca{justify-content:flex-start!important;padding-top:10px!important}
 @media (max-height:640px){.e3 .e3-tarjeta .e3-input input{height:42px!important}.e3 .e3-tarjeta .e3-boton{height:46px}.e3 .e3-sobre{transform:scale(.8);transform-origin:bottom}}
 @keyframes e3Enciende{0%{opacity:0}8%{opacity:.7}11%{opacity:.15}18%{opacity:.9}21%{opacity:.4}30%{opacity:1}}
 @keyframes e3Sube{from{opacity:0;transform:translate(-50%,40px)}}
