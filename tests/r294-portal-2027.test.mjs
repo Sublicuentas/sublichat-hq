@@ -43,7 +43,8 @@ test('página privada: noindex, sin referer, Inter local, portal 2027 y sin guar
   assert.match(h, /<meta name="robots" content="noindex, nofollow, noarchive">/); assert.match(h, /<meta name="referrer" content="no-referrer">/);
   assert.match(h, /\/portal-2027\.js\?v=[\w-]+" defer/); assert.match(h, /id="portal-juego-slot"|juego-premio\.js/);
   assert.doesNotMatch(js, /localStorage|sessionStorage/, 'nada privado en almacenamiento local');
-  assert.match(js, /api\/acceso\?token=\$\{encodeURIComponent\(S\.token\)\}&servicio=\$\{encodeURIComponent\(s\.id\)\}&perfil=/);
+  assert.match(js, /pedirAcceso\(\{token:S\.token,servicio:s\.id,perfil\}\)/); // R298 · por POST, nada en la URL
+  assert.doesNotMatch(js, /api\/acceso\?token=/);
   assert.match(js, /if\(mio!==S\.req\|\|!sheet\.open\|\|sheet\.dataset\.view!=='access'\) return;/, 'descarta respuestas tardías');
   assert.match(js, /document\.addEventListener\('visibilitychange',\(\)=>\{ if\(document\.hidden\) ocultarTodo\(\); \}\);/);
   assert.match(js, /n<=3\) return `<div class="choices services"/, '2 o 3 cuentas: pestañas'); assert.match(js, /class="acct-picker" data-do="cuentas"/, '4 o más: selector');
