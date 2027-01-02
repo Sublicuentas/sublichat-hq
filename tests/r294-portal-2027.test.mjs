@@ -47,7 +47,7 @@ test('página privada: noindex, sin referer, Inter local, portal 2027 y sin guar
   assert.doesNotMatch(js, /api\/acceso\?token=/);
   assert.match(js, /if\(mio!==S\.req\|\|!sheet\.open\|\|sheet\.dataset\.view!=='access'\) return;/, 'descarta respuestas tardías');
   assert.match(js, /document\.addEventListener\('visibilitychange',\(\)=>\{ if\(document\.hidden\) ocultarTodo\(\); \}\);/);
-  assert.match(js, /n<=3\) return `<div class="choices services"/, '2 o 3 cuentas: pestañas'); assert.match(js, /class="acct-picker" data-do="cuentas"/, '4 o más: selector');
+  assert.match(js, /if\(n<=4\) return idx;/, 'R301 · 2 a 4 cuentas: fila de logos'); assert.match(js, /Ver todas \(\$\{n\}\)/, 'R301 · 5 o más: «Ver todas (N)»');
   assert.match(js, /wa\.me\/\$\{tel\}\?text=/); assert.doesNotMatch(js.slice(js.indexOf("case 'wa'"), js.indexOf("case 'wa'") + 300), /S\.token/, 'el mensaje de WhatsApp no lleva el enlace');
   assert.match(css, /font-family:Inter;src:url\("\/assets\/portal-2027\/inter-400\.woff"\)/);
   assert.doesNotMatch(css, /gradient\(/);
