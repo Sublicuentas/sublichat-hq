@@ -14,6 +14,7 @@ import hboPlanes from "./_hbo-planes.js";
 import disneyTipo from "./_disney-tipo.js"; // R206 · Disney con ESPN ↔ sin ESPN por cuenta // R196u · HBO Platinum 5 / Standard 3 por cuenta
 import perfilesInv from "./_perfiles-inventario.js"; // R199e · un perfil = una fila en Bodega (misma regla que el bot)
 import push from "./_push.js"; // Fase 2 · aviso push de cambios importantes (sin datos de la cuenta)
+import cruce from "./_cruce-correos.js"; // R300 · Auditoría › cruce de correos (Excel) contra fichas, alianzas, bot y Bodega
 import PERMISOS from "./_permisos.js"; // R162 · módulos por usuario que define Sublicuentas
 
 function getApp() {
@@ -567,6 +568,14 @@ export default async function handler(req, res) {
 
     // R162: Control Maestro / Bodega según lo que Sublicuentas active o desactive a cada usuario.
     const permisosCtx = await PERMISOS.contexto(db, authUser);
+    // R300 · Cruce de correos: ¿qué correos de la lista tienen clientes conectados y de quién son? Solo lectura, sin claves.
+    if (accion === "cruceCorreos") {
+      const porDef = (PERMISOS.porDefecto && PERMISOS.porDefecto(authUser)) || {};
+      const puede = editorTv || rolTv === "auditor" || /magdiel|geisell/.test(usrTv) || PERMISOS.aplicar(permisosCtx, "auditoria", !!porDef.auditoria);
+      if (!puede) return res.status(403).json({ ok: false, error: "No tiene acceso a Auditoría." });
+      try { return res.status(200).json(await cruce.cruceCorreos(db, req.body.correos || req.body.texto || "")); }
+      catch (e) { return res.status(200).json({ ok: false, error: String(e?.message || e).slice(0, 200) }); }
+    }
     // R187 · Baúl de APKs: módulo propio (lo activa Sublicuentas por usuario). Solo lectura aquí.
     if (accion === "baulApks" || accion === "tvUrlsHistorial") {
       if (!(editorTv || PERMISOS.aplicar(permisosCtx, "baul-apks", !!(PERMISOS.porDefecto && PERMISOS.porDefecto(authUser) || {})["baul-apks"]))) return res.status(403).json({ ok: false, error: "No tiene acceso al Baúl de APKs." });
