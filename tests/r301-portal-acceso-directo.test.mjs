@@ -42,7 +42,7 @@ test('R301 una ficha: datos por POST solo de esa venta y perfil; respuestas tard
 test('R301 PIN y clave a la vista (orden del dueño, R298) y «Copiado» solo si se copió', () => {
   assert.doesNotMatch(js, /data-do="show" data-key=/);
   assert.match(js, /if\(ok\)\{ btn\.innerHTML=icon\('check'\)\+etq\[0\];/);
-  assert.match(js, /if\(pfBtn\|\|pin\) r\.push/, 'fila de PIN solo si tiene');
+  assert.match(js, /else if\(pin\) r\.push\(dato\('pin','PIN'\)\);/, 'R305 · PIN sin perfil en su propia fila, a la izquierda');
   assert.match(js, /pf\.length>1\?`<button data-do="perfiles" class="pf"/, 'selector de perfil solo con varios perfiles');
 });
 test('R301 botones: Renovar y Ayuda a la vista; «Más» con todo lo demás; ayudas por tipo', () => {
@@ -56,7 +56,7 @@ test('R301 el borrador de WhatsApp no lleva enlace ni datos; diseño blanco sin 
   assert.match(js, /codigo:\['Pedir el código',`Hola, en \$\{serv\} ya presioné «Estoy de viaje» y «Enviar código»/);
   assert.doesNotMatch(js.slice(js.indexOf('const temas={'), js.indexOf('const [titulo,texto]')), /S\.token|S\.ficha|clave/);
   assert.doesNotMatch(css, /gradient\(/);
-  assert.match(html, /portal-2027\.js\?v=20270102-r304/); assert.match(html, /portal-2027\.css\?v=20270102-r304/);
+  assert.match(html, /portal-2027\.js\?v=20270102-r305/); assert.match(html, /portal-2027\.css\?v=20270102-r305/);
 });
 
 test('R304 código de viaje solo Netflix Premium y HBO Max; en TV sin Copiar; accesos en memoria para abrir rápido', () => {
