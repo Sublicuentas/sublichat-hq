@@ -53,8 +53,16 @@ test('R301 botones: Renovar y Ayuda a la vista; «Más» con todo lo demás; ayu
   for (const c of ["case 'mas'", "case 'ayuda'", "case 'codigo'", "case 'guia'", "case 'reglas'", "case 'perfiles'", "case 'pickf'", "case 'reload-ficha'"]) assert.ok(js.includes(c), c);
 });
 test('R301 el borrador de WhatsApp no lleva enlace ni datos; diseño blanco sin degradados; cache nuevo', () => {
-  assert.match(js, /codigo:\['Pedir ayuda con el código',`Hola, me aparece un código al entrar a \$\{serv\}/);
+  assert.match(js, /codigo:\['Pedir el código',`Hola, en \$\{serv\} ya presioné «Estoy de viaje» y «Enviar código»/);
   assert.doesNotMatch(js.slice(js.indexOf('const temas={'), js.indexOf('const [titulo,texto]')), /S\.token|S\.ficha|clave/);
   assert.doesNotMatch(css, /gradient\(/);
-  assert.match(html, /portal-2027\.js\?v=20270101-r303/); assert.match(html, /portal-2027\.css\?v=20270101-r303/);
+  assert.match(html, /portal-2027\.js\?v=20270102-r304/); assert.match(html, /portal-2027\.css\?v=20270102-r304/);
+});
+
+test('R304 código de viaje solo Netflix Premium y HBO Max; en TV sin Copiar; accesos en memoria para abrir rápido', () => {
+  assert.match(js, /const codigoViaje=\(s\)=>tipoAcceso\(s\)==='profile'&&\['netflix','hbomax'\]\.includes\(platKey\(s\.plataforma\)\)/);
+  assert.match(js, /Presione <b>«Esta es mi cuenta»<\/b>\./); assert.match(js, /Presione <b>«Estoy de viaje»<\/b>\./);
+  assert.match(js, /S\.enTV=equipoDe\(s\)==='TV';/); assert.match(js, /if\(S\.enTV\) return `<div class="data"/);
+  assert.match(js, /const CACHE_ACC=new Map\(\);/); assert.match(js, /CACHE_ACC\.clear\(\);/);
+  assert.doesNotMatch(js, /localStorage|sessionStorage/);
 });
