@@ -317,7 +317,8 @@
         const titular=String(S.data&&S.data.titular||'').trim().toLowerCase(); let nom=String(p.perfil||p.nombre||'').trim(); if(pf.length<2&&nom.toLowerCase()===titular) nom=''; // el nombre del titular no es un perfil
         const pfBtn=pf.length>1?`<button data-do="perfiles" class="pf" aria-haspopup="dialog" aria-label="Cambiar perfil. Ahora ${esc(nom||'Perfil '+(S.perfil+1))}"><span class="minor">Su perfil</span><strong>${esc(nom||'Perfil '+(S.perfil+1))}${icon('down')}</strong></button>`:(nom?`<div class="pf"><span class="minor">Su perfil</span><strong>${esc(nom)}</strong></div>`:'');
         const pin=p.usaPin===true||p.tienePin;
-        if(pfBtn||pin) r.push(`<div class="pair${pin?'':' nocode'}">${pfBtn||'<span></span>'}${pin?dato('pin','PIN'):''}</div>`);
+        // R305 · Sin nombre de perfil, el PIN va en su propia fila, alineado a la izquierda como el correo (no centrado).
+        if(pfBtn&&pin) r.push(`<div class="pair">${pfBtn}${dato('pin','PIN')}</div>`); else if(pin) r.push(dato('pin','PIN')); else if(pfBtn) r.push(`<div class="pair nocode">${pfBtn}</div>`);
       }
       if(s.tieneServidor) r.push(dato('urlServidor','URL / servidor'));
       if(s.tieneLista) r.push(dato('iptvLista','Lista'));
