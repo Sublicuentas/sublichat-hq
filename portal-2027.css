@@ -728,3 +728,7 @@ body[data-marca] .brand img{max-height:40px;width:auto}
 @media(min-width:901px){.solo.lista{max-width:640px}}
 .reglas-extra{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:0 12px}.reglas-extra summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;font-weight:700;list-style:none}.reglas-extra summary::-webkit-details-marker{display:none}.reglas-extra .rules{padding-bottom:10px}
 .ayuda-card strong{white-space:nowrap}#sheet-body .reglas-extra+.btn,#sheet-body .rules+.btn{margin-top:14px}
+/* R304 · tarjeta de ayuda sin encimarse: texto arriba, botón completo abajo en celular */
+.ayuda-card{display:grid;grid-template-columns:auto 1fr auto;align-items:center}
+.ayuda-card strong{white-space:normal}
+@media(max-width:560px){.ayuda-card{grid-template-columns:auto 1fr}.ayuda-card .help-b{grid-column:1 / -1;width:100%}}

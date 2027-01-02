@@ -294,8 +294,9 @@
         return `<button data-do="plan" data-plan="${i}" aria-pressed="${on}" class="${on?'sel':''}" aria-label="${esc(nombrePlat(s)+(alias(s,i)?' · '+alias(s,i):''))}${on?', elegida':''}">${platTile(s,'plat-tile qk')}${on?`<span class="tick" aria-hidden="true">${icon('check')}</span>`:''}<span class="qk-name">${esc(cortoLogo(s,i))}</span></button>`; }).join('')}</div></section>`;
   }
   // Fila de un dato permitido: el valor llega después, por código, y se pinta como texto.
-  function dato(key,label,extra=''){ return `<div class="data" data-row="${key}"><div class="grp"><span class="minor">${esc(label)}</span><span class="val${key==='correo'?' email':''}" data-val="${key}" aria-live="polite">…</span></div>${extra}<button data-do="copy" data-key="${key}" class="mini" aria-label="Copiar ${esc(label.toLowerCase())}" disabled>${icon('copy')}<span>Copiar</span></button></div>`; }
+  function dato(key,label,extra=''){ if(S.enTV) return `<div class="data" data-row="${key}"><div class="grp"><span class="minor">${esc(label)}</span><span class="val${key==='correo'?' email':''}" data-val="${key}" aria-live="polite">…</span></div>${extra}</div>`; return `<div class="data" data-row="${key}"><div class="grp"><span class="minor">${esc(label)}</span><span class="val${key==='correo'?' email':''}" data-val="${key}" aria-live="polite">…</span></div>${extra}<button data-do="copy" data-key="${key}" class="mini" aria-label="Copiar ${esc(label.toLowerCase())}" disabled>${icon('copy')}<span>Copiar</span></button></div>`; }
   function fichaHtml(s,enLista=false){
+    S.enTV=equipoDe(s)==='TV'; // R304 · en TV y Roku los datos se escriben con el control: sin botón Copiar. En celular y PC sí.
     const e=estado(s), t=tipoAcceso(s), pf=perfilesDe(s), p=pf[S.perfil]||pf[0]||{}, n=S.servicios.length, f=fechaPartes(s.fechaRenovacion);
     const sub=t==='player'&&s.planDuracion?`Plan de ${s.planDuracion}`:'';
     const titulo=(t==='player'?nombreCorto(s):nombrePlat(s))+(S.servicios.filter(x=>platKey(x.plataforma)===platKey(s.plataforma)).length>1&&alias(s,S.sel)?' · '+String(alias(s,S.sel)).split(' · ')[0]:'');
@@ -327,7 +328,7 @@
     const lim=limite(s);
     const equipos=t==='player'?`<button data-do="devices" class="tight row">${icon('devices')}<span>${lim?`Su plan permite ${lim} equipo${lim===1?'':'s'}`:'Mis equipos'}</span>${icon('next')}</button>`:'';
     const equipoFicha=s.dispositivoRegistrado&&pf.length<=1?`<div class="tight">${icon('devices')}<span>${/pendiente/i.test(s.dispositivoRegistrado)?'Equipo por registrar':`Configurado para: <strong>${esc(s.dispositivoRegistrado)}</strong>`}</span></div>`:'';
-    const ayuda=e.kind==='off'||t==='pendiente'?'':t==='invitation'?`<button data-do="invite" class="quickhelp">${icon('mail')}<span>No me llegó la invitación</span>${icon('next')}</button>`:t==='profile'&&VIDEO_TV.has(platKey(s.plataforma))?`<button data-do="codigo" class="quickhelp">${icon('key')}<span>Me pide un código</span>${icon('next')}</button>`:'';
+    const ayuda=e.kind==='off'||t==='pendiente'?'':t==='invitation'?`<button data-do="invite" class="quickhelp">${icon('mail')}<span>No me llegó la invitación</span>${icon('next')}</button>`:codigoViaje(s)?`<button data-do="codigo" class="quickhelp">${icon('key')}<span>Me pide un código</span>${icon('next')}</button>`:'';
     if(enLista) return `<div class="ficha lista-ficha">${cuerpo}${equipoFicha}${equipos}</div>${notaHtml(s)}${ayuda}<div class="acc-actions"><button data-do="renew" class="renew-b">${icon('renew')}Renovar</button><button data-do="ayuda" class="help-b">${icon('whatsapp')}Ayuda</button></div>`;
     return `<article class="box ficha" aria-label="${esc(titulo)}">
       <div class="identity">${n===1?platTile(s,'plat-tile qk'):''}<div class="grp"><h1 class="ttl">${esc(titulo)}</h1><span class="minor">${e.kind==='off'?'Venció':'Vence'} el <time datetime="${f?`${f.y}-${String(f.m).padStart(2,'0')}-${String(f.d).padStart(2,'0')}`:''}">${esc(fechaLarga(f).replace(/ de \d{4}$/,''))}</time>${s.iptvHora?' · '+esc(s.iptvHora):''}${sub?' · '+esc(sub):''}</span></div><span class="status ${st.kind}">${esc(st.kind==='on'?'Activa':st.label)}</span></div>
@@ -506,8 +507,7 @@
     if(!box) return;
     const mio=++S.reqF, perfil=S.perfil;
     try{
-      const r=await pedirAcceso({token:S.token,servicio:s.id,perfil});
-      const j=await r.json().catch(()=>({}));
+      const {r,j}=await leerAcceso(s.id,perfil);
       const vivo=main.querySelector('.fields[data-ficha]');
       if(mio!==S.reqF||!vivo||vivo.dataset.ficha!==String(s.id)||vivo.dataset.perfil!==String(perfil)) return;
       if(!r.ok||!j.ok||!j.acceso){ vivo.removeAttribute('aria-busy'); vivo.innerHTML=hint('warn',esc(j.error||'No pudimos cargar sus datos.'))+button('reload-ficha','Reintentar','renew','outline'); return; }
@@ -517,6 +517,19 @@
     }catch(_){
       if(mio!==S.reqF) return; const vivo=main.querySelector('.fields[data-ficha]'); if(vivo){ vivo.removeAttribute('aria-busy'); vivo.innerHTML=hint('warn','Sin conexión. Revise su internet e intente de nuevo.')+button('reload-ficha','Reintentar','renew','outline'); }
     }
+  }
+  // R304 · Rapidez: cada acceso se pide una vez y queda en memoria de esta página (nunca en el teléfono ni en la URL).
+  // Tras abrir el enlace se adelantan en segundo plano (3 a la vez); al tocar «Ver acceso» salen al instante.
+  const CACHE_ACC=new Map();
+  function leerAcceso(id,perfil){
+    const k=id+'|'+perfil; if(CACHE_ACC.has(k)) return CACHE_ACC.get(k);
+    const pr=pedirAcceso({token:S.token,servicio:id,perfil}).then(async r=>{ const j=await r.json().catch(()=>({})); if(!r.ok||!j.ok) CACHE_ACC.delete(k); return {r:{ok:r.ok},j}; }).catch(e=>{ CACHE_ACC.delete(k); throw e; });
+    CACHE_ACC.set(k,pr); return pr;
+  }
+  async function adelantarAccesos(){
+    const cola=S.servicios.filter(s=>estado(s).kind!=='off'&&s.tieneDatos!==false&&tipoAcceso(s)!=='pendiente').map(s=>s.id).slice(0,40);
+    const trabajar=async()=>{ while(cola.length){ const id=cola.shift(); try{ await leerAcceso(id,0); }catch(_){ } } };
+    await Promise.all([trabajar(),trabajar(),trabajar()]);
   }
   function olvidarFichaSolo(){ S.reqF++; S.ficha=null; }
   function olvidarFicha(){ S.reqF++; S.ficha=null; main.querySelectorAll('[data-val]').forEach(el=>el.textContent='…'); main.querySelectorAll('.fields [data-do="copy"]').forEach(b=>b.disabled=true); }
@@ -533,12 +546,16 @@
   function ayudaSheet(trigger){
     const s=actual(), t=tipoAcceso(s), a=asesorDe(s), m=marca();
     modal('ayuda','Ayuda',`<div class="banner"><img width="550" height="550" alt="" src="${esc(m&&m.personaje||'/assets/portal-2027/chester.webp')}"><strong>¿En qué le ayudo?</strong></div>${contexto(s)}
-      <div class="rows" role="group" aria-label="Ayuda">${t==='profile'&&VIDEO_TV.has(platKey(s.plataforma))?fila('codigo','Me pide un código','key'):''}${t==='invitation'?fila('invite','No me llegó la invitación','mail'):''}${t==='player'?fila('devices','Mis equipos','devices'):''}${fila('support','Hablar con '+esc(a.nombre),'whatsapp')}</div>`,trigger);
+      <div class="rows" role="group" aria-label="Ayuda">${codigoViaje(s)?fila('codigo','Me pide un código','key'):''}${t==='invitation'?fila('invite','No me llegó la invitación','mail'):''}${t==='player'?fila('devices','Mis equipos','devices'):''}${fila('support','Hablar con '+esc(a.nombre),'whatsapp')}</div>`,trigger);
   }
+  // R304 · «Me pide un código» = código de hogar / viaje. Solo pasa en Netflix Premium y HBO Max con perfil; en las demás no sale.
+  const codigoViaje=(s)=>tipoAcceso(s)==='profile'&&['netflix','hbomax'].includes(platKey(s.plataforma))&&estado(s).kind!=='off';
   function codigoSheet(trigger){
-    const s=actual();
-    modal('codigo','Me pide un código',`${contexto(s)}<section class="center-box">${icon('key')}<strong>Siga los pasos en ${esc(APP_NOMBRE[platKey(s.plataforma)]||nombrePlat(s))}</strong><p>Si le aparece «Iniciar sesión con código», pida el código a su asesor. No comparta el código ni envíe una foto.</p></section>
-      <div class="modal-actions">${button('pedircodigo','Pedir ayuda','whatsapp','primary')}</div>`,trigger);
+    const s=actual(), hbo=platKey(s.plataforma)==='hbomax';
+    const pasos=hbo?['Presione <b>«Estoy de viaje»</b>.','Presione <b>«Enviar código»</b>. El código llega al correo de la cuenta.','Escríbale a su asesor para que le dé el código y colóquelo en la TV.']
+      :['Presione <b>«Esta es mi cuenta»</b>.','Luego presione <b>«Estoy de viaje»</b>.','Presione <b>«Enviar código»</b> una sola vez.','Escríbale a su asesor para que le dé el código y colóquelo en la TV.'];
+    modal('codigo','Código de viaje',`${contexto(s)}<div class="nota-pasos"><strong>${hbo?'Si HBO Max le pide un código':'Si sale «Tu TV no forma parte del Hogar con Netflix»'}</strong><ol>${pasos.map(x=>`<li>${x}</li>`).join('')}</ol></div>
+      <div class="modal-actions">${button('pedircodigo','Pedir el código a mi asesor','whatsapp','primary')}</div>`,trigger);
   }
   function guiaSheet(trigger){ const s=actual(); if(!S.guia) S.guia=guiaInicial(s); modal('guia','Cómo entrar',`${contexto(s)}${guiaHtml(s)}`,trigger); }
   // R303 · Reglas y garantía: una sola lista para todas las cuentas (sin repetir). Los avisos propios de una plataforma llevan su nombre.
@@ -597,7 +614,7 @@
       change:['Cambio de equipo',`Hola, quiero consultar un cambio de dispositivo para ${serv}. ¿Me indica cómo proceder?`],
       request:['Solicitud de renovación',`Hola, deseo renovar ${serv} por ${S.meses} ${S.meses===1?'mes':'meses'}. ¿Me confirma el precio y los métodos de pago?`],
       proof:['Enviar comprobante',`Hola, quiero confirmar el pago de ${serv}. Le adjunto mi comprobante en este chat.`],
-      codigo:['Pedir ayuda con el código',`Hola, me aparece un código al entrar a ${serv}. ¿Me puede orientar?`],
+      codigo:['Pedir el código',`Hola, en ${serv} ya presioné «Estoy de viaje» y «Enviar código». ¿Me da el código, por favor?`],
       invite:['No me llegó la invitación',`Hola, no me llegó la invitación de ${serv}. ¿Me ayuda a reenviarla?`],
       garantia:['Consultar garantía','Hola, ¿qué cubre la garantía de mis cuentas?'],
       interested:['Consultar promoción',promo?(promo.ctaMensaje||`Hola, me interesa la promoción «${promo.titulo||''}». ¿Está disponible?`):'Hola, me interesa una promoción.']
@@ -759,7 +776,7 @@
   });
   document.addEventListener('input',(ev)=>{ if(ev.target.id==='buscar-lista'){ S.busqueda=ev.target.value; const pos=ev.target.selectionStart; const y=window.scrollY; main.innerHTML=home(); if(S.abierta) cargarFicha(); window.scrollTo(0,y); const i=$('#buscar-lista'); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(_){} } return; } if(ev.target.id==='buscar-cuenta'){ S.busqueda=ev.target.value; const pos=ev.target.selectionStart; cuentasSheet(null); const i=$('#buscar-cuenta',body); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(_){} } } });
   document.addEventListener('visibilitychange',()=>{ if(document.hidden) ocultarTodo(); });
-  window.addEventListener('pagehide',()=>{ ocultarTodo(); olvidarAcceso(); olvidarFicha(); });
+  window.addEventListener('pagehide',()=>{ ocultarTodo(); olvidarAcceso(); olvidarFicha(); CACHE_ACC.clear(); });
   sheet.addEventListener('close',()=>{ olvidarAcceso(); body.replaceChildren(); delete sheet.dataset.view; $('#feedback').hidden=true; const o=S.origen; S.origen=null; if(o&&o.isConnected) o.focus({preventScroll:true}); });
   sheet.addEventListener('click',(e)=>{ if(e.target!==sheet) return; const r=sheet.getBoundingClientRect(); if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) sheet.close(); });
   window.addEventListener('hashchange',()=>{ navigate(); window.scrollTo({top:0,behavior:'instant'}); main.focus({preventScroll:true}); });
@@ -798,7 +815,7 @@
       S.data=j; S.servicios=lista; S.sel=Math.max(0,lista.findIndex(s=>estado(s).kind!=='off')); S.abierta=lista.length===1; S.perfil=0; S.guia=guiaInicial(actual()); S.meses=opcionesMeses(actual())[0];
       const m=marca(); if(m){ document.body.dataset.marca=m.id||'alianza'; const lg=$('.brand img'); if(lg){ lg.src=m.logo; lg.alt=m.nombre; } $('.brand')?.setAttribute('aria-label',`${m.nombre}, mis cuentas`); const pie=$('footer > span'); if(pie) pie.textContent=`${m.nombre} · ${m.lema||'Tu pantalla, tu mundo'}`; }
       const u=$('.user span'); if(u) u.textContent=iniciales(); $('.user')?.setAttribute('aria-label',`Mi perfil, ${publico(j.titular||'Cliente')}`);
-      pintarNav(); navigate(); pintarCampana();
+      pintarNav(); navigate(); pintarCampana(); setTimeout(adelantarAccesos,300);
       cargarPortal();
     }catch(_){ error('Hubo un problema de conexión. Intente de nuevo en un momento.'); }
   }
