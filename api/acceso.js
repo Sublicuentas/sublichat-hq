@@ -673,8 +673,13 @@ function ordenarServiciosPublicos(a, b) {
 
 export default async function handler(req, res) {
   setPublicSecretHeaders(res);
-  if (req.method !== "GET") {
-    res.setHeader("Allow", "GET");
+  // R298 · El portal pide por POST (enlace, servicio y perfil en el cuerpo, nunca en la URL). GET queda solo por compatibilidad.
+  if (req.method === "POST") {
+    let b = req.body; if (typeof b === "string") { try { b = JSON.parse(b); } catch (_) { b = {}; } }
+    b = b && typeof b === "object" ? b : {};
+    req.query = { token: String(b.token || ""), ...(b.servicio != null ? { servicio: String(b.servicio) } : {}), ...(b.perfil != null ? { perfil: String(b.perfil) } : {}) };
+  } else if (req.method !== "GET") {
+    res.setHeader("Allow", "GET, POST");
     return res.status(405).json({ ok: false, error: "Método no permitido." });
   }
   if (!allowRequest(req)) {
