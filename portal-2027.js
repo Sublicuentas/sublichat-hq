@@ -343,9 +343,9 @@
       ${S.servicios.length>8?`<label class="search">${icon('search')}<input id="buscar-cuenta" type="search" placeholder="Buscar cuenta" value="${esc(S.busqueda)}" autocomplete="off"></label>`:''}
       <div class="acct-list" role="list">${filas.map(({s,i})=>{ const e=estado(s); return `<button role="listitem" data-do="plan" data-plan="${i}" aria-current="${i===S.sel}">${platTile(s,'plat-tile sm')}<span><b>${esc(nombrePlat(s))}</b><em>${esc(alias(s,i)||'Vence '+fechaCorta(fechaPartes(s.fechaRenovacion)))}</em></span><i class="st ${e.kind}">${esc(e.label)}</i></button>`; }).join('')||hint('info','No hay cuentas con ese nombre.')}</div>`,trigger);
   }
+  // R298 · PIN y clave a la vista (sin ocultar): que el cliente entre sin pasos de más. Solo se copian con el botón.
   function field(key,label,masked){
-    return `<div class="field"><div class="data"><label for="val-${key}">${esc(label)}</label><input id="val-${key}" type="${masked?'password':'text'}" readonly autocomplete="off" spellcheck="false" value=""></div>
-      ${masked?`<button data-do="show" data-key="${key}" aria-label="Mostrar ${esc(label.toLowerCase())}" aria-pressed="false">${icon('eye')}</button>`:''}
+    return `<div class="field"><div class="data"><label for="val-${key}">${esc(label)}</label><input id="val-${key}" type="text" readonly autocomplete="off" spellcheck="false" value=""></div>
       <button data-do="copy" data-key="${key}" aria-label="Copiar ${esc(label.toLowerCase())}">${icon('copy')}</button></div>`;
   }
   function openAccess(trigger){
@@ -378,11 +378,13 @@
       <section class="inner-faq">${fold('play','Cómo iniciar sesión',guiaHtml(s))}${fold('shield','Reglas y garantía',reglasHtml(s))}</section>`,trigger);
     if(estado(s).kind!=='off'&&t!=='pendiente'&&s.tieneDatos!==false) cargarAcceso(s,S.perfil);
   }
+  // R298 · Ningún dato viaja en la dirección: el enlace, el servicio y el perfil van dentro de la petición (POST), no en la URL.
+  function pedirAcceso(datos){ return fetch('/api/acceso',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(datos),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'}); }
   // Pide SOLO este servicio y perfil. Una respuesta que llega tarde (cambió de perfil o cerró) se descarta.
   async function cargarAcceso(s,perfil){
     const mio=++S.req; S.acceso=null;
     try{
-      const r=await fetch(`/api/acceso?token=${encodeURIComponent(S.token)}&servicio=${encodeURIComponent(s.id)}&perfil=${encodeURIComponent(perfil)}&_=${Date.now()}`,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+      const r=await pedirAcceso({token:S.token,servicio:s.id,perfil});
       const j=await r.json().catch(()=>({}));
       if(mio!==S.req||!sheet.open||sheet.dataset.view!=='access') return;
       if(!r.ok||!j.ok||!j.acceso){ const box=$('.fields',body); if(box){ box.removeAttribute('aria-busy'); box.innerHTML=hint('warn',esc(j.error||'No pudimos cargar su acceso.'))+button('reload-access','Reintentar','renew','outline'); } return; }
@@ -574,7 +576,7 @@
     if(!/^[A-Za-z0-9_-]{8,80}$/.test(S.token)){ error('El enlace no es válido.'); return; }
     main.innerHTML='<div class="welcome"><h1 class="skel">Cargando su cuenta…</h1><p>Un momento por favor.</p></div><div class="card skel-card" aria-hidden="true"></div>';
     try{
-      const r=await fetch(`/api/acceso?token=${encodeURIComponent(S.token)}&_=${Date.now()}`,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+      const r=await pedirAcceso({token:S.token});
       const j=await r.json().catch(()=>({}));
       const lista=Array.isArray(j.servicios)?j.servicios:(j.plataforma?[j]:[]);
       if(!lista.length&&(!r.ok||!j.ok)){ error(j.error); return; } // enlace inválido o revocado: aviso genérico, sin datos
