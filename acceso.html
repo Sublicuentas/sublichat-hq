@@ -8,11 +8,12 @@
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="referrer" content="no-referrer">
   <title>Mis cuentas · Sublicuentas</title>
+  <!-- R301 · Acceso directo: una cuenta a la vez (logos arriba, una ficha, Renovar y Ayuda a la vista, el resto en «Más»). -->
   <!-- R294 · Portal de clientes 2027 (/c/{token}) · diseño aprobado «La cuenta va primero». Los datos de acceso se piden por código (api/acceso?servicio=…). -->
   <link rel="icon" type="image/svg+xml" href="/assets/portal-2027/favicon.svg">
   <link rel="preload" href="/assets/portal-2027/inter-400.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="/assets/portal-2027/inter-700.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="/portal-2027.css?v=20270101-r294">
+  <link rel="stylesheet" href="/portal-2027.css?v=20270101-r301">
   <link rel="stylesheet" href="/juego-premio.css?v=20261025-3">
   <script src="/nombres-publicos.js?v=20261111-r196l"></script>
 </head>
@@ -30,6 +31,7 @@
       <div class="utilities">
         <button data-do="notices" class="bell" aria-label="Notificaciones"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.3 9c0-3.7-2.4-6.5-6.3-6.5S5.7 5.3 5.7 9c0 5-2.5 5.5-2.5 7.3 0 .8.7 1.4 1.7 1.4h14.2c1 0 1.7-.6 1.7-1.4C20.8 14.5 18.3 14 18.3 9M9.8 20.4a2.7 2.7 0 0 0 4.4 0"/></svg></button>
         <button class="user" data-do="profile" aria-label="Mi perfil"><span>··</span></button>
+        <button class="mas-btn" data-do="mas" aria-haspopup="dialog" aria-label="Más opciones"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>Más</button>
       </div>
     </div>
   </header>
@@ -45,7 +47,7 @@
     <div class="feedback-area"><div class="toast" id="feedback" role="status" aria-live="polite" hidden></div></div>
   </dialog>
   <noscript>Active JavaScript para consultar sus servicios.</noscript>
-  <script src="/portal-2027.js?v=20270101-r298" defer></script>
+  <script src="/portal-2027.js?v=20270101-r301" defer></script>
   <script src="/juego-premio.js?v=20261030-1" defer></script>
 </body>
 </html>

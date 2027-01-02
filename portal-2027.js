@@ -81,7 +81,10 @@
     whatsapp:'<path d="M3.9 17.3a9.6 9.6 0 1 1 3.5 3L2 21.9Z"/><path stroke="none" fill="currentColor" d="M8.35 6.9c.28-.1.53-.04.81-.04.33 0 .53.11.71.57L11 10c.12.29.05.52-.12.76l-.86 1c-.16.22-.18.36-.03.62a8.2 8.2 0 0 0 3.72 3.15c.27.12.45.08.63-.13l1.16-1.37c.21-.27.46-.32.78-.19l2.15 1.02c.31.15.44.27.43.63-.04 1.22-.61 2.05-1.61 2.55-1.04.5-2.09.38-3.38-.05-3.12-1.13-5.24-3.28-6.65-5.62-.55-.94-.87-1.9-.84-2.76.03-1.18.6-2.27 1.52-2.71.15-.06.29-.02.45 0Z" transform="translate(.45 -.15) scale(.94)"/>',
     star:'<path d="m12 2 3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-5 7-1Z"/>',
     search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
-    list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.1M3.5 12h.1M3.5 18h.1" stroke-width="2"/>'
+    list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.1M3.5 12h.1M3.5 18h.1" stroke-width="2"/>',
+    next:'<path d="m9 18 6-6-6-6"/>',
+    more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+    user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'
   };
   function icon(name){ return '<svg class="icon i-'+name+'" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||'')+'</svg>'; }
   const rays='<svg class="rays" viewBox="0 0 36 36" aria-hidden="true"><path d="M6 14 9 3M15 19 26 8M20 27 32 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="4"/></svg>';
@@ -113,7 +116,7 @@
 
   /* ---------- Estado ---------- */
   const S={ token:'', data:null, servicios:[], sel:0, perfil:0, guia:'', meses:1, portal:null, portalError:false, sorteos:null, sorteosError:false,
-            req:0, acceso:null, origen:null, busqueda:'' };
+            req:0, acceso:null, origen:null, busqueda:'', reqF:0, ficha:null };
   const main=$('#contenido'), sheet=$('#sheet'), body=$('#sheet-body');
   const actual=()=>S.servicios[S.sel]||{};
   const perfilesDe=(s)=>Array.isArray(s.perfiles)&&s.perfiles.length?s.perfiles:[{indice:0,nombre:s.titular||'',perfil:s.perfil||'',usaPin:s.usaPin===true,modo:s.modo||'',dispositivo:s.dispositivo||''}];
@@ -268,14 +271,73 @@
     return `<aside class="perks card"><div class="perks-main">${progreso()}</div><div class="tear"></div>
       <div class="perks-foot"><span>${icon('ticket')}${S.sorteos?(n?`${n} boleto${n===1?'':'s'} activo${n===1?'':'s'}`:'Aún no tiene boletos'):(sc.premios?'Cargando boletos…':'Programa de fidelidad')}</span>${sc.premios?'<a href="#premios" class="link">Ver premios</a>':''}</div></aside>`;
   }
+
+  /* ---------- R301 · Acceso directo: una cuenta a la vez (guía «Portal de clientes / Acceso directo») ----------
+     · 1 cuenta: la ficha directa, con el logo junto al nombre. 2 a 4: fila de logos. 5 o más: 4 logos + «Ver todas (N)».
+       Si la elegida viene de la lista completa, ocupa el 4.º lugar. N = suscripciones visibles (no perfiles ni marcas).
+     · La ficha pide SOLO los datos de esa venta y perfil (POST, nada en la URL) y los pinta como texto.
+       Al cambiar de cuenta o perfil se borra lo anterior y se descarta cualquier respuesta tardía.
+     · A la vista: Renovar y Ayuda. En «Más»: Cómo entrar, Mis equipos, Pagos, Promociones, Premios, Avisos, Reglas, Mi perfil. */
+  function cortoLogo(s,i){ const mismos=S.servicios.filter(x=>platKey(x.plataforma)===platKey(s.plataforma)).length; const a=mismos>1?String(alias(s,i)).split(' · ')[0]:''; return a?`${nombreCorto(s).split(' ')[0]} · ${a}`:nombreCorto(s); }
+  function visibles(){
+    const n=S.servicios.length, idx=[...Array(n).keys()];
+    if(n<=4) return idx;
+    const top=idx.slice(0,4);
+    if(!top.includes(S.sel)) top[3]=S.sel; // la elegida desde «Ver todas» ocupa el cuarto lugar
+    return top;
+  }
+  function picker(){
+    const n=S.servicios.length; if(n<2) return '';
+    const v=visibles();
+    return `<section class="picker" aria-label="Mis cuentas"><div class="pick-title"><h2>Mis cuentas</h2>${n>4?`<button data-do="cuentas" class="link-more" aria-haspopup="dialog">Ver todas (${n})${icon('next')}</button>`:''}</div>
+      <div class="quick" role="group" aria-label="Elegir cuenta" style="--n:${v.length}">${v.map(i=>{ const s=S.servicios[i], on=i===S.sel;
+        return `<button data-do="plan" data-plan="${i}" aria-pressed="${on}" class="${on?'sel':''}" aria-label="${esc(nombrePlat(s)+(alias(s,i)?' · '+alias(s,i):''))}${on?', elegida':''}">${platTile(s,'plat-tile qk')}${on?`<span class="tick" aria-hidden="true">${icon('check')}</span>`:''}<span class="qk-name">${esc(cortoLogo(s,i))}</span></button>`; }).join('')}</div></section>`;
+  }
+  // Fila de un dato permitido: el valor llega después, por código, y se pinta como texto.
+  function dato(key,label,extra=''){ return `<div class="data" data-row="${key}"><div class="grp"><span class="minor">${esc(label)}</span><span class="val${key==='correo'?' email':''}" data-val="${key}" aria-live="polite">…</span></div>${extra}<button data-do="copy" data-key="${key}" class="mini" aria-label="Copiar ${esc(label.toLowerCase())}" disabled>${icon('copy')}<span>Copiar</span></button></div>`; }
+  function fichaHtml(s){
+    const e=estado(s), t=tipoAcceso(s), pf=perfilesDe(s), p=pf[S.perfil]||pf[0]||{}, n=S.servicios.length, f=fechaPartes(s.fechaRenovacion);
+    const sub=t==='player'&&s.planDuracion?`Plan de ${s.planDuracion}`:'';
+    const titulo=(t==='player'?nombreCorto(s):nombrePlat(s))+(S.servicios.filter(x=>platKey(x.plataforma)===platKey(s.plataforma)).length>1&&alias(s,S.sel)?' · '+String(alias(s,S.sel)).split(' · ')[0]:'');
+    const st=t==='invitation'?{kind:'wait',label:'Invitación'}:e;
+    let cuerpo='';
+    if(e.kind==='off') cuerpo=hint('lock','<strong>Acceso desactivado.</strong> Sus datos volverán a mostrarse aquí al renovar.','alert');
+    else if(t==='pendiente') cuerpo=hint('info','<strong>Acceso pendiente de configurar.</strong> Su asesor le confirmará si será para TV o celular.');
+    else if(s.tieneDatos===false) cuerpo=hint('info','Los datos de este plan se los entrega su asesor directamente en su equipo.');
+    else {
+      const r=[];
+      if(t==='player'&&s.tieneMaxPlayer) r.push(`<div class="tight">${icon('tv')}<strong>Max Player</strong></div>`);
+      if(t==='serial') r.push(dato('clave','Serial / licencia'));
+      else {
+        if(p.tieneCorreo!==false) r.push(dato('correo',t==='player'?'Usuario':t==='invitation'?'Correo invitado':'Correo'));
+        if(p.tieneClave!==false&&t!=='invitation') r.push(dato('clave','Clave'));
+      }
+      if(t==='profile'||t==='player'){
+        const titular=String(S.data&&S.data.titular||'').trim().toLowerCase(); let nom=String(p.perfil||p.nombre||'').trim(); if(pf.length<2&&nom.toLowerCase()===titular) nom=''; // el nombre del titular no es un perfil
+        const pfBtn=pf.length>1?`<button data-do="perfiles" class="pf" aria-haspopup="dialog" aria-label="Cambiar perfil. Ahora ${esc(nom||'Perfil '+(S.perfil+1))}"><span class="minor">Su perfil</span><strong>${esc(nom||'Perfil '+(S.perfil+1))}${icon('down')}</strong></button>`:(nom?`<div class="pf"><span class="minor">Su perfil</span><strong>${esc(nom)}</strong></div>`:'');
+        const pin=p.usaPin===true||p.tienePin;
+        if(pfBtn||pin) r.push(`<div class="pair${pin?'':' nocode'}">${pfBtn||'<span></span>'}${pin?dato('pin','PIN'):''}</div>`);
+      }
+      if(s.tieneServidor) r.push(dato('urlServidor','URL / servidor'));
+      if(s.tieneLista) r.push(dato('iptvLista','Lista'));
+      if(s.tieneMaxPlayer){ r.push(dato('maxPlayerUsuario','Usuario de Max Player')); r.push(dato('maxPlayerClave','Clave de Max Player')); }
+      if(t==='invitation') r.push(`<p class="instruction"><strong>Revise su correo.</strong> Abra la invitación y toque «Aceptar».</p>`);
+      cuerpo=`<div class="fields" data-ficha="${esc(s.id)}" data-perfil="${S.perfil}" aria-busy="true">${r.join('')}</div>`;
+    }
+    const lim=limite(s);
+    const equipos=t==='player'?`<button data-do="devices" class="tight row">${icon('devices')}<span>${lim?`Su plan permite ${lim} equipo${lim===1?'':'s'}`:'Mis equipos'}</span>${icon('next')}</button>`:'';
+    const equipoFicha=s.dispositivoRegistrado&&pf.length<=1?`<div class="tight">${icon('devices')}<span>${/pendiente/i.test(s.dispositivoRegistrado)?'Equipo por registrar':`Configurado para: <strong>${esc(s.dispositivoRegistrado)}</strong>`}</span></div>`:'';
+    const ayuda=e.kind==='off'||t==='pendiente'?'':t==='invitation'?`<button data-do="invite" class="quickhelp">${icon('mail')}<span>No me llegó la invitación</span>${icon('next')}</button>`:t==='player'?`<button data-do="guia" class="quickhelp">${icon('tv')}<span>Cómo entrar a la TV</span>${icon('next')}</button>`:t==='profile'&&VIDEO_TV.has(platKey(s.plataforma))?`<button data-do="codigo" class="quickhelp">${icon('key')}<span>Me pide un código</span>${icon('next')}</button>`:`<button data-do="guia" class="quickhelp">${icon('play')}<span>Cómo entrar</span>${icon('next')}</button>`;
+    return `<article class="box ficha" aria-label="${esc(titulo)}">
+      <div class="identity">${n===1?platTile(s,'plat-tile qk'):''}<div class="grp"><h1 class="ttl">${esc(titulo)}</h1><span class="minor">${e.kind==='off'?'Venció':'Vence'} el <time datetime="${f?`${f.y}-${String(f.m).padStart(2,'0')}-${String(f.d).padStart(2,'0')}`:''}">${esc(fechaLarga(f).replace(/ de \d{4}$/,''))}</time>${s.iptvHora?' · '+esc(s.iptvHora):''}${sub?' · '+esc(sub):''}</span></div><span class="status ${st.kind}">${esc(st.kind==='on'?'Activa':st.label)}</span></div>
+      ${cuerpo}${equipoFicha}${equipos}</article>${ayuda}`;
+  }
+  function barraInferior(){ const e=estado(actual()); return `<div class="bottom-bar"><button data-do="renew" class="renew-b">${icon('renew')}Renovar</button><button data-do="ayuda" class="help-b">${icon('whatsapp')}Ayuda</button></div>`; }
   function home(){
-    const act=S.servicios.filter(s=>estado(s).kind!=='off').length, n=S.servicios.length;
-    const nombre=String(S.data.titular||'Cliente').trim().split(/\s+/)[0];
-    if(!n) return `<div class="welcome"><h1>¡Hola, ${esc(nombre)}!${rays}</h1><p>Todavía no hay cuentas en este enlace.</p></div>${hint('info','Consulte a su asesor para que le confirme su servicio.')}`;
+    const n=S.servicios.length;
+    if(!n) return `<div class="solo">${`<section class="box center">${icon('info')}<strong>No hay cuentas disponibles</strong><span class="soft">Su asesor puede confirmarle su servicio.</span></section>`}<div class="bottom-bar one"><button data-do="support" class="help-b">${icon('whatsapp')}Ayuda</button></div></div>`;
     const s=actual();
-    return `<div class="welcome"><h1>¡Hola, ${esc(nombre)}!${rays}</h1><p>Tiene <strong>${act} ${act===1?'cuenta activa':'cuentas activas'}</strong>${n>act?` y ${n-act} vencida${n-act===1?'':'s'}`:''}.</p></div>
-      ${selectorCuentas()}
-      <div class="dashboard"><div class="primary-stack">${pass(s)}${helpBlock(s)}</div><div class="secondary-stack">${support(s)}${rewardCard()}</div></div>`;
+    return `<div class="solo">${picker()}<div class="wrap">${fichaHtml(s)}</div>${barraInferior()}</div>`;
   }
   function heading(t,sub=''){ return `<div class="welcome section-title"><h1>${esc(t)}</h1>${sub?`<p>${sub}</p>`:''}</div>`; }
   function estadoVacio(txt,retry=''){ return `<section class="card compact empty">${hint('info',txt)}${retry?button(retry,'Reintentar','renew','outline'):''}</section>`; }
@@ -339,9 +401,9 @@
   function cuentasSheet(trigger){
     const q=S.busqueda.trim().toLowerCase();
     const filas=S.servicios.map((s,i)=>({s,i})).filter(({s,i})=>!q||`${nombrePlat(s)} ${alias(s,i)}`.toLowerCase().includes(q));
-    modal('cuentas','Mis cuentas',`<p class="sheet-lead">${S.servicios.length} cuentas en este enlace. Elija una para ver su acceso.</p>
+    modal('cuentas','Mis cuentas',`<p class="sheet-lead">${S.servicios.length} cuentas. Elija una para ver sus datos.</p>
       ${S.servicios.length>8?`<label class="search">${icon('search')}<input id="buscar-cuenta" type="search" placeholder="Buscar cuenta" value="${esc(S.busqueda)}" autocomplete="off"></label>`:''}
-      <div class="acct-list" role="list">${filas.map(({s,i})=>{ const e=estado(s); return `<button role="listitem" data-do="plan" data-plan="${i}" aria-current="${i===S.sel}">${platTile(s,'plat-tile sm')}<span><b>${esc(nombrePlat(s))}</b><em>${esc(alias(s,i)||'Vence '+fechaCorta(fechaPartes(s.fechaRenovacion)))}</em></span><i class="st ${e.kind}">${esc(e.label)}</i></button>`; }).join('')||hint('info','No hay cuentas con ese nombre.')}</div>`,trigger);
+      <div class="biglist" role="list">${filas.map(({s,i})=>{ const e=estado(s), al=String(alias(s,i)||'').split(' · ')[0]; return `<button role="listitem" data-do="plan" data-plan="${i}" aria-current="${i===S.sel}" class="${i===S.sel?'sel':''}">${platTile(s,'plat-tile qk')}${i===S.sel?`<span class="tick" aria-hidden="true">${icon('check')}</span>`:''}<b>${esc(nombreCorto(s))}</b>${al?`<em>${esc(al)}</em>`:''}<small class="${e.kind==='on'?'':'st-'+e.kind}">${e.kind==='off'?'Venció':'Vence'} ${esc(fechaCorta(fechaPartes(s.fechaRenovacion)))}</small></button>`; }).join('')||hint('info','No hay cuentas con ese nombre.')}</div>`,trigger);
   }
   // R298 · PIN y clave a la vista (sin ocultar): que el cliente entre sin pasos de más. Solo se copian con el botón.
   function field(key,label,masked){
@@ -395,13 +457,64 @@
       if(mio!==S.req) return; const box=$('.fields',body); if(box){ box.removeAttribute('aria-busy'); box.innerHTML=hint('warn','Sin conexión. Revise su internet e intente de nuevo.')+button('reload-access','Reintentar','renew','outline'); }
     }
   }
+  // R301 · Datos de la ficha visible: SOLO la venta y el perfil elegidos, por POST. Respuesta tardía = descartada.
+  async function cargarFicha(){
+    const s=actual(), box=main.querySelector('.fields[data-ficha]'); S.ficha=null;
+    if(!box) return;
+    const mio=++S.reqF, perfil=S.perfil;
+    try{
+      const r=await pedirAcceso({token:S.token,servicio:s.id,perfil});
+      const j=await r.json().catch(()=>({}));
+      const vivo=main.querySelector('.fields[data-ficha]');
+      if(mio!==S.reqF||!vivo||vivo.dataset.ficha!==String(s.id)||vivo.dataset.perfil!==String(perfil)) return;
+      if(!r.ok||!j.ok||!j.acceso){ vivo.removeAttribute('aria-busy'); vivo.innerHTML=hint('warn',esc(j.error||'No pudimos cargar sus datos.'))+button('reload-ficha','Reintentar','renew','outline'); return; }
+      S.ficha=j.acceso;
+      vivo.querySelectorAll('[data-val]').forEach(el=>{ const k=el.dataset.val, v=String(j.acceso[k]||''); el.textContent=v||'—'; const b=vivo.querySelector(`[data-do="copy"][data-key="${k}"]`); if(b) b.disabled=!v; });
+      vivo.removeAttribute('aria-busy');
+    }catch(_){
+      if(mio!==S.reqF) return; const vivo=main.querySelector('.fields[data-ficha]'); if(vivo){ vivo.removeAttribute('aria-busy'); vivo.innerHTML=hint('warn','Sin conexión. Revise su internet e intente de nuevo.')+button('reload-ficha','Reintentar','renew','outline'); }
+    }
+  }
+  function olvidarFichaSolo(){ S.reqF++; S.ficha=null; }
+  function olvidarFicha(){ S.reqF++; S.ficha=null; main.querySelectorAll('[data-val]').forEach(el=>el.textContent='…'); main.querySelectorAll('.fields [data-do="copy"]').forEach(b=>b.disabled=true); }
+  const fila=(act,label,sym,extra='')=>`<button data-do="${act}" class="row-item" ${extra}>${icon(sym)}<span>${label}</span>${icon('next')}</button>`;
+  const filaLink=(hash,label,sym)=>`<a href="#${hash}" class="row-item">${icon(sym)}<span>${label}</span>${icon('next')}</a>`;
+  function contexto(s){ return `<div class="context">${platTile(s,'plat-tile sm')}<div><strong>${esc(nombrePlat(s))}${alias(s,S.sel)?' · '+esc(String(alias(s,S.sel)).split(' · ')[0]):''}</strong><span>Vence el ${esc(fechaLarga(fechaPartes(s.fechaRenovacion)))}</span></div></div>`; }
+  function masSheet(trigger){
+    const s=actual(), sc=secciones(), t=tipoAcceso(s), f=fechaPartes(s.fechaRenovacion);
+    modal('mas','Más opciones',`${S.servicios.length?contexto(s):''}<div class="rows" role="group" aria-label="Más opciones">
+      ${S.servicios.length?fila('guia','Cómo entrar','play'):''}${S.servicios.length&&(t==='player'||limite(s))?fila('devices','Mis equipos','devices'):''}
+      ${sc.pagos?filaLink('pagos','Pagos','wallet'):''}${sc.promos?filaLink('promos','Promociones','discount'):''}${sc.premios?filaLink('premios','Premios','gift'):''}
+      ${S.servicios.length?fila('notices','Avisos','bell'):''}${S.servicios.length?fila('reglas','Reglas y garantía','shield'):''}
+      ${f&&estado(s).kind!=='off'?fila('calendar','Agregar vencimiento al calendario','calendar'):''}${fila('profile','Mi perfil','user')}</div>`,trigger);
+  }
+  function ayudaSheet(trigger){
+    const s=actual(), t=tipoAcceso(s), a=asesorDe(s), m=marca();
+    modal('ayuda','Ayuda',`<div class="banner"><img width="550" height="550" alt="" src="${esc(m&&m.personaje||'/assets/portal-2027/chester.webp')}"><strong>¿En qué le ayudo?</strong></div>${contexto(s)}
+      <div class="rows" role="group" aria-label="Ayuda">${t==='profile'&&VIDEO_TV.has(platKey(s.plataforma))?fila('codigo','Me pide un código','key'):''}${t==='invitation'?fila('invite','No me llegó la invitación','mail'):''}${fila('guia','Cómo entrar','play')}${t==='player'||limite(s)?fila('devices','Mis equipos','devices'):''}${fila('support','Hablar con '+esc(a.nombre),'whatsapp')}</div>`,trigger);
+  }
+  function codigoSheet(trigger){
+    const s=actual();
+    modal('codigo','Me pide un código',`${contexto(s)}<section class="center-box">${icon('key')}<strong>Siga los pasos en ${esc(APP_NOMBRE[platKey(s.plataforma)]||nombrePlat(s))}</strong><p>Si le aparece «Iniciar sesión con código», pida el código a su asesor. No comparta el código ni envíe una foto.</p></section>
+      <div class="modal-actions">${button('pedircodigo','Pedir ayuda','whatsapp','primary')}${button('guia','Ver cómo entrar','play','outline')}</div>`,trigger);
+  }
+  function guiaSheet(trigger){ const s=actual(); if(!S.guia) S.guia=guiaInicial(s); modal('guia','Cómo entrar',`${contexto(s)}${guiaHtml(s)}`,trigger); }
+  function reglasSheet(trigger){ const s=actual(); modal('reglas','Reglas y garantía',`${contexto(s)}${reglasHtml(s)}${button('garantia','Consultar garantía','whatsapp','outline')}`,trigger); }
+  function perfilesSheet(trigger){
+    const s=actual(), pf=perfilesDe(s);
+    modal('perfiles','Elija su perfil',`${contexto(s)}<div class="rows" role="group" aria-label="Mis perfiles asignados">${pf.map((x,i)=>`<button data-do="pickf" data-pick="${i}" class="row-item${i===S.perfil?' on':''}" aria-pressed="${i===S.perfil}">${icon('user')}<span>${esc(x.perfil||x.nombre||`Perfil ${i+1}`)}</span>${icon(i===S.perfil?'check':'next')}</button>`).join('')}</div>`,trigger);
+  }
+  function pintarFicha(foco){
+    olvidarFicha(); main.innerHTML=home(); pintarCampana(); cargarFicha();
+    if(foco){ const b=main.querySelector(foco); b&&b.focus({preventScroll:true}); }
+  }
   function olvidarAcceso(){ S.req++; S.acceso=null; body.querySelectorAll('input[id^="val-"]').forEach(i=>{ i.value=''; i.type=i.closest('.field')?.querySelector('[data-do="show"]')?'password':'text'; }); }
   function deviceSheet(trigger){
     const s=actual(), n=limite(s);
     modal('devices','Mis dispositivos',`<p class="sheet-lead">${esc(nombrePlat(s))}</p>
       ${n?hint('info',`Su plan permite <strong>${n} dispositivo${n===1?'':'s'}</strong>. El proveedor no informa qué equipos están registrados.`):hint('info','Consulte a su asesor cuántos dispositivos permite su plan.')}
       ${s.dispositivoRegistrado&&!/pendiente/i.test(s.dispositivoRegistrado)?`<div class="device-list"><div><span class="fold-icon">${icon('tv')}</span><div><h3>${esc(s.dispositivoRegistrado)}</h3><p>Equipo indicado en su ficha</p></div>${icon('check')}</div></div>`:''}
-      <div class="modal-actions">${button('change','Consultar cambio de equipo','whatsapp','dark')}${button('access','Ver acceso','key','outline')}</div>`,trigger);
+      <div class="modal-actions">${button('change','Consultar cambio de equipo','whatsapp','dark')}${button('close','Ver mis datos','key','outline')}</div>`,trigger);
   }
   function opcionesMeses(s){ const base=Math.max(1,Number(s.mesesContratados)||1); return [...new Set([base,3,6,12].filter(m=>m>=base))].sort((a,b)=>a-b).slice(0,4); }
   function renewal(trigger){
@@ -423,6 +536,9 @@
       change:['Cambio de equipo',`Hola, quiero consultar un cambio de dispositivo para ${serv}. ¿Me indica cómo proceder?`],
       request:['Solicitud de renovación',`Hola, deseo renovar ${serv} por ${S.meses} ${S.meses===1?'mes':'meses'}. ¿Me confirma el precio y los métodos de pago?`],
       proof:['Enviar comprobante',`Hola, quiero confirmar el pago de ${serv}. Le adjunto mi comprobante en este chat.`],
+      codigo:['Pedir ayuda con el código',`Hola, me aparece un código al entrar a ${serv}. ¿Me puede orientar?`],
+      invite:['No me llegó la invitación',`Hola, no me llegó la invitación de ${serv}. ¿Me ayuda a reenviarla?`],
+      garantia:['Consultar garantía',`Hola, ¿qué cubre la garantía de ${serv}?`],
       interested:['Consultar promoción',promo?(promo.ctaMensaje||`Hola, me interesa la promoción «${promo.titulo||''}». ¿Está disponible?`):'Hola, me interesa una promoción.']
     };
     const [titulo,texto]=temas[reason]||temas.support;
@@ -466,10 +582,12 @@
   }
   async function copyFromButton(btn){
     const banco=btn.dataset.do==='bank';
-    const text=banco?String(((S.portal&&S.portal.metodosPago)||[])[btn.dataset.bank]?.cuenta||''):String((S.acceso||{})[btn.dataset.key]||'');
+    const enFicha=!!btn.closest('#contenido');
+    const text=banco?String(((S.portal&&S.portal.metodosPago)||[])[btn.dataset.bank]?.cuenta||''):String(((enFicha?S.ficha:S.acceso)||{})[btn.dataset.key]||'');
     if(!text) return;
     const ok=await copiar(text); // texto tal cual: conserva los ceros iniciales
-    if(ok){ btn.innerHTML=icon('check')+(banco?'<small>Copiado</small>':''); btn.classList.add('copied'); clearTimeout(btn._t); btn._t=setTimeout(()=>{ btn.innerHTML=icon('copy')+(banco?'<small>Copiar</small>':''); btn.classList.remove('copied'); },2200); }
+    const etq=enFicha?['<span>Copiado</span>','<span>Copiar</span>']:banco?['<small>Copiado</small>','<small>Copiar</small>']:['',''];
+    if(ok){ btn.innerHTML=icon('check')+etq[0]; btn.classList.add('copied'); clearTimeout(btn._t); btn._t=setTimeout(()=>{ btn.innerHTML=icon('copy')+etq[1]; btn.classList.remove('copied'); },2200); } // «Copiado» solo si de verdad se copió
     if(banco){ const el=$('#bank-note'); if(el){ el.textContent=ok?'Número copiado.':'Mantenga pulsado el número para copiarlo.'; setTimeout(()=>el.textContent='',3200); } }
     else toast(ok?'Dato copiado':'Seleccione el dato y cópielo manualmente.');
   }
@@ -491,8 +609,9 @@
     if(sheet.open) sheet.close();
     document.querySelectorAll('nav a').forEach(a=>{ if(a.hash==='#'+sec) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
     document.title=`${TITULOS[sec]} · ${marca()?marca().nombre:'Sublicuentas'}`;
-    main.innerHTML=({cuentas:home,promos:offers,premios:rewards,pagos:payments})[sec]();
+    main.innerHTML=(sec==='cuentas'?'':`<a href="#cuentas" class="volver">${icon('next')}Mis cuentas</a>`)+({cuentas:home,promos:offers,premios:rewards,pagos:payments})[sec]();
     main.dataset.page=sec;
+    if(sec==='cuentas'){ olvidarFichaSolo(); cargarFicha(); }
     if(sec==='premios') window.dispatchEvent(new Event('portal:premios'));
   }
   function repintar(){ const y=window.scrollY; navigate(); window.scrollTo({top:y,behavior:'instant'}); }
@@ -500,9 +619,8 @@
   function elegirServicio(i){
     if(i===S.sel&&!sheet.open) return;
     S.sel=Math.max(0,Math.min(S.servicios.length-1,i)); S.perfil=0; S.guia=guiaInicial(actual()); S.meses=opcionesMeses(actual())[0]; olvidarAcceso();
-    if(sheet.open) sheet.close();
-    main.innerHTML=home(); pintarCampana();
-    const b=main.querySelector(`[data-plan="${S.sel}"]`)||main.querySelector('.acct-picker'); b&&b.focus({preventScroll:true});
+    if(sheet.open){ S.origen=null; sheet.close(); }
+    pintarFicha(`[data-plan="${S.sel}"]`);
   }
   function pintarCampana(){
     const s=actual(), e=estado(s), hay=!S.avisosVistos&&((Array.isArray(s.avisos)&&s.avisos.length)||e.kind!=='on');
@@ -535,6 +653,15 @@
       case 'pick': { const i=Number(el.dataset.pick); if(i===S.perfil) break; S.perfil=i; olvidarAcceso(); openAccess(null); body.querySelector(`[data-pick="${i}"]`)?.focus({preventScroll:true}); break; }
       case 'reload-access': openAccess(null); break;
       case 'profile': profileSheet(origen); break;
+      case 'mas': masSheet(origen); break;
+      case 'ayuda': ayudaSheet(origen); break;
+      case 'codigo': codigoSheet(origen); break;
+      case 'guia': guiaSheet(origen); break;
+      case 'reglas': reglasSheet(origen); break;
+      case 'perfiles': perfilesSheet(origen); break;
+      case 'pickf': { const i=Number(el.dataset.pick); S.origen=null; sheet.close(); if(i!==S.perfil){ S.perfil=i; S.guia=guiaInicial(actual()); } pintarFicha('[data-do="perfiles"]'); break; }
+      case 'reload-ficha': pintarFicha(); break;
+      case 'invite': case 'pedircodigo': case 'garantia': contactSheet(act==='pedircodigo'?'codigo':act,null,origen); break;
       case 'draft': toast(await copiar($('#message').value)?'Mensaje copiado':'Seleccione el mensaje para copiarlo.'); break;
       case 'wa': { const tel=asesorDe(actual()).tel; if(!tel) break; const txt=String($('#message').value||'').slice(0,600); window.open(`https://wa.me/${tel}?text=${encodeURIComponent(txt)}`,'_blank','noopener,noreferrer'); break; }
       case 'retry-portal': cargarPortal(); break;
@@ -544,7 +671,7 @@
   });
   document.addEventListener('input',(ev)=>{ if(ev.target.id==='buscar-cuenta'){ S.busqueda=ev.target.value; const pos=ev.target.selectionStart; cuentasSheet(null); const i=$('#buscar-cuenta',body); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(_){} } } });
   document.addEventListener('visibilitychange',()=>{ if(document.hidden) ocultarTodo(); });
-  window.addEventListener('pagehide',()=>{ ocultarTodo(); olvidarAcceso(); });
+  window.addEventListener('pagehide',()=>{ ocultarTodo(); olvidarAcceso(); olvidarFicha(); });
   sheet.addEventListener('close',()=>{ olvidarAcceso(); body.replaceChildren(); delete sheet.dataset.view; $('#feedback').hidden=true; const o=S.origen; S.origen=null; if(o&&o.isConnected) o.focus({preventScroll:true}); });
   sheet.addEventListener('click',(e)=>{ if(e.target!==sheet) return; const r=sheet.getBoundingClientRect(); if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) sheet.close(); });
   window.addEventListener('hashchange',()=>{ navigate(); window.scrollTo({top:0,behavior:'instant'}); main.focus({preventScroll:true}); });
