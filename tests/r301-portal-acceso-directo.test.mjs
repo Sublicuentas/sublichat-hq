@@ -14,11 +14,19 @@ test('R302 lista hacia abajo como la URL de 2026; una cuenta abierta a la vez', 
   assert.match(js, /n>8\?`<label class="search">/, 'muchas cuentas: buscador');
   assert.match(css, /\.acc-list\{display:flex;flex-direction:column/);
 });
-test('R302 «Cómo entrar» paso a paso con las guías reales y el equipo asignado; «Ya entré» no registra nada', () => {
-  assert.match(js, /if\(!v\.includes\(S\.guia\)\) S\.guia=guiaInicial\(s\);/);
-  assert.match(js, /Paso \$\{S\.paso\+1\} de \$\{n\}/);
-  assert.match(js, /if\(d==='fin'\) S\.pasoListo=true;/);
-  assert.doesNotMatch(js.slice(js.indexOf("case 'paso'"), js.indexOf("case 'pdev'")), /fetch|pedirAcceso|wa\.me/);
+test('R303 pasos: solo los de la URL de 2026 según el modo asignado; nada inventado ni selector de equipo', () => {
+  assert.match(js, /if\(modo==='codigo'\) return lista\('📲 Pasos para ingresar en celular',\['Copie e ingrese el correo asignado\.','Presione <b>Siguiente<\/b>\.','Presione <b>Iniciar sesión con código<\/b>\.','Solicite el código a su vendedor cuando aparezca\.'\]\);/);
+  assert.match(js, /if\(modo==='perfil'\) return una\('📺 La cuenta ya está vinculada al TV\. Abra el perfil indicado e ingrese su PIN\.'\);/);
+  assert.doesNotMatch(js, /data-do="pdev"|data-do="paso"|fila\('guia'/);
+});
+test('R303 Más sin plataforma; reglas una sola; Mi perfil con todas las fechas; calendario de un toque; ayuda abajo', () => {
+  const mas = js.slice(js.indexOf('function masSheet'), js.indexOf('function ayudaSheet'));
+  assert.doesNotMatch(mas, /contexto\(/);
+  assert.match(js, /function reglasSheet\(trigger\)\{ modal\('reglas','Reglas y garantía',`\$\{reglasGenerales\(\)\}/);
+  assert.match(js, /<h3 class="venc-title">Mis vencimientos<\/h3>/);
+  assert.match(js, /calendar\.google\.com\/calendar\/render\?/);
+  assert.doesNotMatch(js.slice(js.indexOf('function urlGoogleCal'), js.indexOf('function bajarIcs')), /S\.token|location/);
+  assert.match(js, /\$\{supportCard\(\)\}<\/div>`;/);
 });
 test('R301 ventas de la misma plataforma quedan separadas con alias', () => {
   assert.match(js, /function cortoLogo\(s,i\)/);
@@ -40,13 +48,13 @@ test('R301 PIN y clave a la vista (orden del dueño, R298) y «Copiado» solo si
 test('R301 botones: Renovar y Ayuda a la vista; «Más» con todo lo demás; ayudas por tipo', () => {
   assert.match(js, /<div class="acc-actions"><button data-do="renew" class="renew-b">/); assert.match(js, /data-do="ayuda" class="help-b"/);
   assert.match(html, /class="mas-btn" data-do="mas"/);
-  for (const x of ["fila('guia','Cómo entrar'", "filaLink('pagos','Pagos'", "filaLink('promos','Promociones'", "filaLink('premios','Premios'", "fila('notices','Avisos'", "fila('reglas','Reglas y garantía'", "fila('profile','Mi perfil'"]) assert.ok(js.includes(x), x);
-  assert.match(js, /No me llegó la invitación/); assert.match(js, /Cómo entrar a la TV/); assert.match(js, /Me pide un código/);
+  for (const x of ["filaLink('pagos','Pagos'", "filaLink('promos','Promociones'", "filaLink('premios','Premios'", "fila('notices','Avisos'", "fila('reglas','Reglas y garantía'", "fila('profile','Mi perfil'"]) assert.ok(js.includes(x), x);
+  assert.match(js, /No me llegó la invitación/); assert.match(js, /Me pide un código/);
   for (const c of ["case 'mas'", "case 'ayuda'", "case 'codigo'", "case 'guia'", "case 'reglas'", "case 'perfiles'", "case 'pickf'", "case 'reload-ficha'"]) assert.ok(js.includes(c), c);
 });
 test('R301 el borrador de WhatsApp no lleva enlace ni datos; diseño blanco sin degradados; cache nuevo', () => {
   assert.match(js, /codigo:\['Pedir ayuda con el código',`Hola, me aparece un código al entrar a \$\{serv\}/);
   assert.doesNotMatch(js.slice(js.indexOf('const temas={'), js.indexOf('const [titulo,texto]')), /S\.token|S\.ficha|clave/);
   assert.doesNotMatch(css, /gradient\(/);
-  assert.match(html, /portal-2027\.js\?v=20270101-r302/); assert.match(html, /portal-2027\.css\?v=20270101-r302/);
+  assert.match(html, /portal-2027\.js\?v=20270101-r303/); assert.match(html, /portal-2027\.css\?v=20270101-r303/);
 });
