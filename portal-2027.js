@@ -116,7 +116,7 @@
 
   /* ---------- Estado ---------- */
   const S={ token:'', data:null, servicios:[], sel:0, perfil:0, guia:'', meses:1, portal:null, portalError:false, sorteos:null, sorteosError:false,
-            req:0, acceso:null, origen:null, busqueda:'', reqF:0, ficha:null };
+            req:0, acceso:null, origen:null, busqueda:'', reqF:0, ficha:null, abierta:false, paso:0, pasoListo:false };
   const main=$('#contenido'), sheet=$('#sheet'), body=$('#sheet-body');
   const actual=()=>S.servicios[S.sel]||{};
   const perfilesDe=(s)=>Array.isArray(s.perfiles)&&s.perfiles.length?s.perfiles:[{indice:0,nombre:s.titular||'',perfil:s.perfil||'',usaPin:s.usaPin===true,modo:s.modo||'',dispositivo:s.dispositivo||''}];
@@ -295,7 +295,7 @@
   }
   // Fila de un dato permitido: el valor llega después, por código, y se pinta como texto.
   function dato(key,label,extra=''){ return `<div class="data" data-row="${key}"><div class="grp"><span class="minor">${esc(label)}</span><span class="val${key==='correo'?' email':''}" data-val="${key}" aria-live="polite">…</span></div>${extra}<button data-do="copy" data-key="${key}" class="mini" aria-label="Copiar ${esc(label.toLowerCase())}" disabled>${icon('copy')}<span>Copiar</span></button></div>`; }
-  function fichaHtml(s){
+  function fichaHtml(s,enLista=false){
     const e=estado(s), t=tipoAcceso(s), pf=perfilesDe(s), p=pf[S.perfil]||pf[0]||{}, n=S.servicios.length, f=fechaPartes(s.fechaRenovacion);
     const sub=t==='player'&&s.planDuracion?`Plan de ${s.planDuracion}`:'';
     const titulo=(t==='player'?nombreCorto(s):nombrePlat(s))+(S.servicios.filter(x=>platKey(x.plataforma)===platKey(s.plataforma)).length>1&&alias(s,S.sel)?' · '+String(alias(s,S.sel)).split(' · ')[0]:'');
@@ -328,16 +328,47 @@
     const equipos=t==='player'?`<button data-do="devices" class="tight row">${icon('devices')}<span>${lim?`Su plan permite ${lim} equipo${lim===1?'':'s'}`:'Mis equipos'}</span>${icon('next')}</button>`:'';
     const equipoFicha=s.dispositivoRegistrado&&pf.length<=1?`<div class="tight">${icon('devices')}<span>${/pendiente/i.test(s.dispositivoRegistrado)?'Equipo por registrar':`Configurado para: <strong>${esc(s.dispositivoRegistrado)}</strong>`}</span></div>`:'';
     const ayuda=e.kind==='off'||t==='pendiente'?'':t==='invitation'?`<button data-do="invite" class="quickhelp">${icon('mail')}<span>No me llegó la invitación</span>${icon('next')}</button>`:t==='player'?`<button data-do="guia" class="quickhelp">${icon('tv')}<span>Cómo entrar a la TV</span>${icon('next')}</button>`:t==='profile'&&VIDEO_TV.has(platKey(s.plataforma))?`<button data-do="codigo" class="quickhelp">${icon('key')}<span>Me pide un código</span>${icon('next')}</button>`:`<button data-do="guia" class="quickhelp">${icon('play')}<span>Cómo entrar</span>${icon('next')}</button>`;
+    if(enLista) return `<div class="ficha lista-ficha">${cuerpo}${equipoFicha}${equipos}</div>${pasosHtml(s)}${ayuda}<div class="acc-actions"><button data-do="renew" class="renew-b">${icon('renew')}Renovar</button><button data-do="ayuda" class="help-b">${icon('whatsapp')}Ayuda</button></div>`;
     return `<article class="box ficha" aria-label="${esc(titulo)}">
       <div class="identity">${n===1?platTile(s,'plat-tile qk'):''}<div class="grp"><h1 class="ttl">${esc(titulo)}</h1><span class="minor">${e.kind==='off'?'Venció':'Vence'} el <time datetime="${f?`${f.y}-${String(f.m).padStart(2,'0')}-${String(f.d).padStart(2,'0')}`:''}">${esc(fechaLarga(f).replace(/ de \d{4}$/,''))}</time>${s.iptvHora?' · '+esc(s.iptvHora):''}${sub?' · '+esc(sub):''}</span></div><span class="status ${st.kind}">${esc(st.kind==='on'?'Activa':st.label)}</span></div>
       ${cuerpo}${equipoFicha}${equipos}</article>${ayuda}`;
   }
   function barraInferior(){ const e=estado(actual()); return `<div class="bottom-bar"><button data-do="renew" class="renew-b">${icon('renew')}Renovar</button><button data-do="ayuda" class="help-b">${icon('whatsapp')}Ayuda</button></div>`; }
+  /* R302 · Lista hacia abajo, como la URL de 2026: cada cuenta en su fila; al tocarla se abre ahí mismo con sus datos
+     y «Cómo entrar» paso a paso para el equipo que asignó el vendedor. Una sola abierta a la vez (datos bajo demanda). */
+  const EQUIPO={tv:'TV',cel:'Celular',pc:'PC'};
+  function equipoDe(s){ const p=perfilesDe(s)[S.perfil]||perfilesDe(s)[0]||{}; const d=String(p.dispositivo||s.dispositivo||''); return EQUIPO[d]||(tipoAcceso(s)==='player'?'TV':''); }
+  function filaCuenta(s,i){
+    const e=estado(s), t=tipoAcceso(s), abierta=S.abierta&&i===S.sel, f=fechaPartes(s.fechaRenovacion);
+    const mismos=S.servicios.filter(x=>platKey(x.plataforma)===platKey(s.plataforma)).length;
+    const al=String(alias(s,i)||'').split(' · ')[0], eq=equipoDe(s);
+    const st=t==='invitation'&&e.kind==='on'?{kind:'wait',label:'Invitación'}:e;
+    return `<article class="acc${abierta?' open':''}" data-i="${i}">
+      <button class="acc-head" data-do="abrir" data-plan="${i}" aria-expanded="${abierta}">${platTile(s,'plat-tile sm')}
+        <span class="acc-txt"><b>${esc(t==='player'?nombreCorto(s):nombrePlat(s))}${al?` <small>· ${esc(al)}</small>`:''}</b>
+        <span class="acc-meta"><i class="pill ${st.kind}">${esc(st.kind==='on'?'Activo':st.label)}</i>${eq?`<i class="pill eq">${esc(eq)}</i>`:''}<span>${e.kind==='off'?'Venció':'Vence'}: <strong>${esc(f?`${String(f.d).padStart(2,'0')}/${String(f.m).padStart(2,'0')}/${f.y}`:'Por confirmar')}</strong></span></span></span>
+        <span class="acc-ver">${abierta?'Cerrar':'Ver acceso'}${icon('down')}</span></button>
+      ${abierta?`<div class="acc-body">${fichaHtml(s,true)}</div>`:''}</article>`;
+  }
+  function pasosHtml(s){
+    const e=estado(s), t=tipoAcceso(s); if(e.kind==='off'||t==='pendiente') return '';
+    const v=vistasGuia(s); if(!v.includes(S.guia)) S.guia=guiaInicial(s);
+    const g=pasos(s), n=g.pasos.length; S.paso=Math.max(0,Math.min(n-1,S.paso||0));
+    const fin=S.paso>=n-1;
+    return `<section class="pasos-box" aria-label="Cómo entrar"><div class="pasos-top"><strong>Cómo entrar</strong>${v.length>1?`<span class="pdevs" role="group" aria-label="Equipo">${v.map(id=>`<button data-do="pdev" data-device="${id}" aria-pressed="${S.guia===id}">${NOMBRE_VISTA[id]}</button>`).join('')}</span>`:`<span class="minor">${NOMBRE_VISTA[v[0]]}</span>`}</div>
+      ${g.titulo?`<p><strong>${esc(g.titulo)}</strong></p>`:''}<p class="paso-n">Paso ${S.paso+1} de ${n}</p><p class="paso-txt" aria-live="polite">${esc(g.pasos[S.paso])}</p>
+      <div class="paso-btns">${S.paso>0?`<button data-do="paso" data-d="-1" class="p-back">Atrás</button>`:''}${fin?(S.pasoListo?`<span class="p-ok">${icon('check')}¡Listo! Disfrute su cuenta.</span><button data-do="paso" data-d="0" class="p-back">Repetir los pasos</button>`:`<button data-do="paso" data-d="fin" class="p-next">Ya entré</button>`):`<button data-do="paso" data-d="1" class="p-next">Siguiente</button>`}</div></section>`;
+  }
+  function pintarPasos(){ const b=main.querySelector('.pasos-box'); if(!b) return; const w=document.createElement('div'); w.innerHTML=pasosHtml(actual()); b.replaceWith(w.firstElementChild||w); }
   function home(){
     const n=S.servicios.length;
-    if(!n) return `<div class="solo">${`<section class="box center">${icon('info')}<strong>No hay cuentas disponibles</strong><span class="soft">Su asesor puede confirmarle su servicio.</span></section>`}<div class="bottom-bar one"><button data-do="support" class="help-b">${icon('whatsapp')}Ayuda</button></div></div>`;
-    const s=actual();
-    return `<div class="solo">${picker()}<div class="wrap">${fichaHtml(s)}</div>${barraInferior()}</div>`;
+    const nombre=String(S.data.titular||'Cliente').trim().split(/\s+/)[0];
+    if(!n) return `<div class="solo"><section class="box center">${icon('info')}<strong>No hay cuentas disponibles</strong><span class="soft">Su asesor puede confirmarle su servicio.</span></section><div class="bottom-bar one"><button data-do="support" class="help-b">${icon('whatsapp')}Ayuda</button></div></div>`;
+    const q=S.busqueda.trim().toLowerCase();
+    const filas=S.servicios.map((s,i)=>({s,i})).filter(({s,i})=>!q||i===S.sel&&S.abierta||`${nombrePlat(s)} ${alias(s,i)}`.toLowerCase().includes(q));
+    return `<div class="solo lista"><div class="saludo"><h1>Hola, ${esc(nombre)}</h1><p>Mis cuentas activas <strong>(${n} ${n===1?'acceso':'accesos'})</strong></p></div>
+      ${n>8?`<label class="search">${icon('search')}<input id="buscar-lista" type="search" placeholder="Buscar cuenta" value="${esc(S.busqueda)}" autocomplete="off"></label>`:''}
+      <div class="acc-list">${filas.map(({s,i})=>filaCuenta(s,i)).join('')||hint('info','No hay cuentas con ese nombre.')}</div></div>`;
   }
   function heading(t,sub=''){ return `<div class="welcome section-title"><h1>${esc(t)}</h1>${sub?`<p>${sub}</p>`:''}</div>`; }
   function estadoVacio(txt,retry=''){ return `<section class="card compact empty">${hint('info',txt)}${retry?button(retry,'Reintentar','renew','outline'):''}</section>`; }
@@ -617,10 +648,10 @@
   function repintar(){ const y=window.scrollY; navigate(); window.scrollTo({top:y,behavior:'instant'}); }
   function iniciales(){ return String(publico(S.data.titular||'C')).trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'C'; }
   function elegirServicio(i){
-    if(i===S.sel&&!sheet.open) return;
-    S.sel=Math.max(0,Math.min(S.servicios.length-1,i)); S.perfil=0; S.guia=guiaInicial(actual()); S.meses=opcionesMeses(actual())[0]; olvidarAcceso();
+    if(i===S.sel&&S.abierta&&!sheet.open) return;
+    S.sel=Math.max(0,Math.min(S.servicios.length-1,i)); S.abierta=true; S.paso=0; S.pasoListo=false; S.perfil=0; S.guia=guiaInicial(actual()); S.meses=opcionesMeses(actual())[0]; olvidarAcceso();
     if(sheet.open){ S.origen=null; sheet.close(); }
-    pintarFicha(`[data-plan="${S.sel}"]`);
+    pintarFicha(`[data-plan="${S.sel}"]`); main.querySelector('.acc.open')?.scrollIntoView({block:'nearest',behavior:'instant'});
   }
   function pintarCampana(){
     const s=actual(), e=estado(s), hay=!S.avisosVistos&&((Array.isArray(s.avisos)&&s.avisos.length)||e.kind!=='on');
@@ -649,6 +680,9 @@
       case 'notices': notices(origen); break;
       case 'devices': deviceSheet(origen); break;
       case 'plan': elegirServicio(Number(el.dataset.plan)); break;
+      case 'abrir': { const i=Number(el.dataset.plan); if(i===S.sel&&S.abierta){ S.abierta=false; pintarFicha(`[data-plan="${i}"]`); } else elegirServicio(i); break; }
+      case 'paso': { const d=el.dataset.d; if(d==='fin') S.pasoListo=true; else if(d==='0'){ S.paso=0; S.pasoListo=false; } else { S.paso+=Number(d); S.pasoListo=false; } pintarPasos(); main.querySelector('.pasos-box .p-next,.pasos-box .p-back')?.focus({preventScroll:true}); break; } // «Ya entré» solo cierra la ayuda: no registra equipos, no envía ni cambia la venta
+      case 'pdev': S.guia=el.dataset.device; S.paso=0; S.pasoListo=false; pintarPasos(); main.querySelector(`[data-do="pdev"][data-device="${S.guia}"]`)?.focus({preventScroll:true}); break;
       case 'cuentas': cuentasSheet(origen); break;
       case 'pick': { const i=Number(el.dataset.pick); if(i===S.perfil) break; S.perfil=i; olvidarAcceso(); openAccess(null); body.querySelector(`[data-pick="${i}"]`)?.focus({preventScroll:true}); break; }
       case 'reload-access': openAccess(null); break;
@@ -659,7 +693,7 @@
       case 'guia': guiaSheet(origen); break;
       case 'reglas': reglasSheet(origen); break;
       case 'perfiles': perfilesSheet(origen); break;
-      case 'pickf': { const i=Number(el.dataset.pick); S.origen=null; sheet.close(); if(i!==S.perfil){ S.perfil=i; S.guia=guiaInicial(actual()); } pintarFicha('[data-do="perfiles"]'); break; }
+      case 'pickf': { const i=Number(el.dataset.pick); S.origen=null; sheet.close(); if(i!==S.perfil){ S.perfil=i; S.guia=guiaInicial(actual()); S.paso=0; S.pasoListo=false; } pintarFicha('[data-do="perfiles"]'); break; }
       case 'reload-ficha': pintarFicha(); break;
       case 'invite': case 'pedircodigo': case 'garantia': contactSheet(act==='pedircodigo'?'codigo':act,null,origen); break;
       case 'draft': toast(await copiar($('#message').value)?'Mensaje copiado':'Seleccione el mensaje para copiarlo.'); break;
@@ -669,7 +703,7 @@
       case 'elegir': elegirPremio(el.dataset.sorteo,el.dataset.premio,el); break;
     }
   });
-  document.addEventListener('input',(ev)=>{ if(ev.target.id==='buscar-cuenta'){ S.busqueda=ev.target.value; const pos=ev.target.selectionStart; cuentasSheet(null); const i=$('#buscar-cuenta',body); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(_){} } } });
+  document.addEventListener('input',(ev)=>{ if(ev.target.id==='buscar-lista'){ S.busqueda=ev.target.value; const pos=ev.target.selectionStart; const y=window.scrollY; main.innerHTML=home(); if(S.abierta) cargarFicha(); window.scrollTo(0,y); const i=$('#buscar-lista'); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(_){} } return; } if(ev.target.id==='buscar-cuenta'){ S.busqueda=ev.target.value; const pos=ev.target.selectionStart; cuentasSheet(null); const i=$('#buscar-cuenta',body); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(_){} } } });
   document.addEventListener('visibilitychange',()=>{ if(document.hidden) ocultarTodo(); });
   window.addEventListener('pagehide',()=>{ ocultarTodo(); olvidarAcceso(); olvidarFicha(); });
   sheet.addEventListener('close',()=>{ olvidarAcceso(); body.replaceChildren(); delete sheet.dataset.view; $('#feedback').hidden=true; const o=S.origen; S.origen=null; if(o&&o.isConnected) o.focus({preventScroll:true}); });
@@ -707,7 +741,7 @@
       const j=await r.json().catch(()=>({}));
       const lista=Array.isArray(j.servicios)?j.servicios:(j.plataforma?[j]:[]);
       if(!lista.length&&(!r.ok||!j.ok)){ error(j.error); return; } // enlace inválido o revocado: aviso genérico, sin datos
-      S.data=j; S.servicios=lista; S.sel=Math.max(0,lista.findIndex(s=>estado(s).kind!=='off')); S.perfil=0; S.guia=guiaInicial(actual()); S.meses=opcionesMeses(actual())[0];
+      S.data=j; S.servicios=lista; S.sel=Math.max(0,lista.findIndex(s=>estado(s).kind!=='off')); S.abierta=lista.length===1; S.perfil=0; S.guia=guiaInicial(actual()); S.meses=opcionesMeses(actual())[0];
       const m=marca(); if(m){ document.body.dataset.marca=m.id||'alianza'; const lg=$('.brand img'); if(lg){ lg.src=m.logo; lg.alt=m.nombre; } $('.brand')?.setAttribute('aria-label',`${m.nombre}, mis cuentas`); const pie=$('footer > span'); if(pie) pie.textContent=`${m.nombre} · ${m.lema||'Tu pantalla, tu mundo'}`; }
       const u=$('.user span'); if(u) u.textContent=iniciales(); $('.user')?.setAttribute('aria-label',`Mi perfil, ${publico(j.titular||'Cliente')}`);
       pintarNav(); navigate(); pintarCampana();
