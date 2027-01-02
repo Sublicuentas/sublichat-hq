@@ -706,3 +706,25 @@ body[data-marca] .brand img{max-height:40px;width:auto}
   .acc-ver{min-width:40px;font-size:0}.acc-ver .icon{font-size:1rem}
   .acc-body{padding:0 10px 12px}
 }
+
+/* ===== R303 · Pasos de 2026 (solo los del modo asignado), tarjeta de ayuda abajo, vencimientos en Mi perfil ===== */
+.nota-pasos{margin:8px 0 12px;padding:12px 14px;border-radius:12px;background:#f4f6f9;border:1px solid var(--line);font-size:.9375rem;line-height:1.45;color:#2a2f3a}
+.nota-pasos strong{display:block;margin-bottom:4px}
+.nota-pasos ol{margin:0;padding-left:20px}
+.nota-pasos li+li{margin-top:2px}
+.ayuda-card{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:16px}
+.ayuda-card img{width:52px;height:52px;border-radius:50%;object-fit:cover;background:#eceef2;flex:none}
+.ayuda-card>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.ayuda-card span{font-size:.875rem;color:#596374}
+.ayuda-card .help-b{min-height:46px;padding:8px 14px;border-radius:12px;gap:6px;font-weight:700;flex:none}
+.venc-title{margin:16px 0 6px;font-size:1rem}
+.venc-list{border:1px solid var(--line);border-radius:14px;padding:0 12px;margin-bottom:10px}
+.venc-row{display:flex;align-items:center;gap:11px;min-height:62px;padding:8px 0}
+.venc-row+.venc-row{border-top:1px solid var(--line)}
+.venc-row>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.venc-row b small{font-weight:600;color:#596374}
+.venc-row span{font-size:.875rem;color:#3d4350}.venc-row .st-off{color:#a11d18}.venc-row .st-soon{color:#8a5a00}
+.venc-row .mini{width:44px;padding:0}
+@media(min-width:901px){.solo.lista{max-width:640px}}
+.reglas-extra{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:0 12px}.reglas-extra summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;font-weight:700;list-style:none}.reglas-extra summary::-webkit-details-marker{display:none}.reglas-extra .rules{padding-bottom:10px}
+.ayuda-card strong{white-space:nowrap}#sheet-body .reglas-extra+.btn,#sheet-body .rules+.btn{margin-top:14px}

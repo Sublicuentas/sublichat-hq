@@ -327,8 +327,8 @@
     const lim=limite(s);
     const equipos=t==='player'?`<button data-do="devices" class="tight row">${icon('devices')}<span>${lim?`Su plan permite ${lim} equipo${lim===1?'':'s'}`:'Mis equipos'}</span>${icon('next')}</button>`:'';
     const equipoFicha=s.dispositivoRegistrado&&pf.length<=1?`<div class="tight">${icon('devices')}<span>${/pendiente/i.test(s.dispositivoRegistrado)?'Equipo por registrar':`Configurado para: <strong>${esc(s.dispositivoRegistrado)}</strong>`}</span></div>`:'';
-    const ayuda=e.kind==='off'||t==='pendiente'?'':t==='invitation'?`<button data-do="invite" class="quickhelp">${icon('mail')}<span>No me llegó la invitación</span>${icon('next')}</button>`:t==='player'?`<button data-do="guia" class="quickhelp">${icon('tv')}<span>Cómo entrar a la TV</span>${icon('next')}</button>`:t==='profile'&&VIDEO_TV.has(platKey(s.plataforma))?`<button data-do="codigo" class="quickhelp">${icon('key')}<span>Me pide un código</span>${icon('next')}</button>`:`<button data-do="guia" class="quickhelp">${icon('play')}<span>Cómo entrar</span>${icon('next')}</button>`;
-    if(enLista) return `<div class="ficha lista-ficha">${cuerpo}${equipoFicha}${equipos}</div>${pasosHtml(s)}${ayuda}<div class="acc-actions"><button data-do="renew" class="renew-b">${icon('renew')}Renovar</button><button data-do="ayuda" class="help-b">${icon('whatsapp')}Ayuda</button></div>`;
+    const ayuda=e.kind==='off'||t==='pendiente'?'':t==='invitation'?`<button data-do="invite" class="quickhelp">${icon('mail')}<span>No me llegó la invitación</span>${icon('next')}</button>`:t==='profile'&&VIDEO_TV.has(platKey(s.plataforma))?`<button data-do="codigo" class="quickhelp">${icon('key')}<span>Me pide un código</span>${icon('next')}</button>`:'';
+    if(enLista) return `<div class="ficha lista-ficha">${cuerpo}${equipoFicha}${equipos}</div>${notaHtml(s)}${ayuda}<div class="acc-actions"><button data-do="renew" class="renew-b">${icon('renew')}Renovar</button><button data-do="ayuda" class="help-b">${icon('whatsapp')}Ayuda</button></div>`;
     return `<article class="box ficha" aria-label="${esc(titulo)}">
       <div class="identity">${n===1?platTile(s,'plat-tile qk'):''}<div class="grp"><h1 class="ttl">${esc(titulo)}</h1><span class="minor">${e.kind==='off'?'Venció':'Vence'} el <time datetime="${f?`${f.y}-${String(f.m).padStart(2,'0')}-${String(f.d).padStart(2,'0')}`:''}">${esc(fechaLarga(f).replace(/ de \d{4}$/,''))}</time>${s.iptvHora?' · '+esc(s.iptvHora):''}${sub?' · '+esc(sub):''}</span></div><span class="status ${st.kind}">${esc(st.kind==='on'?'Activa':st.label)}</span></div>
       ${cuerpo}${equipoFicha}${equipos}</article>${ayuda}`;
@@ -350,16 +350,28 @@
         <span class="acc-ver">${abierta?'Cerrar':'Ver acceso'}${icon('down')}</span></button>
       ${abierta?`<div class="acc-body">${fichaHtml(s,true)}</div>`:''}</article>`;
   }
-  function pasosHtml(s){
-    const e=estado(s), t=tipoAcceso(s); if(e.kind==='off'||t==='pendiente') return '';
-    const v=vistasGuia(s); if(!v.includes(S.guia)) S.guia=guiaInicial(s);
-    const g=pasos(s), n=g.pasos.length; S.paso=Math.max(0,Math.min(n-1,S.paso||0));
-    const fin=S.paso>=n-1;
-    return `<section class="pasos-box" aria-label="Cómo entrar"><div class="pasos-top"><strong>Cómo entrar</strong>${v.length>1?`<span class="pdevs" role="group" aria-label="Equipo">${v.map(id=>`<button data-do="pdev" data-device="${id}" aria-pressed="${S.guia===id}">${NOMBRE_VISTA[id]}</button>`).join('')}</span>`:`<span class="minor">${NOMBRE_VISTA[v[0]]}</span>`}</div>
-      ${g.titulo?`<p><strong>${esc(g.titulo)}</strong></p>`:''}<p class="paso-n">Paso ${S.paso+1} de ${n}</p><p class="paso-txt" aria-live="polite">${esc(g.pasos[S.paso])}</p>
-      <div class="paso-btns">${S.paso>0?`<button data-do="paso" data-d="-1" class="p-back">Atrás</button>`:''}${fin?(S.pasoListo?`<span class="p-ok">${icon('check')}¡Listo! Disfrute su cuenta.</span><button data-do="paso" data-d="0" class="p-back">Repetir los pasos</button>`:`<button data-do="paso" data-d="fin" class="p-next">Ya entré</button>`):`<button data-do="paso" data-d="1" class="p-next">Siguiente</button>`}</div></section>`;
+  // R303 · Pasos: SOLO los de la URL de 2026 (notaModo), según el modo/equipo que dejó el vendedor en la ficha.
+  // Si ese modo no tiene pasos, no se muestra nada (nada inventado, sin elegir TV/Celular/PC).
+  function notaHtml(s){
+    if(estado(s).kind==='off') return '';
+    const k=platKey(s.plataforma), p=perfilesDe(s)[S.perfil]||perfilesDe(s)[0]||{}, modo=p.modo||s.modo||'';
+    const lista=(titulo,pasos)=>`<div class="nota-pasos"><strong>${titulo}</strong><ol>${pasos.map(x=>`<li>${x}</li>`).join('')}</ol></div>`;
+    const una=(txt)=>`<div class="nota-pasos"><p>${txt}</p></div>`;
+    if(k==='vipnetflix') return lista('📱 Pasos para ingresar en celular',['Copie e ingrese el correo asignado.','Presione <b>Siguiente</b>.','Presione <b>Obtener ayuda</b>.','Copie y coloque la clave.','Presione <b>Iniciar sesión</b>.']);
+    if(modo==='serial') return una('🔐 <b>Activación por licencia.</b> Copie el serial exactamente como aparece y utilícelo en la pantalla de activación del producto.');
+    if(modo==='pendiente') return una('⚙️ <b>Acceso pendiente de configurar.</b> Su vendedor debe confirmar si esta cuenta será utilizada en TV o celular antes de mostrar los datos correctos.');
+    if(modo==='codigo'&&(k==='disneyp'||k==='disneys')) return lista('📲 Pasos para ingresar en celular',['Copie e ingrese el correo asignado en Disney+.','Cuando aparezca <b>Escribir contraseña</b>, toque: <b>¿Problemas para iniciar sesión? Enviar un código de acceso único</b>','Solicite el código a su vendedor y escríbalo en Disney+.']);
+    if(modo==='codigo') return lista('📲 Pasos para ingresar en celular',['Copie e ingrese el correo asignado.','Presione <b>Siguiente</b>.','Presione <b>Iniciar sesión con código</b>.','Solicite el código a su vendedor cuando aparezca.']);
+    if(modo==='perfil') return una('📺 La cuenta ya está vinculada al TV. Abra el perfil indicado e ingrese su PIN.');
+    if(modo==='invite') return una('📩 La invitación fue enviada a <b>su correo personal</b>. Revise también spam o promociones.');
+    if(k==='primevideo') return una('📱 En celular ingrese con el correo y la clave mostrados. Si Prime Video solicita un <b>código de acceso</b>, pídalo a su vendedor.');
+    return '';
   }
-  function pintarPasos(){ const b=main.querySelector('.pasos-box'); if(!b) return; const w=document.createElement('div'); w.innerHTML=pasosHtml(actual()); b.replaceWith(w.firstElementChild||w); }
+  function supportCard(){
+    if(!S.servicios.length) return '';
+    const s=S.abierta?actual():S.servicios[0], a=asesorDe(s), m=marca();
+    return `<aside class="ayuda-card"><img src="${esc(m&&m.personaje||'/assets/portal-2027/chester.webp')}" alt="" width="550" height="550"><div><strong>¿Necesita ayuda?</strong><span>Le atiende ${esc(a.nombre)}</span></div><button data-do="support" class="help-b">${icon('whatsapp')}WhatsApp</button></aside>`;
+  }
   function home(){
     const n=S.servicios.length;
     const nombre=String(S.data.titular||'Cliente').trim().split(/\s+/)[0];
@@ -368,7 +380,7 @@
     const filas=S.servicios.map((s,i)=>({s,i})).filter(({s,i})=>!q||i===S.sel&&S.abierta||`${nombrePlat(s)} ${alias(s,i)}`.toLowerCase().includes(q));
     return `<div class="solo lista"><div class="saludo"><h1>Hola, ${esc(nombre)}</h1><p>Mis cuentas activas <strong>(${n} ${n===1?'acceso':'accesos'})</strong></p></div>
       ${n>8?`<label class="search">${icon('search')}<input id="buscar-lista" type="search" placeholder="Buscar cuenta" value="${esc(S.busqueda)}" autocomplete="off"></label>`:''}
-      <div class="acc-list">${filas.map(({s,i})=>filaCuenta(s,i)).join('')||hint('info','No hay cuentas con ese nombre.')}</div></div>`;
+      <div class="acc-list">${filas.map(({s,i})=>filaCuenta(s,i)).join('')||hint('info','No hay cuentas con ese nombre.')}</div>${supportCard()}</div>`;
   }
   function heading(t,sub=''){ return `<div class="welcome section-title"><h1>${esc(t)}</h1>${sub?`<p>${sub}</p>`:''}</div>`; }
   function estadoVacio(txt,retry=''){ return `<section class="card compact empty">${hint('info',txt)}${retry?button(retry,'Reintentar','renew','outline'):''}</section>`; }
@@ -512,25 +524,43 @@
   const filaLink=(hash,label,sym)=>`<a href="#${hash}" class="row-item">${icon(sym)}<span>${label}</span>${icon('next')}</a>`;
   function contexto(s){ return `<div class="context">${platTile(s,'plat-tile sm')}<div><strong>${esc(nombrePlat(s))}${alias(s,S.sel)?' · '+esc(String(alias(s,S.sel)).split(' · ')[0]):''}</strong><span>Vence el ${esc(fechaLarga(fechaPartes(s.fechaRenovacion)))}</span></div></div>`; }
   function masSheet(trigger){
-    const s=actual(), sc=secciones(), t=tipoAcceso(s), f=fechaPartes(s.fechaRenovacion);
-    modal('mas','Más opciones',`${S.servicios.length?contexto(s):''}<div class="rows" role="group" aria-label="Más opciones">
-      ${S.servicios.length?fila('guia','Cómo entrar','play'):''}${S.servicios.length&&(t==='player'||limite(s))?fila('devices','Mis equipos','devices'):''}
+    const sc=secciones(), hay=S.servicios.length>0, a=asesorDe(S.servicios[0]||{});
+    modal('mas','Más opciones',`<div class="rows" role="group" aria-label="Más opciones">
       ${sc.pagos?filaLink('pagos','Pagos','wallet'):''}${sc.promos?filaLink('promos','Promociones','discount'):''}${sc.premios?filaLink('premios','Premios','gift'):''}
-      ${S.servicios.length?fila('notices','Avisos','bell'):''}${S.servicios.length?fila('reglas','Reglas y garantía','shield'):''}
-      ${f&&estado(s).kind!=='off'?fila('calendar','Agregar vencimiento al calendario','calendar'):''}${fila('profile','Mi perfil','user')}</div>`,trigger);
+      ${hay?fila('notices','Avisos','bell'):''}${hay?fila('reglas','Reglas y garantía','shield'):''}
+      ${vencimientos().length?fila('calendar','Agregar vencimientos al calendario','calendar'):''}${fila('profile','Mi perfil','user')}${fila('support','Hablar con '+esc(a.nombre),'whatsapp')}</div>`,trigger);
   }
   function ayudaSheet(trigger){
     const s=actual(), t=tipoAcceso(s), a=asesorDe(s), m=marca();
     modal('ayuda','Ayuda',`<div class="banner"><img width="550" height="550" alt="" src="${esc(m&&m.personaje||'/assets/portal-2027/chester.webp')}"><strong>¿En qué le ayudo?</strong></div>${contexto(s)}
-      <div class="rows" role="group" aria-label="Ayuda">${t==='profile'&&VIDEO_TV.has(platKey(s.plataforma))?fila('codigo','Me pide un código','key'):''}${t==='invitation'?fila('invite','No me llegó la invitación','mail'):''}${fila('guia','Cómo entrar','play')}${t==='player'||limite(s)?fila('devices','Mis equipos','devices'):''}${fila('support','Hablar con '+esc(a.nombre),'whatsapp')}</div>`,trigger);
+      <div class="rows" role="group" aria-label="Ayuda">${t==='profile'&&VIDEO_TV.has(platKey(s.plataforma))?fila('codigo','Me pide un código','key'):''}${t==='invitation'?fila('invite','No me llegó la invitación','mail'):''}${t==='player'?fila('devices','Mis equipos','devices'):''}${fila('support','Hablar con '+esc(a.nombre),'whatsapp')}</div>`,trigger);
   }
   function codigoSheet(trigger){
     const s=actual();
     modal('codigo','Me pide un código',`${contexto(s)}<section class="center-box">${icon('key')}<strong>Siga los pasos en ${esc(APP_NOMBRE[platKey(s.plataforma)]||nombrePlat(s))}</strong><p>Si le aparece «Iniciar sesión con código», pida el código a su asesor. No comparta el código ni envíe una foto.</p></section>
-      <div class="modal-actions">${button('pedircodigo','Pedir ayuda','whatsapp','primary')}${button('guia','Ver cómo entrar','play','outline')}</div>`,trigger);
+      <div class="modal-actions">${button('pedircodigo','Pedir ayuda','whatsapp','primary')}</div>`,trigger);
   }
   function guiaSheet(trigger){ const s=actual(); if(!S.guia) S.guia=guiaInicial(s); modal('guia','Cómo entrar',`${contexto(s)}${guiaHtml(s)}`,trigger); }
-  function reglasSheet(trigger){ const s=actual(); modal('reglas','Reglas y garantía',`${contexto(s)}${reglasHtml(s)}${button('garantia','Consultar garantía','whatsapp','outline')}`,trigger); }
+  // R303 · Reglas y garantía: una sola lista para todas las cuentas (sin repetir). Los avisos propios de una plataforma llevan su nombre.
+  function reglasGenerales(){
+    const norm=(t)=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+    const cuenta=new Map(), porPlat=new Map(), avisos=[], vistosAv=new Set();
+    for(const s of S.servicios){
+      const plat=nombreCorto(s), propios=new Set();
+      for(const t of (s.terminos||[])){ const dest=String(t).startsWith('!'), txt=(dest?String(t).slice(1):String(t)).trim(), k=norm(txt); if(!txt||propios.has(k)) continue; propios.add(k);
+        if(!cuenta.has(k)) cuenta.set(k,{txt,dest,n:0,plats:new Set()}); const c=cuenta.get(k); c.n++; c.plats.add(plat); c.dest=c.dest||dest; }
+      for(const a of (Array.isArray(s.avisos)?s.avisos:[])){ const k=String(a.titulo||'')+'|'+String(a.texto||''); if(vistosAv.has(k)) continue; vistosAv.add(k); avisos.push(a); }
+    }
+    const platsDist=new Set(S.servicios.map(nombreCorto)).size;
+    const generales=[], extras=new Map();
+    for(const c of cuenta.values()){ if(platsDist<2||c.plats.size>1) generales.push(c); else { const p=[...c.plats][0]; if(!extras.has(p)) extras.set(p,[]); extras.get(p).push(c); } }
+    if(!generales.some(x=>/viaje/i.test(x.txt))) generales.push({txt:'Los viajes y los días sin uso no extienden la vigencia.'});
+    if(!generales.some(x=>/garant/i.test(x.txt))) generales.push({txt:'La garantía depende del cumplimiento de estas reglas. Incumplirlas puede suspender el servicio.'});
+    const li=(x)=>`<li${x.dest?' class="dest"':''}>${esc(x.txt)}</li>`;
+    return `${avisos.map(a=>hint('warn',`<strong>${esc(a.titulo||'Aviso')}.</strong> ${esc(a.texto||'')}`,a.destacado?'alert':'')).join('')}<ul class="rules">${generales.map(li).join('')}</ul>
+      ${[...extras].map(([p,l])=>`<details class="reglas-extra"><summary>Solo para ${esc(p)}${icon('down')}</summary><ul class="rules">${l.map(li).join('')}</ul></details>`).join('')}`;
+  }
+  function reglasSheet(trigger){ modal('reglas','Reglas y garantía',`${reglasGenerales()}${button('garantia','Consultar garantía','whatsapp','outline')}`,trigger); }
   function perfilesSheet(trigger){
     const s=actual(), pf=perfilesDe(s);
     modal('perfiles','Elija su perfil',`${contexto(s)}<div class="rows" role="group" aria-label="Mis perfiles asignados">${pf.map((x,i)=>`<button data-do="pickf" data-pick="${i}" class="row-item${i===S.perfil?' on':''}" aria-pressed="${i===S.perfil}">${icon('user')}<span>${esc(x.perfil||x.nombre||`Perfil ${i+1}`)}</span>${icon(i===S.perfil?'check':'next')}</button>`).join('')}</div>`,trigger);
@@ -569,7 +599,7 @@
       proof:['Enviar comprobante',`Hola, quiero confirmar el pago de ${serv}. Le adjunto mi comprobante en este chat.`],
       codigo:['Pedir ayuda con el código',`Hola, me aparece un código al entrar a ${serv}. ¿Me puede orientar?`],
       invite:['No me llegó la invitación',`Hola, no me llegó la invitación de ${serv}. ¿Me ayuda a reenviarla?`],
-      garantia:['Consultar garantía',`Hola, ¿qué cubre la garantía de ${serv}?`],
+      garantia:['Consultar garantía','Hola, ¿qué cubre la garantía de mis cuentas?'],
       interested:['Consultar promoción',promo?(promo.ctaMensaje||`Hola, me interesa la promoción «${promo.titulo||''}». ¿Está disponible?`):'Hola, me interesa una promoción.']
     };
     const [titulo,texto]=temas[reason]||temas.support;
@@ -580,30 +610,55 @@
     $('#message',body).value=texto; // texto seguro (sin HTML)
   }
   function notices(trigger){
-    const s=actual(), f=fechaPartes(s.fechaRenovacion), e=estado(s), av=Array.isArray(s.avisos)?s.avisos:[];
     S.avisosVistos=true; $('.new-indicator')?.remove(); $('.bell')?.setAttribute('aria-label','Notificaciones');
-    modal('notices','Notificaciones',`${av.map(a=>`<div class="notice">${icon('warn')}<div><h3>${esc(a.titulo||'Aviso')}</h3><p>${esc(a.texto||'')}</p></div></div>`).join('')}
-      <div class="notice">${icon('calendar')}<div><h3>${e.kind==='off'?'Servicio vencido':'Próximo vencimiento'}</h3><p>${esc(nombrePlat(s))} ${e.kind==='off'?'venció':'vence'} el ${esc(fechaLarga(f))}.</p>${e.kind==='off'?'<button class="link" data-do="renew">Renovar</button>':(f?'<button class="link" data-do="calendar">Agregar al calendario</button>':'')}</div></div>`,trigger);
+    const vistos=new Set(), av=[]; for(const s of S.servicios) for(const a of (Array.isArray(s.avisos)?s.avisos:[])){ const k=String(a.titulo||'')+'|'+String(a.texto||''); if(!vistos.has(k)){ vistos.add(k); av.push(a); } }
+    const prox=S.servicios.map((s,i)=>({s,i,e:estado(s)})).filter(x=>x.e.kind!=='on');
+    modal('notices','Avisos',`${av.map(a=>`<div class="notice">${icon('warn')}<div><h3>${esc(a.titulo||'Aviso')}</h3><p>${esc(a.texto||'')}</p></div></div>`).join('')}
+      ${prox.map(({s,i,e})=>`<div class="notice">${icon('calendar')}<div><h3>${esc(nombrePlat(s))}${alias(s,i)?' · '+esc(String(alias(s,i)).split(' · ')[0]):''}</h3><p>${e.kind==='off'?'Venció':'Vence'} el ${esc(fechaLarga(fechaPartes(s.fechaRenovacion)))}.</p><button class="link" data-do="plan" data-plan="${i}">Ver cuenta</button></div></div>`).join('')}
+      ${!av.length&&!prox.length?hint('info','No tiene avisos por ahora. Sus cuentas están al día.'):''}`,trigger);
+  }
+  // Vencimientos agrupados por fecha (todas las cuentas activas).
+  function vencimientos(){
+    const g=new Map();
+    S.servicios.forEach((s,i)=>{ const f=fechaPartes(s.fechaRenovacion); if(!f||estado(s).kind==='off') return; const k=`${f.y}${String(f.m).padStart(2,'0')}${String(f.d).padStart(2,'0')}`; if(!g.has(k)) g.set(k,{k,f,nombres:[]}); const al=String(alias(s,i)||'').split(' · ')[0]; g.get(k).nombres.push(nombreCorto(s)+(al?' · '+al:'')); });
+    return [...g.values()].sort((a,b)=>a.k.localeCompare(b.k));
   }
   function profileSheet(trigger){
-    const s=actual(), a=asesorDe(s), f=S.data.fidelidad, ini=iniciales();
-    modal('profile','Mi perfil',`<div class="contact-details"><span class="initials">${esc(ini)}</span><div><h3>${esc(publico(S.data.titular||'Cliente'))}</h3><p>${S.servicios.length} cuenta${S.servicios.length===1?'':'s'} en este enlace</p></div></div>
-      <div class="profile-row">Servicio elegido <strong>${esc(nombrePlat(s))}</strong></div>
+    const a=asesorDe(S.servicios[0]||{}), f=S.data.fidelidad, ini=iniciales(), v=vencimientos();
+    const filas=S.servicios.map((s,i)=>{ const e=estado(s), fp=fechaPartes(s.fechaRenovacion), al=String(alias(s,i)||'').split(' · ')[0];
+      return `<div class="venc-row">${platTile(s,'plat-tile sm')}<div><b>${esc(nombreCorto(s))}${al?` <small>· ${esc(al)}</small>`:''}</b><span class="${e.kind==='on'?'':'st-'+e.kind}">${e.kind==='off'?'Venció':'Vence'}: <strong>${esc(fp?`${String(fp.d).padStart(2,'0')}/${String(fp.m).padStart(2,'0')}/${fp.y}`:'Por confirmar')}</strong></span></div>${fp&&e.kind!=='off'?`<button data-do="calfecha" data-k="${fp.y}${String(fp.m).padStart(2,'0')}${String(fp.d).padStart(2,'0')}" class="mini" aria-label="Agregar al calendario ${esc(nombreCorto(s))}">${icon('calendar')}</button>`:''}</div>`; }).join('');
+    modal('profile','Mi perfil',`<div class="contact-details"><span class="initials">${esc(ini)}</span><div><h3>${esc(publico(S.data.titular||'Cliente'))}</h3><p>${S.servicios.length} cuenta${S.servicios.length===1?'':'s'}</p></div></div>
       ${f?`<div class="profile-row">Nivel ${secciones().premios?`<a href="#premios" class="link">${esc(f.nivelNombre)}</a>`:`<strong>${esc(f.nivelNombre)}</strong>`}</div>`:''}
       <div class="profile-row">Mi asesor <strong>${esc(a.nombre)}</strong></div>
+      <h3 class="venc-title">Mis vencimientos</h3><div class="venc-list">${filas}</div>
+      ${v.length>1?`<button class="link reminder" data-do="calendar">${icon('calendar')}Agregar todas las fechas al calendario</button>`:''}
       ${hint('lock','Guarde este enlace en favoritos y evite compartirlo.')}
       <div class="modal-actions">${button('support','Contactar a mi asesor','whatsapp','dark')}</div>`,trigger);
   }
-  function addCalendar(){
-    const s=actual(), f=fechaPartes(s.fechaRenovacion); if(!f) return;
-    const ymd=`${f.y}${String(f.m).padStart(2,'0')}${String(f.d).padStart(2,'0')}`, stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
-    const uid=`venc-${s.id}-${ymd}@sublicuentas`; // sin el enlace privado
-    const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sublicuentas//Portal//ES','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+uid,'DTSTAMP:'+stamp,
-      'DTSTART;TZID=America/Tegucigalpa:'+ymd+'T100000','DTEND;TZID=America/Tegucigalpa:'+ymd+'T101500','SUMMARY:Vencimiento de '+nombrePlat(s),'DESCRIPTION:Consulte su renovación con su asesor de Sublicuentas.',
-      'BEGIN:VALARM','TRIGGER:-P2D','ACTION:DISPLAY','DESCRIPTION:Su cuenta vence en dos días.','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
-    const url=URL.createObjectURL(new Blob([txt],{type:'text/calendar;charset=utf-8'})), a=document.createElement('a');
-    a.href=url; a.download=`Sublicuentas-${platKey(s.plataforma)||'servicio'}.ics`; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),15000);
-    toast('Abra el archivo en su calendario para guardar el aviso.',4500);
+  // R303 · Calendario de un toque: en Android y PC abre Google Calendar con el evento listo; en iPhone abre el .ics (con todas las fechas).
+  // Ni el enlace privado ni datos de acceso van en el evento.
+  const esIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  function urlGoogleCal(g){
+    const d=new Date(Date.UTC(g.f.y,g.f.m-1,g.f.d+1)), fin=`${d.getUTCFullYear()}${String(d.getUTCMonth()+1).padStart(2,'0')}${String(d.getUTCDate()).padStart(2,'0')}`;
+    const q=new URLSearchParams({action:'TEMPLATE',text:`Vence: ${g.nombres.join(', ')}`,dates:`${g.k}/${fin}`,details:'Renueve con su asesor de '+(marca()?marca().nombre:'Sublicuentas')+'. El tiempo se suma desde su vencimiento.',ctz:'America/Tegucigalpa'});
+    return 'https://calendar.google.com/calendar/render?'+q.toString();
+  }
+  function icsDe(grupos){
+    const stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+    const ev=grupos.flatMap(g=>['BEGIN:VEVENT','UID:venc-'+g.k+'-'+g.nombres.length+'@sublicuentas','DTSTAMP:'+stamp,'DTSTART;TZID=America/Tegucigalpa:'+g.k+'T100000','DTEND;TZID=America/Tegucigalpa:'+g.k+'T101500','SUMMARY:Vence: '+g.nombres.join(', ').replace(/[,;]/g,m=>'\\'+m),'DESCRIPTION:Consulte su renovación con su asesor.','BEGIN:VALARM','TRIGGER:-P2D','ACTION:DISPLAY','DESCRIPTION:Su cuenta vence en dos días.','END:VALARM','END:VEVENT']);
+    return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sublicuentas//Portal//ES','CALSCALE:GREGORIAN',...ev,'END:VCALENDAR',''].join('\r\n');
+  }
+  function bajarIcs(grupos){
+    const url=URL.createObjectURL(new Blob([icsDe(grupos)],{type:'text/calendar;charset=utf-8'})), a=document.createElement('a');
+    a.href=url; a.download='Sublicuentas-vencimientos.ics'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),15000);
+  }
+  function addCalendar(k){
+    const v=vencimientos(); if(!v.length) return;
+    const grupos=k?v.filter(g=>g.k===k):v;
+    if(esIOS()){ bajarIcs(grupos); return; }
+    if(grupos.length===1){ window.open(urlGoogleCal(grupos[0]),'_blank','noopener,noreferrer'); return; }
+    if(sheet.dataset.view!=='profile'){ profileSheet(null); toast('Toque el calendario de cada fecha para agregarla.',3500); return; }
+    bajarIcs(grupos); // «Agregar todas» desde Mi perfil
   }
   let toastTimer;
   function toast(t,ms=2200){ const m=$('#feedback'); if(!sheet.open){ const g=$('#toast-global'); if(g){ g.textContent=t; g.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>g.hidden=true,ms); } return; } m.textContent=t; m.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>m.hidden=true,ms); }
@@ -673,6 +728,7 @@
       case 'renew': renewal(origen); break;
       case 'term': S.meses=Number(el.dataset.meses)||1; body.querySelectorAll('[data-meses]').forEach(b=>b.setAttribute('aria-pressed',String(b===el))); $('#new-date').textContent=fechaLarga(sumarMeses(fechaPartes(actual().fechaRenovacion),S.meses)); break;
       case 'calendar': addCalendar(); break;
+      case 'calfecha': addCalendar(el.dataset.k); break;
       case 'request': case 'interested': case 'support': case 'proof': case 'change': contactSheet(act,el.dataset.offer,origen); break;
       case 'bank': case 'copy': await copyFromButton(el); break;
       case 'show': toggle(el); break;
@@ -681,8 +737,6 @@
       case 'devices': deviceSheet(origen); break;
       case 'plan': elegirServicio(Number(el.dataset.plan)); break;
       case 'abrir': { const i=Number(el.dataset.plan); if(i===S.sel&&S.abierta){ S.abierta=false; pintarFicha(`[data-plan="${i}"]`); } else elegirServicio(i); break; }
-      case 'paso': { const d=el.dataset.d; if(d==='fin') S.pasoListo=true; else if(d==='0'){ S.paso=0; S.pasoListo=false; } else { S.paso+=Number(d); S.pasoListo=false; } pintarPasos(); main.querySelector('.pasos-box .p-next,.pasos-box .p-back')?.focus({preventScroll:true}); break; } // «Ya entré» solo cierra la ayuda: no registra equipos, no envía ni cambia la venta
-      case 'pdev': S.guia=el.dataset.device; S.paso=0; S.pasoListo=false; pintarPasos(); main.querySelector(`[data-do="pdev"][data-device="${S.guia}"]`)?.focus({preventScroll:true}); break;
       case 'cuentas': cuentasSheet(origen); break;
       case 'pick': { const i=Number(el.dataset.pick); if(i===S.perfil) break; S.perfil=i; olvidarAcceso(); openAccess(null); body.querySelector(`[data-pick="${i}"]`)?.focus({preventScroll:true}); break; }
       case 'reload-access': openAccess(null); break;
